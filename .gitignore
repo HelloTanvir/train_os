@@ -1,2 +1,21 @@
-node_modules/
-.next/
+/node_modules
+/.next/
+/out/
+/build
+/coverage
+/test-results
+/playwright-report
+/.vercel
+
+.DS_Store
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+
+npm-debug.log*
+.pnpm-debug.log*
+
+# Secrets. .env.example is committed; nothing else is.
+.env
+.env.*
+!.env.example

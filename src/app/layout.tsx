@@ -1,0 +1,37 @@
+import type { Metadata, Viewport } from 'next'
+import { Archivo, JetBrains_Mono } from 'next/font/google'
+import './globals.css'
+
+const archivo = Archivo({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '800'],
+  variable: '--font-archivo',
+  display: 'swap',
+})
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '700'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+})
+
+export const metadata: Metadata = {
+  title: 'Ledger',
+  description: 'Strength training that adapts to what you actually lifted.',
+}
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#14110f',
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${archivo.variable} ${jetbrainsMono.variable}`}>
+      <body>{children}</body>
+    </html>
+  )
+}
