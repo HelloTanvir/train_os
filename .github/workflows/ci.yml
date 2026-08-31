@@ -30,6 +30,25 @@ jobs:
   unit:
     name: unit tests
     runs-on: ubuntu-latest
+    # The provisioning and constraint tests need a real Postgres — the super-admin
+    # invariant is a partial unique index, and a mock cannot enforce it.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ledger
+          POSTGRES_PASSWORD: ledger
+          POSTGRES_DB: ledger
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ledger -d ledger"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ledger:ledger@127.0.0.1:5432/ledger
+      DIRECT_URL: postgresql://ledger:ledger@127.0.0.1:5432/ledger
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -37,6 +56,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run db:deploy
       - run: npm test
 
   e2e:
