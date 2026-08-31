@@ -9,26 +9,27 @@ Legend: `[ ]` todo · `[x]` done · `[~]` in progress · `[!]` blocked (see Deci
 
 ## Phase 0 — Foundation
 
-- [~] `chore: init repo, add build ledger` — git init, PLAN.md
-- [ ] `chore: scaffold next.js app router with typescript strict` — create-next-app, exact-pinned deps
-- [ ] `chore: configure eslint + prettier` — flat config, `no-explicit-any` as error
-- [ ] `chore: add vitest unit test setup`
-- [ ] `chore: add playwright e2e harness`
-- [ ] `chore: install shadcn/ui primitives`
-- [ ] `chore: add design tokens and app shell` — Archivo/JetBrains Mono, colour vars from prototype
-- [ ] `chore: add .env.example and env validation module`
-- [ ] `ci: add github actions workflow` — typecheck, lint, unit, build, e2e
+- [x] `chore: init repo, add build ledger` — git init, PLAN.md
+- [x] `chore: scaffold next.js app router with typescript strict` — create-next-app, exact-pinned deps
+- [x] `chore: configure eslint + prettier` — flat config, `no-explicit-any` as error
+- [x] `chore: add vitest unit test setup`
+- [x] `chore: add playwright e2e harness`
+- [x] `chore: install shadcn/ui primitives`
+- [x] `chore: add design tokens and app shell` — tokens landed with the scaffold; the header/nav
+      chrome moves to Phase 2, where it can be built against a real signed-in user
+- [x] `chore: add .env.example and env validation module`
+- [x] `ci: add github actions workflow` — typecheck, lint, unit, build, e2e
 
 ## Phase 1 — Data layer
 
-- [ ] `chore(db): add local postgres compose for migration dev`
-- [ ] `feat(db): add prisma schema for identity and admin audit`
-- [ ] `feat(db): add prisma schema for exercise library`
-- [ ] `feat(db): add prisma schema for programs`
-- [ ] `feat(db): add prisma schema for training log`
-- [ ] `feat(db): generate initial migration`
-- [ ] `feat(db): add rls policies migration`
-- [ ] `feat(db): add prisma client singleton`
+- [x] `chore(db): add local postgres compose for migration dev`
+- [x] `feat(db): add prisma schema for identity and admin audit`
+- [x] `feat(db): add prisma schema for exercise library`
+- [x] `feat(db): add prisma schema for programs`
+- [x] `feat(db): add prisma schema for training log`
+- [x] `feat(db): generate initial migration`
+- [x] `feat(db): add rls policies migration`
+- [x] `feat(db): add prisma client singleton`
 
 ## Phase 2 — Auth
 
@@ -60,7 +61,7 @@ Legend: `[ ]` todo · `[x]` done · `[~]` in progress · `[!]` blocked (see Deci
 
 ## Phase 4 — Program engine (pure: `lib/program`, `lib/training`)
 
-- [ ] `feat(training): add e1rm, load increments and volume maths`
+- [x] `feat(training): add e1rm, load increments and volume maths`
 - [ ] `feat(program): add constraint types and zod schemas`
 - [ ] `feat(program): add split selection with 2-exposure invariant`
 - [ ] `feat(program): add weekly set budget with priority trade-off`
@@ -160,3 +161,74 @@ needs project keys and is the one manual step in the README.
 `typescript@latest` is 7.0.2 (native port) — whichever version `create-next-app` pins for Next 16
 wins, since Next's type plugin and the TS ESLint parser are the real constraint. Outcome recorded
 after scaffolding.
+
+### 2026-08-31 — TypeScript 7 and ESLint 10 are both blocked, and by different things
+
+`typescript@latest` is 7.0.2 and `tsc --noEmit` passes on it, but typescript-eslint refuses
+to load against the TS 7 API (typescript-eslint#10940), so lint stops working entirely.
+`eslint@latest` is 10.9.1, whose peer range eslint-config-next satisfies, but the
+eslint-plugin-react it bundles still calls `context.getFilename()`, which ESLint 10 removed.
+Pinned to typescript 5.9.3 and eslint 9.39.5; both tested, not assumed.
+
+### 2026-08-31 — `npm audit` reports a high advisory that cannot honestly be fixed
+
+`deepmerge-ts`, reached only through `@prisma/config`, has a stack-exhaustion advisory. The
+"fix" npm offers is downgrading Prisma to 6.12.0, which is worse. It is a build-time CLI
+dependency whose only input is our own `prisma.config.ts`, so there is no attacker-controlled
+path into it. Accepted; re-check when Prisma bumps the dependency.
+
+### 2026-09-01 — Prisma 7 moved datasource URLs out of the schema
+
+Prisma 7 rejects `url` and `directUrl` in `datasource` and requires a driver adapter on the
+client. This expresses §2's pooled/direct split more cleanly than the old arrangement did:
+`prisma.config.ts` holds `DIRECT_URL` because everything the CLI does is DDL, and the runtime
+client is built on `@prisma/adapter-pg` over the pooled `DATABASE_URL`. Added `pg` and
+`@prisma/adapter-pg`; `prisma generate` moved to a postinstall hook and `src/generated` is
+gitignored as a build artefact.
+
+### 2026-09-01 — A canonical core library, not only an import
+
+§8 is read as: the engine's floor cannot depend on how free-exercise-db happened to name and
+tag things. So ~50 canonical lifts are authored in `prisma/seed/content/core/` with our own
+slugs, full metadata and hand-written coaching content, and the 800+ import fills the tail
+around them and dedupes against them. Without this, "the engine only selects from the
+programmable subset" would in practice mean "the engine selects whatever the importer's string
+matching classified cleanly". The core set is chosen to guarantee at least one non-barbell
+option for almost every movement pattern, which is what makes §12's no-barbell edge case
+answerable.
+
+### 2026-09-01 — Guide depth is declared, mistakes carry a `why`
+
+`CoreGuide` is a discriminated union on `depth`, so a half-finished guide is a type error
+rather than a page rendering empty sections. Equipment-coverage variants get CUES_ONLY;
+padding them to six steps would produce exactly the filler §8.3 rules out.
+`commonMistakes` is `{ label, why, fix }` rather than §6's label + fix, because §8.3 asks for
+error → why it matters → fix, and the `why` is what stops the mistake coming back next week.
+
+### 2026-09-01 — Autoregulation lives in its own table
+
+Programs are frozen, so feedback cannot write into `ProgramSlot.targetSets`. `VolumeAdjustment`
+is keyed by (programDayId, weekIndex, muscle) — muscle, because §7.9's output is a per-muscle
+set delta, not a per-exercise one. Keeping it separate also preserves the difference between
+what was planned and what was adapted, which is what the insights view exists to show.
+`SkippedDay` exists for the same reason: §7.11's "drop it" has to persist or the next-day
+derivation offers the dropped session forever.
+
+### 2026-09-01 — `AdminAction` holds no foreign keys
+
+A DELETE row exists to outlive the user it records. A cascading FK would erase the audit
+trail at the moment it becomes the only remaining evidence. Actor and target are plain ids
+plus email snapshots, so the log stays readable after the row is gone.
+
+### 2026-09-01 — Invariants live in the database, not only in server actions
+
+Prisma bypasses RLS, so anything that must never be violated is a CHECK constraint or a
+partial unique index: one SUPER_ADMIN, one ACTIVE program per user, one IN_PROGRESS session
+per user, feedback scores in 0–2, the §7.9 delta clamped to [-2, +2], and `isProgrammable`
+requiring a movement pattern. A rule that lives only in a server action is a rule the next
+server action can forget.
+
+### 2026-09-01 — `SetLog.weight` is Float
+
+Every plate denomination in either unit is a dyadic rational, so doubles hold and sum them
+exactly. `Decimal` would put `Prisma.Decimal` on every boundary in the app and buy nothing.
