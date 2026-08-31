@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import * as prismaEnums from '@/generated/prisma/enums'
 import {
+  adminActionTypeSchema,
   equipmentSchema,
+  exerciseSourceSchema,
+  exerciseStatusSchema,
   experienceSchema,
   guideDepthSchema,
+  mediaKindSchema,
   movementPatternSchema,
   muscleSchema,
+  programStatusSchema,
+  roleSchema,
+  sessionStatusSchema,
   slotRoleSchema,
+  splitSchema,
   unitSchema,
+  userStatusSchema,
 } from '@/lib/validation/domain'
 
 /**
@@ -25,6 +34,15 @@ const PAIRS = [
   ['SlotRole', slotRoleSchema, prismaEnums.SlotRole],
   ['Experience', experienceSchema, prismaEnums.Experience],
   ['GuideDepth', guideDepthSchema, prismaEnums.GuideDepth],
+  ['Role', roleSchema, prismaEnums.Role],
+  ['UserStatus', userStatusSchema, prismaEnums.UserStatus],
+  ['AdminActionType', adminActionTypeSchema, prismaEnums.AdminActionType],
+  ['ExerciseStatus', exerciseStatusSchema, prismaEnums.ExerciseStatus],
+  ['ExerciseSource', exerciseSourceSchema, prismaEnums.ExerciseSource],
+  ['MediaKind', mediaKindSchema, prismaEnums.MediaKind],
+  ['Split', splitSchema, prismaEnums.Split],
+  ['ProgramStatus', programStatusSchema, prismaEnums.ProgramStatus],
+  ['SessionStatus', sessionStatusSchema, prismaEnums.SessionStatus],
 ] as const
 
 describe('prisma enums match the domain vocabulary', () => {

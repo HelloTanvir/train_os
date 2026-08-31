@@ -113,3 +113,30 @@ export type Experience = z.infer<typeof experienceSchema>
 
 export const guideDepthSchema = z.enum(['FULL', 'CUES_ONLY', 'IMPORTED'])
 export type GuideDepth = z.infer<typeof guideDepthSchema>
+
+export const roleSchema = z.enum(['SUPER_ADMIN', 'ADMIN', 'USER'])
+export type Role = z.infer<typeof roleSchema>
+
+export const userStatusSchema = z.enum(['ACTIVE', 'BLOCKED'])
+export type UserStatus = z.infer<typeof userStatusSchema>
+
+export const adminActionTypeSchema = z.enum(['BLOCK', 'UNBLOCK', 'DELETE', 'ROLE_CHANGE'])
+export type AdminActionType = z.infer<typeof adminActionTypeSchema>
+
+export const exerciseStatusSchema = z.enum(['DRAFT', 'PUBLISHED'])
+export type ExerciseStatus = z.infer<typeof exerciseStatusSchema>
+
+export const exerciseSourceSchema = z.enum(['CORE', 'IMPORTED', 'MANUAL'])
+export type ExerciseSource = z.infer<typeof exerciseSourceSchema>
+
+export const mediaKindSchema = z.enum(['LOOP', 'VIDEO', 'IMAGE'])
+export type MediaKind = z.infer<typeof mediaKindSchema>
+
+export const splitSchema = z.enum(['FULL_BODY_3', 'UPPER_LOWER_4', 'UPPER_LOWER_PPL_5', 'PPL_6'])
+export type Split = z.infer<typeof splitSchema>
+
+export const programStatusSchema = z.enum(['ACTIVE', 'ARCHIVED', 'COMPLETED'])
+export type ProgramStatus = z.infer<typeof programStatusSchema>
+
+export const sessionStatusSchema = z.enum(['IN_PROGRESS', 'COMPLETED', 'ABANDONED'])
+export type SessionStatus = z.infer<typeof sessionStatusSchema>
