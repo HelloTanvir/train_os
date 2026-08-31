@@ -1,0 +1,171 @@
+import { BUDGETED_MUSCLES, type BudgetedMuscle, type Split } from '@/lib/validation/domain'
+import {
+  DEFAULT_MUSCLE_BUDGETS,
+  weeklyTargets,
+  type MuscleBudget,
+  type WeeklyTarget,
+} from './budget'
+import type { CatalogueExercise } from './catalogue'
+import {
+  capDirectSetsPerSession,
+  composeWeek,
+  trimToTimeBudget,
+  type ComposedDay,
+  type RedistributedSet,
+  type TrimmedSlot,
+  type UncoveredPattern,
+} from './compose'
+import { isShortSession, type Constraints } from './constraints'
+import { buildVolumeLedger, type VolumeLedger } from './ledger'
+import { selectSplit } from './split'
+import { estimateSessionMinutes } from './time'
+
+/** §7.8. Five weeks of accumulating effort, then a deload. */
+export const BLOCK_WEEKS = 6
+
+export type EngineNoteKind =
+  'PRIORITY_TRADE' | 'REDISTRIBUTED' | 'UNCOVERED' | 'SHORTFALL' | 'ALL_CLEAR'
+
+/** What the program page tells the user about the plan it just built. */
+export interface EngineNote {
+  kind: EngineNoteKind
+  text: string
+}
+
+export interface GeneratedProgram {
+  split: Split
+  splitName: string
+  splitRationale: string
+  weeks: number
+  days: ComposedDay[]
+  estimatedMinutesPerDay: number[]
+  targets: Map<BudgetedMuscle, WeeklyTarget>
+  ledger: VolumeLedger
+  notes: EngineNote[]
+  /** Kept so the UI can say exactly what could not be built and why. */
+  uncovered: UncoveredPattern[]
+  trimmed: TrimmedSlot[]
+  redistributed: RedistributedSet[]
+}
+
+export interface GenerateInputs {
+  constraints: Constraints
+  /** Published, programmable exercises only. */
+  catalogue: readonly CatalogueExercise[]
+  budgets?: Record<BudgetedMuscle, MuscleBudget>
+}
+
+/**
+ * Builds a block from a set of constraints.
+ *
+ * The order of the stages is the order the rules constrain each other in, and it cannot be
+ * rearranged: the split decides the days, the days decide the slots, the cap moves volume
+ * between days, the clock removes what still does not fit, and only then can the ledger say
+ * what the user actually ended up with. Reporting before trimming would report a plan that
+ * was never going to happen.
+ *
+ * Pure, and deterministic for a given input. The same constraints always give the same
+ * program, which is what makes it testable and what makes "why did it change?" answerable.
+ */
+export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
+  const { constraints, catalogue } = inputs
+  const budgets = inputs.budgets ?? DEFAULT_MUSCLE_BUDGETS
+
+  const split = selectSplit(constraints.daysPerWeek)
+  const targets = weeklyTargets(budgets, constraints.priorityMuscles)
+
+  const { days, uncovered } = composeWeek(split.days, catalogue, {
+    availableEquipment: new Set(constraints.availableEquipment),
+    excludedIds: new Set(constraints.excludedExerciseIds),
+    preferLowFatigue: isShortSession(constraints),
+  })
+
+  const redistributed = capDirectSetsPerSession(days, BUDGETED_MUSCLES)
+  const trimmed = trimToTimeBudget(days, constraints.sessionMinutes)
+
+  const ledger = buildVolumeLedger({
+    days,
+    targets,
+    uncovered,
+    trimmed,
+    catalogue,
+    availableEquipment: new Set(constraints.availableEquipment),
+    daysPerWeek: constraints.daysPerWeek,
+    sessionMinutes: constraints.sessionMinutes,
+  })
+
+  return {
+    split: split.split,
+    splitName: split.name,
+    splitRationale: split.rationale,
+    weeks: BLOCK_WEEKS,
+    days,
+    estimatedMinutesPerDay: days.map((day) => estimateSessionMinutes(day.slots)),
+    targets,
+    ledger,
+    notes: buildNotes({ constraints, targets, ledger, redistributed, uncovered }),
+    uncovered,
+    trimmed,
+    redistributed,
+  }
+}
+
+function buildNotes(input: {
+  constraints: Constraints
+  targets: ReadonlyMap<BudgetedMuscle, WeeklyTarget>
+  ledger: VolumeLedger
+  redistributed: readonly RedistributedSet[]
+  uncovered: readonly UncoveredPattern[]
+}): EngineNote[] {
+  const notes: EngineNote[] = []
+  const { constraints, ledger, redistributed } = input
+
+  if (constraints.priorityMuscles.length > 0) {
+    const raised = constraints.priorityMuscles.map(readable).join(' and ')
+    notes.push({
+      kind: 'PRIORITY_TRADE',
+      text: `${raised} got five extra sets each. Everything else dropped two to keep total fatigue roughly flat — you cannot raise one muscle for free.`,
+    })
+  }
+
+  const moved = redistributed.filter((move) => move.toDayIndex !== null)
+  if (moved.length > 0) {
+    const muscles = [...new Set(moved.map((move) => readable(move.muscle)))].join(', ')
+    notes.push({
+      kind: 'REDISTRIBUTED',
+      text: `Some ${muscles} volume moved to its second session of the week. Past about eight direct sets in one day, more sets return very little.`,
+    })
+  }
+
+  if (input.uncovered.length > 0) {
+    const patterns = [...new Set(input.uncovered.map((gap) => readable(gap.pattern)))].join(', ')
+    notes.push({
+      kind: 'UNCOVERED',
+      text: `Your equipment does not cover ${patterns}. Those slots are empty rather than filled with something that does not belong there.`,
+    })
+  }
+
+  for (const shortfall of ledger.shortfalls) {
+    notes.push({
+      kind: 'SHORTFALL',
+      text: `${readable(shortfall.muscle)} is ${round(shortfall.missingSets)} sets under target. ${shortfall.explanation} ${shortfall.options[0] ?? ''}`.trim(),
+    })
+  }
+
+  if (notes.length === 0) {
+    notes.push({
+      kind: 'ALL_CLEAR',
+      text: 'Every muscle is at or above target inside the time you have.',
+    })
+  }
+
+  return notes
+}
+
+function readable(value: string): string {
+  return value.toLowerCase().replaceAll('_', ' ')
+}
+
+function round(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1)
+}

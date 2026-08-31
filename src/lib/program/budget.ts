@@ -13,26 +13,31 @@ export interface MuscleBudget {
  * The weekly set budget per muscle.
  *
  * The productive range for most muscles is roughly ten to twenty hard sets a week, with
- * returns falling off sharply past twenty. Back and side delts carry a slightly higher
- * ceiling because they take a large share of their volume as secondary work; front delts,
- * rear delts and abs a lower one, because they are hit by nearly everything else.
+ * returns falling off sharply past twenty. Back carries a higher ceiling because it takes a
+ * large share of its volume as secondary work; front delts, rear delts and abs a lower one,
+ * because they are hit by nearly everything else.
+ *
+ * The targets sit at the lower-middle of that range rather than the top, deliberately. They
+ * are what a well-run week aims for, not what a maximally recoverable week could absorb, and
+ * a target nobody training four hours a week can reach turns the volume ledger into a wall of
+ * red that says nothing. Raising one is what the priority mechanism is for.
  *
  * These are seeded into MuscleGroup and read back from there at runtime, so an admin can
  * move them. They live here rather than in the seed so the engine can be exercised without
  * a database, and the seed imports them rather than restating them.
  */
 export const DEFAULT_MUSCLE_BUDGETS: Record<BudgetedMuscle, MuscleBudget> = {
-  CHEST: { floor: 8, target: 14, ceiling: 20 },
-  BACK: { floor: 10, target: 16, ceiling: 22 },
+  CHEST: { floor: 8, target: 12, ceiling: 20 },
+  BACK: { floor: 10, target: 14, ceiling: 22 },
   FRONT_DELT: { floor: 6, target: 8, ceiling: 14 },
-  SIDE_DELT: { floor: 8, target: 16, ceiling: 22 },
+  SIDE_DELT: { floor: 8, target: 12, ceiling: 20 },
   REAR_DELT: { floor: 6, target: 8, ceiling: 16 },
-  BICEPS: { floor: 8, target: 12, ceiling: 20 },
-  TRICEPS: { floor: 6, target: 12, ceiling: 20 },
+  BICEPS: { floor: 8, target: 10, ceiling: 20 },
+  TRICEPS: { floor: 6, target: 10, ceiling: 20 },
   QUADS: { floor: 8, target: 14, ceiling: 20 },
-  HAMSTRINGS: { floor: 6, target: 12, ceiling: 18 },
-  GLUTES: { floor: 6, target: 10, ceiling: 16 },
-  CALVES: { floor: 6, target: 10, ceiling: 16 },
+  HAMSTRINGS: { floor: 6, target: 10, ceiling: 18 },
+  GLUTES: { floor: 6, target: 8, ceiling: 16 },
+  CALVES: { floor: 6, target: 8, ceiling: 16 },
   ABS: { floor: 6, target: 8, ceiling: 14 },
 }
 

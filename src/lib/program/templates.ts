@@ -30,8 +30,8 @@ const DAY_TEMPLATES = {
       secondary('HORIZONTAL_PULL'),
       isolation('KNEE_FLEXION'),
       isolation('LATERAL_RAISE'),
-      isolation('CALF'),
       isolation('ABS'),
+      isolation('CALF'),
     ],
   },
   fullB: {
@@ -42,9 +42,9 @@ const DAY_TEMPLATES = {
       anchor('VERTICAL_PRESS'),
       secondary('VERTICAL_PULL'),
       isolation('KNEE_EXTENSION'),
+      isolation('CALF'),
       isolation('TRICEPS_PRESS'),
       isolation('CURL'),
-      isolation('CALF'),
     ],
   },
   fullC: {
@@ -55,9 +55,9 @@ const DAY_TEMPLATES = {
       anchor('HORIZONTAL_PULL'),
       secondary('SQUAT'),
       isolation('LATERAL_RAISE'),
-      isolation('CURL_STRETCH'),
       isolation('TRICEPS_STRETCH'),
       isolation('ABS'),
+      isolation('CURL_STRETCH'),
     ],
   },
   upperA: {
@@ -79,11 +79,11 @@ const DAY_TEMPLATES = {
     slots: [
       anchor('INCLINE_PRESS'),
       anchor('VERTICAL_PULL'),
-      secondary('HORIZONTAL_PULL'),
+      secondary('HORIZONTAL_PRESS'),
       isolation('REAR_DELT'),
       isolation('LATERAL_RAISE'),
-      isolation('CURL_STRETCH'),
       isolation('TRICEPS_STRETCH'),
+      isolation('CURL_STRETCH'),
     ],
   },
   lowerA: {
@@ -96,6 +96,7 @@ const DAY_TEMPLATES = {
       isolation('KNEE_EXTENSION'),
       isolation('CALF'),
       isolation('ABS'),
+      isolation('LATERAL_RAISE'),
     ],
   },
   lowerB: {
@@ -108,6 +109,7 @@ const DAY_TEMPLATES = {
       isolation('KNEE_EXTENSION'),
       isolation('CALF'),
       isolation('ABS'),
+      isolation('LATERAL_RAISE'),
     ],
   },
   pushA: {
@@ -165,6 +167,7 @@ const DAY_TEMPLATES = {
       isolation('KNEE_EXTENSION'),
       isolation('CALF'),
       isolation('ABS'),
+      isolation('LATERAL_RAISE'),
     ],
   },
   legsB: {
@@ -177,6 +180,7 @@ const DAY_TEMPLATES = {
       isolation('KNEE_EXTENSION'),
       isolation('CALF'),
       isolation('ABS'),
+      isolation('LATERAL_RAISE'),
     ],
   },
 } as const satisfies Record<string, DayTemplate>
