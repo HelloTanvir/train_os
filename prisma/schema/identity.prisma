@@ -1,0 +1,35 @@
+/// A person. `id` is the Supabase auth uid, so there is no separate mapping table and no
+/// window where an auth identity exists without a profile row.
+model User {
+  id             String     @id
+  email          String     @unique
+  displayName    String
+  role           Role       @default(USER)
+  status         UserStatus @default(ACTIVE)
+  unitPreference Unit       @default(KG)
+  createdAt      DateTime   @default(now())
+  lastSeenAt     DateTime   @default(now())
+
+  // Sign-up is open, so the people list needs to sort by age to find spam accounts.
+  @@index([createdAt])
+}
+
+/// Every moderation action, recorded before it is carried out.
+///
+/// Deliberately holds no foreign keys. A DELETE action's whole purpose is to outlive the
+/// user it describes; a cascading FK would erase the audit trail at exactly the moment it
+/// becomes the only remaining evidence. The email snapshots keep the log readable after
+/// the row is gone.
+model AdminAction {
+  id           String          @id @default(uuid())
+  actorUserId  String
+  actorEmail   String
+  targetUserId String
+  targetEmail  String
+  action       AdminActionType
+  reason       String?
+  createdAt    DateTime        @default(now())
+
+  @@index([createdAt])
+  @@index([targetUserId])
+}

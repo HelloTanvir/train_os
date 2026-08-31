@@ -1,0 +1,137 @@
+// Every enum here mirrors a Zod enum in src/lib/validation/domain.ts member for member.
+// prisma/enum-parity.test.ts fails if the two ever drift apart.
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  USER
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+}
+
+enum Unit {
+  KG
+  LB
+}
+
+enum AdminActionType {
+  BLOCK
+  UNBLOCK
+  DELETE
+  ROLE_CHANGE
+}
+
+enum Equipment {
+  BARBELL
+  DUMBBELL
+  MACHINE
+  CABLE
+  BODYWEIGHT
+  KETTLEBELL
+  BAND
+  OTHER
+}
+
+enum Muscle {
+  CHEST
+  BACK
+  FRONT_DELT
+  SIDE_DELT
+  REAR_DELT
+  BICEPS
+  TRICEPS
+  QUADS
+  HAMSTRINGS
+  GLUTES
+  CALVES
+  ABS
+  TRAPS
+  FOREARMS
+  LOWER_BACK
+  ADDUCTORS
+  ABDUCTORS
+  NECK
+}
+
+enum MovementPattern {
+  HORIZONTAL_PRESS
+  INCLINE_PRESS
+  VERTICAL_PRESS
+  HORIZONTAL_PULL
+  VERTICAL_PULL
+  LATERAL_RAISE
+  REAR_DELT
+  TRICEPS_PRESS
+  TRICEPS_STRETCH
+  CURL
+  CURL_STRETCH
+  SQUAT
+  HINGE
+  LUNGE
+  KNEE_EXTENSION
+  KNEE_FLEXION
+  CALF
+  ABS
+}
+
+enum SlotRole {
+  ANCHOR
+  SECONDARY
+  ISOLATION
+}
+
+enum Experience {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum ExerciseStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/**
+ * Where an exercise came from, which decides what a re-run of the seed is allowed to
+ * overwrite. CORE rows are hand-authored here; IMPORTED rows come from free-exercise-db;
+ * MANUAL rows were created by an admin in the app and are never touched by the seed.
+ */
+enum ExerciseSource {
+  CORE
+  IMPORTED
+  MANUAL
+}
+
+enum GuideDepth {
+  FULL
+  CUES_ONLY
+  IMPORTED
+}
+
+enum MediaKind {
+  LOOP
+  VIDEO
+  IMAGE
+}
+
+enum Split {
+  FULL_BODY_3
+  UPPER_LOWER_4
+  UPPER_LOWER_PPL_5
+  PPL_6
+}
+
+enum ProgramStatus {
+  ACTIVE
+  ARCHIVED
+  COMPLETED
+}
+
+enum SessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}

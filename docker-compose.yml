@@ -1,0 +1,24 @@
+# Local Postgres for developing migrations and running tests that need a real database.
+# Supabase is the deployment target; this is the same major version so migrations that
+# apply here apply there.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: ledger-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: ledger
+      POSTGRES_DB: ledger
+    ports:
+      - '54329:5432'
+    volumes:
+      - ledger-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ledger -d ledger']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ledger-pgdata:
