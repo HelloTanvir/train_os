@@ -39,7 +39,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Finish',
-        text: 'Stop when the handle touches your sternum. Nothing is braced behind you to catch a shoulder that rolls forward, so if you keep hauling, the extra inch comes out of the joint rather than the lat, which ran out of leverage the moment the handle arrived.',
+        text: 'Stop when the handle touches you. Nothing is braced behind you to catch a shoulder that rolls forward, so if you keep hauling, the extra inch comes out of the joint rather than the lat, which ran out of leverage the moment the handle arrived.',
       },
       {
         label: 'Knees',

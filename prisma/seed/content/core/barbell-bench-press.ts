@@ -27,7 +27,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Grip width',
-        text: 'Around one and a half times shoulder width. EMG work shows grip width barely changes how hard the pecs and triceps work, so choose the width that puts your forearms vertical at the bottom and leaves your shoulders comfortable.',
+        text: 'Around one and a half times shoulder width. EMG work has not found a consistent pec difference across widths, but the triceps do measurably more at a narrow grip, and most lifters move 5 to 10% more weight at medium or wide than at narrow. Within that, pick the width that puts your forearms vertical at the bottom and leaves your shoulders comfortable.',
       },
       {
         label: 'Touch point',
@@ -49,12 +49,12 @@ const exercise: CoreExercise = {
     commonMistakes: [
       {
         label: 'Elbows flared straight out to the sides',
-        why: 'At 90 degrees from the torso the shoulder sits at its end range under full load and the bar has further to travel. It is the most reliable way to make benching hurt the front of the shoulder.',
+        why: 'At 90 degrees the shoulder is abducted about as far as a press ever asks for, and the whole load runs through that one position every rep. Plenty of people bench flared without trouble, but if the front of your shoulder complains, this is the first thing to change.',
         fix: 'Tuck to 30 to 45 degrees and check the bottom position: forearms vertical from the front and the side.',
       },
       {
         label: 'Bouncing the bar off the chest',
-        why: 'The ribcage gives back some of the energy, so the pecs skip the hardest part of the rep, and the load lands on cartilage rather than muscle.',
+        why: 'The ribcage and the stretch reflex give back some of the energy, so the pecs skip the hardest part of the rep. The weight on the bar also stops describing what you can press from a dead stop.',
         fix: 'Touch light enough that the bar does not change shape against you, hold for a beat, then press.',
       },
       {

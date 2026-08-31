@@ -54,7 +54,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Lower back rounding on the last reps',
-        why: 'A lumbar spine that flexes under a long lever takes force at its worst angle, and it usually means the erectors quit before the back muscles you were aiming at.',
+        why: 'It usually means the erectors quit before the back muscles you were aiming at, so the set ends on the wrong limit. Lifting with a rounded back is not the guaranteed injury it is often billed as, but it is a sign the position is no longer yours to hold.',
         fix: 'Raise the torso ten degrees to shorten the lever, and reset the breath and brace before each pull.',
       },
       {

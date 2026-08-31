@@ -27,7 +27,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Grip width',
-        text: 'No more than about one and a half times shoulder width. Across pronated, neutral and supinated grips at narrow and wide widths, lat activation lands in the same band, so choose the width your shoulders and wrists tolerate.',
+        text: 'No more than about one and a half times shoulder width. Across pronated, neutral and supinated grips at narrow and wide widths, lat activation lands in much the same band — some studies edge pronated ahead of supinated, none find width matters much — so choose what your shoulders and wrists tolerate.',
       },
       {
         label: 'Elbow path',

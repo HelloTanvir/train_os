@@ -23,7 +23,7 @@ const exercise: CoreExercise = {
     cues: [
       {
         label: 'Hip angle',
-        text: 'Sit upright with the hips bent to about a right angle. That hip flexion is the whole point of the seated position: it holds the hamstrings long across the hip while the knee does the work, and training them there grew them roughly half again as much as the hip-extended version over twelve weeks.',
+        text: 'Sit upright with the hips bent to about a right angle. That hip flexion is the whole point of the seated position: it holds the hamstrings long across the hip while the knee does the work. In the one trial that compared the two directly, twelve weeks of seated curls grew the hamstrings roughly half again as much as lying curls — but only the heads that cross the hip, and it is a single study, so take the direction rather than the number.',
       },
       {
         label: 'Backrest angle',

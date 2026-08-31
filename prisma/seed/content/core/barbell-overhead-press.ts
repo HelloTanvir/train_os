@@ -49,7 +49,7 @@ const exercise: CoreExercise = {
     commonMistakes: [
       {
         label: 'Pressing around your head instead of past it',
-        why: 'The bar takes a curve out in front, which is a long lever on the shoulders through the sticking point. Most missed reps stall right at eye level for exactly this reason.',
+        why: 'The bar takes a curve out in front, which is a long lever on the shoulders through the sticking point — and the sticking point in a press sits low, right around eye and forehead level, so the two coincide.',
         fix: 'Tuck the chin hard as the press starts so the bar has a clear vertical line, then push the head through the instant it passes your forehead.',
       },
       {

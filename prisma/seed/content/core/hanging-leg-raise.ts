@@ -19,7 +19,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Pelvic tilt',
-        text: 'Raising the legs to horizontal is hip flexor work. The abs only take over once you curl the tailbone up toward your ribs, so treat the pelvic tilt as the rep and the leg lift as the run-up.',
+        text: 'The hip flexors raise the legs; the abs are working the whole time to stop the pelvis tipping forward, and they shorten under load only once you curl the tailbone up toward your ribs. Treat the pelvic tilt as the rep and the leg lift as the run-up.',
       },
       {
         label: 'Leg position',

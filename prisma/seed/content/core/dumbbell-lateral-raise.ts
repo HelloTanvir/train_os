@@ -27,7 +27,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Hand rotation',
-        text: 'Keep the hand roughly flat, palm down, wrist neutral. Pouring the water out at the top rolls the arm inward, which shifts EMG toward the rear delt and upper trap and closes the space the rotator cuff tendons pass through.',
+        text: 'Keep the hand roughly flat, palm down, wrist neutral. Pouring the water out at the top rolls the arm inward, which costs the side delt leverage at the point in the range it should be working hardest. The old claim that it pinches the cuff tendons has not held up — imaging finds no difference in the space under the acromion between thumbs-up and thumbs-down — so treat this as a leverage cue, not a safety one.',
       },
       {
         label: 'Resistance curve',
@@ -59,7 +59,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Turning the thumbs down at the top',
-        why: 'Internal rotation at the end of the range drives the greater tuberosity under the acromion and hands work to the rear delt and trap instead of the side delt.',
+        why: 'Internal rotation at the end of the range puts the side delt in a worse position to hold the arm out, so the trap picks up what it drops.',
         fix: 'Finish with the hand flat and the knuckles up, little finger level with the thumb, not above it.',
       },
       {

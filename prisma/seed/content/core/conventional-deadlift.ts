@@ -31,7 +31,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Grip',
-        text: 'Just outside your legs. A wide grip lengthens the pull and kills lat engagement.',
+        text: 'Just outside your legs. A wide grip drops your shoulders and lengthens the pull for no benefit.',
       },
       {
         label: 'Lats',
@@ -43,7 +43,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Lockout',
-        text: 'Hips and shoulders arrive at the same time. Squeeze the glutes and stop — hyperextending adds nothing and loads the lower back at its worst angle.',
+        text: 'Hips and shoulders arrive at the same time. Squeeze the glutes and stop — hyperextending adds nothing to the lift and puts the finish on your lumbar spine instead of your hips.',
       },
     ],
     commonMistakes: [
@@ -64,7 +64,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Yanking with bent elbows',
-        why: 'Your arms are cables, not engines. A bent-arm pull under a heavy bar is how biceps tears happen.',
+        why: 'Your arms are cables, not engines. Distal biceps tears in the deadlift happen to the supinated arm of a mixed grip, and a flexed elbow is what loads that tendon.',
         fix: 'Straight arms throughout. Pull the slack out of the bar first, then drive.',
       },
     ],

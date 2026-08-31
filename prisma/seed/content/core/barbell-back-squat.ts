@@ -27,7 +27,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Stance width',
-        text: 'Shoulder width, toes out 15 to 30 degrees, and the same every set. A narrower stance bends the knee further and raises quad force; a wider one shifts load onto the glutes, hamstrings and adductor magnus.',
+        text: 'Shoulder width, toes out 15 to 30 degrees, and the same every set. A narrower stance asks for more knee flexion and ankle range; a wider one raises measured glute and adductor activity. EMG has not shown a stance-width effect on the quads either way, so do not expect a narrow stance to buy you quad growth on its own.',
       },
       {
         label: 'Brace',

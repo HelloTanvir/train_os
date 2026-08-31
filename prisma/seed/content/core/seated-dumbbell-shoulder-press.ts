@@ -54,7 +54,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Elbows pinned straight out to the sides',
-        why: 'Pressing in the pure frontal plane crowds the top of the shoulder and gives the cuff tendons the least room under the acromion. That is usually where the ache after a hard set comes from.',
+        why: 'Pressing in the pure frontal plane fights the plane your shoulder blade actually sits in, so the joint works at the edge of its comfortable range for the whole set. It is not the injury guarantee it is often sold as, but it is the first thing to change if the top of the shoulder aches afterwards.',
         fix: 'Bring the elbows forward about a hand width, far enough that you can see both of them in your peripheral vision, then press from there.',
       },
       {

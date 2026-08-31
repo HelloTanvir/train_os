@@ -59,7 +59,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Stopping the eccentric at 90° or higher every rep but never locking out',
-        why: 'You train only the middle of the range, and the triceps has its best leverage on the elbow near full extension.',
+        why: 'You train only the middle of the range, and the shortened end never gets loaded at all.',
         fix: 'Hold straight arms for a beat at the bottom of each rep. Drop the weight until that pause is possible.',
       },
     ],

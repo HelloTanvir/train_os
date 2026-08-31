@@ -47,10 +47,10 @@ export interface CoreExercise {
  *
  * FULL is the treatment §8.3 asks for on the anchors and the isolations people actually
  * do most: step-by-step, the cues that change the lift, and the mistakes worth catching.
- * CUES_ONLY is for the equipment-coverage variants — a Nordic curl exists in the library
- * so a bodyweight-only user still gets knee flexion, and three specific cues is the honest
- * amount to say about it. Padding it out to six steps would be the generic filler §8.3
- * explicitly rules out.
+ * CUES_ONLY is §8.3's Tier 2, for the equipment-coverage variants — a Nordic curl exists in
+ * the library so a bodyweight-only user still gets knee flexion, and a handful of specific
+ * cues is the honest amount to say about it. Padding it out to six steps would be the
+ * generic filler §8.3 explicitly rules out.
  */
 export type CoreGuide =
   | {
@@ -64,6 +64,6 @@ export type CoreGuide =
     }
   | {
       depth: 'CUES_ONLY'
-      /** Two to four cues, specific to this variation. */
+      /** Two to four cues, specific to this variation. §8.3's Tier 2 depth. */
       cues: GuideCue[]
     }

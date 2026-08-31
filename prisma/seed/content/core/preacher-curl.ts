@@ -19,7 +19,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Bottom of the range',
-        text: 'The pad angle makes the start of the rep the hardest point, which is the whole reason this exists. Lower under control to a straight arm and stop there, rather than dropping into a locked, hyperextended elbow under load.',
+        text: 'The pad angle keeps real load on the biceps near full extension, which is the whole reason this exists — on a standard angled pad the peak is actually a little above the bottom, where the forearm passes horizontal, but the bottom is still loaded in a way a standing curl never is. Lower under control to a straight arm and stop there, rather than dropping into a locked, hyperextended elbow under load.',
       },
       {
         label: 'Top of the range',
@@ -27,7 +27,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Arm position trade-off',
-        text: 'Your upper arms rest forward on the pad, so the biceps long head is shortened at the shoulder and never reaches the stretch an arm hanging behind you gets. What you buy is high tension near full extension, which is where the brachialis underneath does its work.',
+        text: 'Your upper arms rest forward on the pad, so the biceps long head is shortened at the shoulder and never reaches the stretch an arm hanging behind you gets. What you buy is high tension near full extension, the part of the range a standing curl gives away.',
       },
     ],
   },

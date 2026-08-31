@@ -23,7 +23,7 @@ const exercise: CoreExercise = {
     cues: [
       {
         label: 'Hips square',
-        text: 'A load on one side wants to twist you. Lab work on one-arm rows found lifters told to stay neutral still used around 70% of their available spinal rotation, and it was almost invisible from the outside. Keep both hip bones pointed at the floor.',
+        text: 'A load on one side wants to twist you, and the twist is easy to miss from the outside because the lumbar spine has very little rotation to give in the first place — a few degrees, and it is the thoracic spine and hips that supply the rest. Keep both hip bones pointed at the floor and judge it on film rather than by feel.',
       },
       {
         label: 'Elbow path',

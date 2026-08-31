@@ -35,7 +35,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Knee path',
-        text: 'Knees track out in line with the feet. Letting them collapse inward bleeds glute tension, and deliberately rotating out through the feet produced the highest glute activity of the common hip thrust foot variations.',
+        text: 'Knees track out in line with the feet. Letting them collapse inward bleeds glute tension. Driving the knees out deliberately is a reasonable default — exercises that add abduction or external rotation do measure higher in the upper glute max — but no one has compared hip thrust foot rotations head to head, so treat it as a preference, not a setting.',
       },
       {
         label: 'Lockout',
