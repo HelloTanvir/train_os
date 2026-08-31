@@ -1,0 +1,118 @@
+/// A generated training block. Generated once, then frozen.
+///
+/// Program, ProgramDay and ProgramSlot rows are insert-only. Changing constraints creates
+/// a new Program and archives this one; nothing ever mutates a slot that a logged session
+/// already points at. Mutating in place would silently rewrite the plan a set was
+/// performed under, and every progression comparison after that would be against a
+/// history that no longer exists.
+///
+/// `currentWeek` and `status` are the exceptions, and they are lifecycle, not structure.
+model Program {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name        String
+  split       Split
+  weeks       Int
+  currentWeek Int           @default(1)
+  status      ProgramStatus @default(ACTIVE)
+
+  /// Snapshot of the constraints this block was built from, so the program page can show
+  /// what was asked for even after the user's current preferences have moved on.
+  generatedFromConfig Json
+
+  createdAt  DateTime  @default(now())
+  archivedAt DateTime?
+
+  days        ProgramDay[]
+  adjustments VolumeAdjustment[]
+
+  @@index([userId, createdAt])
+}
+
+model ProgramDay {
+  id        String  @id @default(uuid())
+  programId String
+  program   Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  dayIndex Int
+  name     String
+
+  slots       ProgramSlot[]
+  sessions    Session[]
+  skips       SkippedDay[]
+  adjustments VolumeAdjustment[]
+
+  @@unique([programId, dayIndex])
+}
+
+model ProgramSlot {
+  id           String     @id @default(uuid())
+  programDayId String
+  programDay   ProgramDay @relation(fields: [programDayId], references: [id], onDelete: Cascade)
+
+  exerciseId String
+  /// Restrict, not Cascade. An exercise that a program references cannot be deleted; an
+  /// admin retires it by setting status to DRAFT, which hides it from selection without
+  /// destroying anyone's history.
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  order         Int
+  role          SlotRole
+  targetSets    Int
+  repRangeLow   Int
+  repRangeHigh  Int
+  restSeconds   Int
+  /// Slots sharing a value are performed as a pair: short rest between, full rest after.
+  supersetGroup String?
+
+  setLogs SetLog[]
+
+  @@unique([programDayId, order])
+  @@index([exerciseId])
+}
+
+/// Autoregulation output: a set-count delta for one muscle, applied from one week onward.
+///
+/// Kept apart from ProgramSlot on purpose. Feedback adjusts volume per muscle, not per
+/// exercise, and writing the delta into `targetSets` would both break the freeze and throw
+/// away the distinction between what was planned and what was adapted — which is exactly
+/// what the insights view needs to show.
+model VolumeAdjustment {
+  id        String  @id @default(uuid())
+  programId String
+  program   Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  programDayId String
+  programDay   ProgramDay @relation(fields: [programDayId], references: [id], onDelete: Cascade)
+
+  /// The week this first applies to.
+  weekIndex Int
+  muscle    Muscle
+  setDelta  Int
+  /// Plain-language reason, shown back to the user: "low pump, session felt easy".
+  reason    String
+
+  /// The feedback that produced it. One session's feedback yields one row per muscle
+  /// trained that day, so this is many-to-one.
+  sessionFeedbackId String?
+  sessionFeedback   SessionFeedback? @relation(fields: [sessionFeedbackId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@unique([programDayId, weekIndex, muscle])
+  @@index([programId])
+}
+
+/// A day the user chose to drop rather than shift. Without this the "next day" derivation
+/// would keep offering it forever.
+model SkippedDay {
+  id           String     @id @default(uuid())
+  programDayId String
+  programDay   ProgramDay @relation(fields: [programDayId], references: [id], onDelete: Cascade)
+  weekIndex    Int
+  createdAt    DateTime   @default(now())
+
+  @@unique([programDayId, weekIndex])
+}

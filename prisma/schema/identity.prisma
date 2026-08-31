@@ -10,6 +10,10 @@ model User {
   createdAt      DateTime   @default(now())
   lastSeenAt     DateTime   @default(now())
 
+  programs    Program[]
+  sessions    Session[]
+  bodyMetrics BodyMetric[]
+
   // Sign-up is open, so the people list needs to sort by age to find spam accounts.
   @@index([createdAt])
 }

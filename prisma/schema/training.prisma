@@ -1,0 +1,85 @@
+model Session {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  programDayId String
+  programDay   ProgramDay @relation(fields: [programDayId], references: [id], onDelete: Cascade)
+  /// Which week of the block this was. Stored rather than derived, because the block's
+  /// currentWeek moves on and a session's own week must not move with it.
+  weekIndex    Int
+
+  startedAt DateTime      @default(now())
+  endedAt   DateTime?
+  status    SessionStatus @default(IN_PROGRESS)
+
+  setLogs  SetLog[]
+  feedback SessionFeedback?
+
+  @@index([userId, startedAt])
+  @@index([programDayId])
+}
+
+model SetLog {
+  id        String  @id @default(uuid())
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  /// Which planned slot this set belongs to. Null for an exercise the user added to the
+  /// session by hand. Present otherwise so two slots in one day that happen to share an
+  /// exercise stay separate in the log.
+  programSlotId String?
+  programSlot   ProgramSlot? @relation(fields: [programSlotId], references: [id], onDelete: SetNull)
+
+  setNumber Int
+  /// Float, not Decimal. Every plate denomination in either unit is a dyadic rational, so
+  /// doubles hold and sum them exactly, and Decimal would put Prisma.Decimal on every
+  /// boundary in the app for nothing.
+  weight    Float
+  reps      Int
+  rir       Int
+  isWarmup  Boolean @default(false)
+
+  completedAt DateTime
+
+  /// Generated on the device before the write is attempted. Replaying a queue of offline
+  /// writes is idempotent because of the unique constraint below, not because the client
+  /// remembers what it sent.
+  clientId String
+
+  @@unique([sessionId, clientId])
+  @@index([sessionId])
+  @@index([exerciseId, completedAt])
+}
+
+/// Four taps after a session. Each is 0, 1 or 2; the CHECK constraints live in the
+/// migration because Prisma cannot express them.
+model SessionFeedback {
+  id        String  @id @default(uuid())
+  sessionId String  @unique
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  pump      Int
+  soreness  Int
+  jointPain Int
+  workload  Int
+
+  adjustments VolumeAdjustment[]
+
+  createdAt DateTime @default(now())
+}
+
+model BodyMetric {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  date   DateTime @db.Date
+  weight Float
+  note   String?
+
+  @@unique([userId, date])
+}

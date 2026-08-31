@@ -39,8 +39,10 @@ model Exercise {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  guide ExerciseGuide?
-  media ExerciseMedia[]
+  guide        ExerciseGuide?
+  media        ExerciseMedia[]
+  programSlots ProgramSlot[]
+  setLogs      SetLog[]
 
   @@index([status, isProgrammable])
   @@index([primaryMuscle])
