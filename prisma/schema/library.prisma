@@ -1,0 +1,92 @@
+/// The exercise library. Admin-owned, shared by every user, and the only place exercises
+/// come from — nothing in the app hardcodes one.
+model Exercise {
+  id   String @id @default(uuid())
+  slug String @unique
+  name String
+
+  /// Null when the import could not map the exercise onto one of our patterns. Such an
+  /// exercise stays browsable but can never be programmable, because the engine composes
+  /// sessions out of patterns.
+  movementPattern  MovementPattern?
+  primaryMuscle    Muscle
+  secondaryMuscles Muscle[]
+  equipment        Equipment
+
+  /// 1 cheap, 3 expensive. Prefers cheaper lifts in a short session and finds a gentler
+  /// substitute when a joint hurts.
+  fatigueCost    Int     @default(2)
+  isUnilateral   Boolean @default(false)
+  defaultRepLow  Int
+  defaultRepHigh Int
+
+  /// Whether automatic generation may select this. Everything is browsable; only a
+  /// vetted subset is programmable. Users never see this — it is an engine-selection
+  /// concern, not a quality judgement.
+  isProgrammable Boolean        @default(false)
+  status         ExerciseStatus @default(DRAFT)
+
+  // Provenance. Re-running the seed must never clobber an admin's edit, so the seed
+  // upserts by slug and skips any field named in `editedFields`.
+  source         ExerciseSource @default(MANUAL)
+  /// The identifier this row had in its source dataset, for tracing an import back.
+  sourceRef      String?
+  importedAt     DateTime?
+  editedFields   String[]       @default([])
+  editedAt       DateTime?
+  editedByUserId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  guide ExerciseGuide?
+  media ExerciseMedia[]
+
+  @@index([status, isProgrammable])
+  @@index([primaryMuscle])
+  @@index([movementPattern])
+}
+
+/// Coaching content, at whatever depth exists for this exercise. The detail sheet renders
+/// what is here and never shows an empty section.
+model ExerciseGuide {
+  id         String   @id @default(uuid())
+  exerciseId String   @unique
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  depth GuideDepth
+
+  steps          String[] @default([])
+  /// `{ label, text }[]`, validated by exerciseGuideSchema on the way in and out. Two
+  /// ordered child tables would buy nothing here: nothing queries a single cue.
+  cues           Json     @default("[]")
+  /// `{ label, why, fix }[]`, same treatment.
+  commonMistakes Json     @default("[]")
+
+  updatedAt DateTime @updatedAt
+}
+
+/// Tutorial media in Supabase Storage. Uploading to an occupied slot replaces the file
+/// rather than adding a second one, which is what `@@unique([exerciseId, order])` enforces.
+model ExerciseMedia {
+  id          String    @id @default(uuid())
+  exerciseId  String
+  exercise    Exercise  @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  storagePath String    @unique
+  kind        MediaKind
+  /// "side", "front", "three-quarter" — free text because camera angles are not an enum.
+  angle       String?
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@unique([exerciseId, order])
+}
+
+/// Weekly set budget per muscle. Only the twelve muscles the volume ledger reports on have
+/// a row; the rest are metadata the library uses to describe an exercise.
+model MuscleGroup {
+  muscle           Muscle @id
+  weeklySetFloor   Int
+  weeklySetTarget  Int
+  weeklySetCeiling Int
+}
