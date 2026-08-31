@@ -15,6 +15,7 @@ export default defineConfig({
     url: env('DIRECT_URL'),
   },
   migrations: {
+    path: 'prisma/migrations',
     seed: 'tsx prisma/seed/index.ts',
   },
 })
