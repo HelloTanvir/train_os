@@ -37,6 +37,14 @@ export interface CoreExercise {
    */
   fatigueCost: 1 | 2 | 3
   isUnilateral: boolean
+  /**
+   * Whether this variation trains the target muscle at long length: a seated leg curl and
+   * not a lying one, an overhead extension and not a pushdown, an incline curl and not a
+   * preacher curl. Omitted where false, which is most of them — the flag marks the
+   * variations that exist *because* of the lengthened position, not every exercise with
+   * some stretch in it. Marking generously would make §7.6's coverage guarantee vacuous.
+   */
+  isStretchBiased?: boolean
   defaultRepRange: { low: number; high: number }
   guide: CoreGuide
 }

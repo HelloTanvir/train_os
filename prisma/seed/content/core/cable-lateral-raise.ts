@@ -9,6 +9,7 @@ const exercise: CoreExercise = {
   equipment: 'CABLE',
   fatigueCost: 1,
   isUnilateral: true,
+  isStretchBiased: true,
   defaultRepRange: { low: 10, high: 15 },
   guide: {
     depth: 'FULL',

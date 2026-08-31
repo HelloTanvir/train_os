@@ -1,0 +1,257 @@
+import type { BudgetedMuscle, MovementPattern, SlotRole } from '@/lib/validation/domain'
+import type { CatalogueExercise } from './catalogue'
+import { ROLE_PRESCRIPTION } from './patterns'
+import {
+  newSelectionState,
+  selectForPattern,
+  type SelectionOptions,
+  type SelectionState,
+} from './select'
+import { pairSupersets } from './supersets'
+import { estimateSessionSeconds } from './time'
+import { dayTemplate, type DayTemplateKey } from './templates'
+
+export interface ComposedSlot {
+  order: number
+  exercise: CatalogueExercise
+  role: SlotRole
+  targetSets: number
+  repRangeLow: number
+  repRangeHigh: number
+  restSeconds: number
+  supersetGroup: string | null
+}
+
+export interface ComposedDay {
+  key: DayTemplateKey
+  name: string
+  dayIndex: number
+  slots: ComposedSlot[]
+}
+
+/** A slot below this is not worth the setup; the engine removes it instead. */
+export const MIN_SETS_PER_SLOT = 2
+/** Above this a single exercise is doing too much of one muscle's weekly work. */
+export const MAX_SETS_PER_SLOT = 5
+/**
+ * §7.4. Past roughly eight direct sets for one muscle in one session, more sets return very
+ * little — the muscle is already as fatigued as it is going to get that day. The surplus is
+ * worth more on the muscle's other exposure in the week.
+ */
+export const MAX_DIRECT_SETS_PER_MUSCLE_PER_SESSION = 8
+
+/** A pattern the user's equipment cannot cover, so the slot could not be filled. */
+export interface UncoveredPattern {
+  dayIndex: number
+  pattern: MovementPattern
+  role: SlotRole
+}
+
+export function composeDay(
+  key: DayTemplateKey,
+  dayIndex: number,
+  catalogue: readonly CatalogueExercise[],
+  state: SelectionState,
+  options: SelectionOptions,
+): { day: ComposedDay; uncovered: UncoveredPattern[] } {
+  const template = dayTemplate(key)
+  const slots: ComposedSlot[] = []
+  const uncovered: UncoveredPattern[] = []
+
+  for (const templateSlot of template.slots) {
+    const exercise = selectForPattern(templateSlot.pattern, catalogue, state, options)
+
+    if (!exercise) {
+      uncovered.push({ dayIndex, pattern: templateSlot.pattern, role: templateSlot.role })
+      continue
+    }
+
+    const prescription = ROLE_PRESCRIPTION[templateSlot.role]
+    slots.push({
+      order: slots.length,
+      exercise,
+      role: templateSlot.role,
+      targetSets: prescription.sets,
+      repRangeLow: prescription.repLow,
+      repRangeHigh: prescription.repHigh,
+      restSeconds: prescription.restSeconds,
+      supersetGroup: null,
+    })
+  }
+
+  return { day: { key, name: template.name, dayIndex, slots }, uncovered }
+}
+
+export function composeWeek(
+  dayKeys: readonly DayTemplateKey[],
+  catalogue: readonly CatalogueExercise[],
+  options: SelectionOptions,
+): { days: ComposedDay[]; uncovered: UncoveredPattern[] } {
+  const state = newSelectionState()
+  const days: ComposedDay[] = []
+  const uncovered: UncoveredPattern[] = []
+
+  dayKeys.forEach((key, dayIndex) => {
+    const composed = composeDay(key, dayIndex, catalogue, state, options)
+    days.push(composed.day)
+    uncovered.push(...composed.uncovered)
+  })
+
+  return { days, uncovered }
+}
+
+function directSets(day: ComposedDay, muscle: BudgetedMuscle): number {
+  return day.slots
+    .filter((slot) => slot.exercise.primaryMuscle === muscle)
+    .reduce((total, slot) => total + slot.targetSets, 0)
+}
+
+/** Where a set went when the per-session cap pushed it out. */
+export interface RedistributedSet {
+  muscle: BudgetedMuscle
+  fromDayIndex: number
+  toDayIndex: number | null
+  sets: number
+}
+
+/**
+ * Applies §7.4's per-session cap and moves the surplus to the muscle's other exposure.
+ *
+ * Reduction comes off the bottom of the session, isolation before secondary, and never off
+ * an anchor: the anchor is the lift the block's progression is measured on, and changing its
+ * set count mid-block makes the comparison meaningless. A slot that would fall below
+ * MIN_SETS_PER_SLOT is left there rather than reduced further — a one-set slot costs the
+ * same setup as a two-set one and returns half as much.
+ *
+ * Surplus that has nowhere to go is reported with `toDayIndex: null`. It shows up in the
+ * volume ledger as a shortfall, which is the honest outcome: the week does not have room.
+ */
+export function capDirectSetsPerSession(
+  days: ComposedDay[],
+  muscles: readonly BudgetedMuscle[],
+): RedistributedSet[] {
+  const moves: RedistributedSet[] = []
+
+  for (const day of days) {
+    for (const muscle of muscles) {
+      let over = directSets(day, muscle) - MAX_DIRECT_SETS_PER_MUSCLE_PER_SESSION
+      if (over <= 0) continue
+
+      const reducible = day.slots
+        .filter((slot) => slot.exercise.primaryMuscle === muscle && slot.role !== 'ANCHOR')
+        .sort((a, b) => roleWeight(a.role) - roleWeight(b.role) || b.order - a.order)
+
+      for (const slot of reducible) {
+        while (over > 0 && slot.targetSets > MIN_SETS_PER_SLOT) {
+          slot.targetSets -= 1
+          over -= 1
+          moves.push(place(days, day, muscle, 1))
+        }
+        if (over <= 0) break
+      }
+    }
+  }
+
+  return mergeMoves(moves)
+}
+
+/** Isolation gives up sets before secondary does. */
+function roleWeight(role: SlotRole): number {
+  return role === 'ISOLATION' ? 0 : role === 'SECONDARY' ? 1 : 2
+}
+
+/**
+ * Finds a home for one displaced set on another day, preferring the day that is furthest
+ * from the cap and the cheapest slot on it.
+ */
+function place(
+  days: ComposedDay[],
+  from: ComposedDay,
+  muscle: BudgetedMuscle,
+  sets: number,
+): RedistributedSet {
+  const candidates = days
+    .filter((day) => day !== from)
+    .filter((day) => directSets(day, muscle) < MAX_DIRECT_SETS_PER_MUSCLE_PER_SESSION)
+    .sort((a, b) => directSets(a, muscle) - directSets(b, muscle))
+
+  for (const day of candidates) {
+    const slot = day.slots
+      .filter(
+        (candidate) =>
+          candidate.exercise.primaryMuscle === muscle &&
+          candidate.role !== 'ANCHOR' &&
+          candidate.targetSets < MAX_SETS_PER_SLOT,
+      )
+      .sort((a, b) => roleWeight(a.role) - roleWeight(b.role))[0]
+
+    if (slot) {
+      slot.targetSets += sets
+      return { muscle, fromDayIndex: from.dayIndex, toDayIndex: day.dayIndex, sets }
+    }
+  }
+
+  return { muscle, fromDayIndex: from.dayIndex, toDayIndex: null, sets }
+}
+
+function mergeMoves(moves: readonly RedistributedSet[]): RedistributedSet[] {
+  const merged = new Map<string, RedistributedSet>()
+
+  for (const move of moves) {
+    const key = `${move.muscle}:${move.fromDayIndex}:${move.toDayIndex}`
+    const existing = merged.get(key)
+    if (existing) existing.sets += move.sets
+    else merged.set(key, { ...move })
+  }
+
+  return [...merged.values()]
+}
+
+/** A slot the time budget could not fit. */
+export interface TrimmedSlot {
+  dayIndex: number
+  exerciseName: string
+  pattern: MovementPattern
+  role: SlotRole
+}
+
+/**
+ * Cuts a session down to the time available, from the bottom and never from the top.
+ *
+ * Whatever sits at the front of a session accrues the most strength progress, so the
+ * compounds stay and the isolation goes. Pairing is recomputed on every pass, because
+ * removing a slot can free its partner to pair with something else — and a pair that fits
+ * is a slot that does not have to be cut.
+ */
+export function trimToTimeBudget(days: ComposedDay[], sessionMinutes: number): TrimmedSlot[] {
+  const budgetSeconds = sessionMinutes * 60
+  const trimmed: TrimmedSlot[] = []
+
+  for (const day of days) {
+    for (;;) {
+      pairSupersets(day.slots)
+      if (estimateSessionSeconds(day.slots) <= budgetSeconds) break
+
+      const reversed = [...day.slots].reverse()
+      const victim =
+        reversed.find((slot) => slot.role === 'ISOLATION') ??
+        reversed.find((slot) => slot.role === 'SECONDARY')
+
+      if (!victim) break
+
+      day.slots.splice(day.slots.indexOf(victim), 1)
+      day.slots.forEach((slot, index) => {
+        slot.order = index
+      })
+
+      trimmed.push({
+        dayIndex: day.dayIndex,
+        exerciseName: victim.exercise.name,
+        pattern: victim.exercise.movementPattern,
+        role: victim.role,
+      })
+    }
+  }
+
+  return trimmed
+}

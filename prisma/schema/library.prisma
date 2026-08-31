@@ -15,10 +15,14 @@ model Exercise {
 
   /// 1 cheap, 3 expensive. Prefers cheaper lifts in a short session and finds a gentler
   /// substitute when a joint hurts.
-  fatigueCost    Int     @default(2)
-  isUnilateral   Boolean @default(false)
-  defaultRepLow  Int
-  defaultRepHigh Int
+  fatigueCost     Int     @default(2)
+  isUnilateral    Boolean @default(false)
+  /// Whether this variation loads the target muscle at long length — a seated leg curl
+  /// rather than a lying one, an overhead extension rather than a pushdown. §7.6 requires
+  /// the week to include one of these per muscle wherever one exists.
+  isStretchBiased Boolean @default(false)
+  defaultRepLow   Int
+  defaultRepHigh  Int
 
   /// Whether automatic generation may select this. Everything is browsable; only a
   /// vetted subset is programmable. Users never see this — it is an engine-selection

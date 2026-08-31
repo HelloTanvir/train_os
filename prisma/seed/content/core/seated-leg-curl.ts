@@ -9,6 +9,7 @@ const exercise: CoreExercise = {
   equipment: 'MACHINE',
   fatigueCost: 1,
   isUnilateral: false,
+  isStretchBiased: true,
   defaultRepRange: { low: 8, high: 15 },
   guide: {
     depth: 'FULL',

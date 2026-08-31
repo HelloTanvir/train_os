@@ -9,6 +9,7 @@ const exercise: CoreExercise = {
   equipment: 'BARBELL',
   fatigueCost: 3,
   isUnilateral: false,
+  isStretchBiased: true,
   defaultRepRange: { low: 6, high: 12 },
   guide: {
     depth: 'FULL',

@@ -44,6 +44,7 @@ export const coreExerciseSchema = z
     equipment: equipmentSchema,
     fatigueCost: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     isUnilateral: z.boolean(),
+    isStretchBiased: z.boolean().default(false),
     defaultRepRange: z.object({ low: z.int().min(1), high: z.int().min(1) }),
     guide: guideSchema,
   })
