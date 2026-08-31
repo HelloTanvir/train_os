@@ -10,6 +10,10 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Several suites read and write the same seeded database. Running files in parallel
+    // makes them race — one edits an exercise to prove provenance while another counts
+    // rows. The whole suite takes seconds; serialising it is cheaper than the flake.
+    fileParallelism: false,
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.ts', 'prisma/**/*.test.ts'],
   },
