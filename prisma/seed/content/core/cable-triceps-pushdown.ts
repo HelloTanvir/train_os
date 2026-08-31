@@ -30,7 +30,7 @@ const exercise: CoreExercise = {
         text: 'Step back half a pace and lean about 10° from the hips so the cable is angled, not vertical. A vertical cable lines up with your forearm at lockout and the resistance falls away.',
       },
       {
-        label: 'Where it is hard',
+        label: 'Resistance curve',
         text: 'The load peaks near the top, where your forearm is horizontal and furthest from the elbow. Reps are won there, so do not rush the first third of the push.',
       },
       {

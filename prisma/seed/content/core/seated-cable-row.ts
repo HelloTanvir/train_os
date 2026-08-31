@@ -30,11 +30,11 @@ const exercise: CoreExercise = {
         text: 'Elbows near the ribs makes this shoulder extension and biases the lats and teres major. Elbows out around shoulder height makes it horizontal extension and biases rear delts, rhomboids and mid traps. The handle you chose largely sets this, so choose deliberately.',
       },
       {
-        label: 'Where it lands',
+        label: 'Contact point',
         text: 'Pull to the bottom of the sternum for the lat-biased version, to the upper abdomen with elbows out for the upper-back version. A handle that wanders up and down between reps trains neither well.',
       },
       {
-        label: 'Reach, do not round',
+        label: 'Scapular reach',
         text: 'At the front, the shoulder blades slide forward around the ribcage while the ribs stay stacked over the hips. Extra range bought by rounding the lower back adds nothing at the shoulder and loads the spine flexed.',
       },
       {

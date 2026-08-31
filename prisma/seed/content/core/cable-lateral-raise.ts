@@ -30,7 +30,7 @@ const exercise: CoreExercise = {
         text: 'Stand far enough from the stack that the cable is loading your arm before the first rep starts. Close to the stack the cable hangs vertical at the bottom and you have built a worse dumbbell raise.',
       },
       {
-        label: 'Start across the body',
+        label: 'Start position',
         text: 'Begin with the hand at the opposite hip, not at your side. That extra adduction is range the delt gets loaded through.',
       },
       {

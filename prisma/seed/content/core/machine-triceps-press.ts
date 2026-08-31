@@ -18,7 +18,7 @@ const exercise: CoreExercise = {
         text: 'Set the seat so your elbow sits on the machine pivot with the upper arm flat along the pad. An elbow behind the axis means the first inch of every rep comes from your shoulder rolling forward.',
       },
       {
-        label: 'Stay off the handles',
+        label: 'Torso pressure',
         text: 'Shoulders stay back on the pad and the upper arms stay pinned. Lean your bodyweight into the handles and it becomes a chest press that happens to end with your arms straight.',
       },
       {
@@ -26,7 +26,7 @@ const exercise: CoreExercise = {
         text: 'Finish every rep with the arm properly straight, and come back until the forearm is folded close to the upper arm. The stack never forces you to the bottom, so half reps are the default here unless you decide otherwise.',
       },
       {
-        label: 'What it trades',
+        label: 'Long head trade-off',
         text: 'Your upper arm stays down, so the long head never reaches the stretch an overhead position gives it. What you buy instead is a fixed path and a supported elbow, so the triceps are the only thing that can fail.',
       },
     ],

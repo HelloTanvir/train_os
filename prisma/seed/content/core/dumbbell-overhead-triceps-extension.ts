@@ -22,7 +22,7 @@ const exercise: CoreExercise = {
         text: 'Upper arms beside your ears and near vertical for the whole set. That overhead shoulder position is the only reason to hold a dumbbell up there rather than press it.',
       },
       {
-        label: 'Where the load is',
+        label: 'Resistance curve',
         text: 'A dumbbell is heaviest with the elbows bent and weighs almost nothing once the arms lock out. Take your time in the bottom half and do not hunt for a squeeze at the top.',
       },
       {

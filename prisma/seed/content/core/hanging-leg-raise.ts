@@ -22,7 +22,7 @@ const exercise: CoreExercise = {
         text: 'Raising the legs to horizontal is hip flexor work. The abs only take over once you curl the tailbone up toward your ribs, so treat the pelvic tilt as the rep and the leg lift as the run-up.',
       },
       {
-        label: 'Knees or straight legs',
+        label: 'Leg position',
         text: 'Straight legs make a longer lever and a harder rep. If you cannot tilt the pelvis with them straight, bend the knees and keep the tilt, rather than keeping the long legs and losing it.',
       },
       {

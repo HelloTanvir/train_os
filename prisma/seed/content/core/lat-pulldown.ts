@@ -34,7 +34,7 @@ const exercise: CoreExercise = {
         text: 'Drive the elbows down into your back pockets rather than pulling the bar down. The lat extends and adducts the shoulder; your hands are only hooks on the end of the chain.',
       },
       {
-        label: 'Where to stop',
+        label: 'Finish point',
         text: 'Bar to the collarbones. Past that the shoulders roll forward and the last inch comes from the biceps and rear delts.',
       },
       {

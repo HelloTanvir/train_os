@@ -18,7 +18,7 @@ const exercise: CoreExercise = {
         text: 'Set the seat so the machine pivot sits level with the bony point of your shoulder. Below it and the pads drag your arms forward across your body instead of straight out to the side.',
       },
       {
-        label: 'Push with the arm',
+        label: 'Contact point',
         text: 'Drive the pads with the outside of the upper arm, just above the elbow. If you grip the handles hard you start pulling with the forearm and the lift stops being a raise.',
       },
       {

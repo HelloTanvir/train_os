@@ -26,7 +26,7 @@ const exercise: CoreExercise = {
         text: 'Once the forearm passes vertical the resistance falls away to almost nothing. There is no squeeze worth chasing up there, so turn the rep around and go back to the part that is loaded.',
       },
       {
-        label: 'What it trades',
+        label: 'Arm position trade-off',
         text: 'Your upper arms rest forward on the pad, so the biceps long head is shortened at the shoulder and never reaches the stretch an arm hanging behind you gets. What you buy is high tension near full extension, which is where the brachialis underneath does its work.',
       },
     ],

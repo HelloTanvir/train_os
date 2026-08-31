@@ -26,7 +26,7 @@ const exercise: CoreExercise = {
         text: 'Upper arms stay level with the shoulders through the pull. Let the elbows drop toward the ribs and the movement becomes shoulder extension, which the lats and mid traps will happily take over.',
       },
       {
-        label: 'Out, not back',
+        label: 'Elbow direction',
         text: 'Aim the elbows wide and only then back. Moving the upper arm away from the midline is what the rear delt does; pulling it straight back is a row.',
       },
       {

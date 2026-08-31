@@ -1,0 +1,101 @@
+'use server'
+
+import { redirect } from 'next/navigation'
+import { provisionUser } from '@/lib/db/users'
+import { clientEnv } from '@/lib/env/client'
+import { serverEnv } from '@/lib/env/server'
+import {
+  credentialsSchema,
+  firstIssue,
+  signUpSchema,
+  type AuthFormState,
+} from '@/lib/validation/auth'
+import { BLOCKED_PATH } from './guards'
+import { createSupabaseWriterClient } from './supabase-server'
+
+const AFTER_SIGN_IN = '/today'
+
+export async function signInAction(
+  _previous: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const parsed = credentialsSchema.safeParse({
+    email: formData.get('email'),
+    password: formData.get('password'),
+  })
+  if (!parsed.success) return { error: firstIssue(parsed.error) }
+
+  const supabase = await createSupabaseWriterClient()
+  const { data, error } = await supabase.auth.signInWithPassword(parsed.data)
+
+  if (error || !data.user?.email) {
+    return { error: 'That email and password do not match an account.' }
+  }
+
+  const user = await provisionUser(
+    { id: data.user.id, email: data.user.email },
+    serverEnv().SUPER_ADMIN_EMAIL,
+  )
+
+  if (user.status === 'BLOCKED') {
+    await supabase.auth.signOut()
+    redirect(BLOCKED_PATH)
+  }
+
+  redirect(AFTER_SIGN_IN)
+}
+
+export async function signUpAction(
+  _previous: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const parsed = signUpSchema.safeParse({
+    email: formData.get('email'),
+    password: formData.get('password'),
+    displayName: formData.get('displayName'),
+  })
+  if (!parsed.success) return { error: firstIssue(parsed.error) }
+
+  const supabase = await createSupabaseWriterClient()
+  const { data, error } = await supabase.auth.signUp({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    options: { data: { full_name: parsed.data.displayName } },
+  })
+
+  if (error) {
+    return { error: error.message }
+  }
+
+  // Email confirmation is on: there is no session yet, so there is nothing to provision.
+  if (!data.session || !data.user?.email) {
+    return { error: 'Check your email to confirm the address, then sign in.' }
+  }
+
+  await provisionUser(
+    { id: data.user.id, email: data.user.email, displayName: parsed.data.displayName },
+    serverEnv().SUPER_ADMIN_EMAIL,
+  )
+
+  redirect(AFTER_SIGN_IN)
+}
+
+export async function signInWithGoogleAction(): Promise<AuthFormState> {
+  const supabase = await createSupabaseWriterClient()
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: `${clientEnv().NEXT_PUBLIC_SITE_URL}/callback` },
+  })
+
+  if (error || !data.url) {
+    return { error: 'Google sign-in is unavailable right now.' }
+  }
+
+  redirect(data.url)
+}
+
+export async function signOutAction(): Promise<void> {
+  const supabase = await createSupabaseWriterClient()
+  await supabase.auth.signOut()
+  redirect('/sign-in')
+}

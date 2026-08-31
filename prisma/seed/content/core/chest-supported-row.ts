@@ -27,7 +27,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Elbow path',
-        text: 'Elbows tucked near your ribs makes this shoulder extension and loads the lats and teres major. Elbows out near shoulder height makes it horizontal extension and shifts the work to the rear delts, rhomboids and mid traps. Pick one and hold it.',
+        text: 'Most of these machines hang two sets of handles, and picking between them is the real decision. The low neutral pair keeps the elbows brushing your ribs and loads the lats and teres major; the wide overhand pair puts them out at shoulder height for the rear delts, rhomboids and mid traps. Once your chest is against the pad you cannot drift between the two mid-set the way you can free-standing, so take the grip that matches what you came for.',
       },
       {
         label: 'Chest on the pad',

@@ -1,7 +1,7 @@
 import type { CoreExercise } from '../types'
 
 const exercise: CoreExercise = {
-  slug: 'pull-up',
+  slug: 'weighted-pull-up',
   name: 'Weighted pull-up',
   movementPattern: 'VERTICAL_PULL',
   primaryMuscle: 'BACK',

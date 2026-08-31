@@ -30,7 +30,7 @@ const exercise: CoreExercise = {
         text: 'Keep the hand roughly flat, palm down, wrist neutral. Pouring the water out at the top rolls the arm inward, which shifts EMG toward the rear delt and upper trap and closes the space the rotator cuff tendons pass through.',
       },
       {
-        label: 'Where it gets hard',
+        label: 'Resistance curve',
         text: 'A dumbbell loads the delt in proportion to how far out the arm is, so the bottom third is nearly free and the last 30° is the whole exercise. Cutting the top short cuts the set short.',
       },
       {

@@ -38,7 +38,7 @@ const exercise: CoreExercise = {
         text: 'Back and slightly out, roughly in line with where your chest is pointing. Flaring the elbows out to the sides shifts the work to the front delt and squeezes the shoulder at the bottom.',
       },
       {
-        label: 'Where the load hangs',
+        label: 'Load placement',
         text: 'Belt plates hanging in front pull you into the lean and suit chest work. A dumbbell between the ankles keeps you more upright, which sends the work back to the triceps.',
       },
     ],

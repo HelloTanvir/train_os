@@ -30,7 +30,7 @@ const exercise: CoreExercise = {
         text: 'Turn the palm fully up as you curl. The biceps supinates the forearm as well as bending the elbow, and a supinated grip drives more biceps activity than a neutral or palms-down one.',
       },
       {
-        label: 'Where it is hard',
+        label: 'Resistance curve',
         text: 'A dumbbell fights you most with the forearm horizontal, around 90° of elbow bend. Slow down through that stretch rather than throwing the arm past it.',
       },
       {

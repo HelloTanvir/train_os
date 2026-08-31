@@ -26,7 +26,7 @@ const exercise: CoreExercise = {
         text: 'Sit upright with the hips bent to about a right angle. That hip flexion is the whole point of the seated position: it holds the hamstrings long across the hip while the knee does the work, and training them there grew them roughly half again as much as the hip-extended version over twelve weeks.',
       },
       {
-        label: 'Do not recline',
+        label: 'Backrest angle',
         text: 'Every degree you lean back opens the hip and gives away that stretch. If your machine only offers a reclined back pad, sit forward off it instead — that adds hip flexion, at the cost of stability, so only do it if the thigh pad genuinely holds you down.',
       },
       {

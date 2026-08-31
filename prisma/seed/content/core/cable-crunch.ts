@@ -22,7 +22,7 @@ const exercise: CoreExercise = {
         text: 'Rope ends held at your temples, elbows folded. Your hands are hooks holding the weight in place, not levers pulling it down.',
       },
       {
-        label: 'Where the movement comes from',
+        label: 'Spinal flexion',
         text: 'Curl the ribcage toward the pelvis and round the spine one segment at a time. If your torso stays rigid and swings as a unit, you are training hip flexors with an expensive cable attached.',
       },
       {

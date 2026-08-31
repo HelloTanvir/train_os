@@ -62,6 +62,17 @@ jobs:
   e2e:
     name: e2e
     runs-on: ubuntu-latest
+    # Placeholders, not secrets. The signed-out journeys these tests cover never reach
+    # Supabase: with no auth cookie present the client short-circuits before any network
+    # call. Only the env schema needs satisfying.
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3100
+      SUPABASE_SERVICE_ROLE_KEY: placeholder-service-role-key
+      SUPER_ADMIN_EMAIL: owner@example.com
+      DATABASE_URL: postgresql://ledger:ledger@127.0.0.1:5432/ledger
+      DIRECT_URL: postgresql://ledger:ledger@127.0.0.1:5432/ledger
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

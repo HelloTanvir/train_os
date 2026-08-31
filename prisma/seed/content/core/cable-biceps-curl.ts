@@ -14,11 +14,11 @@ const exercise: CoreExercise = {
     depth: 'CUES_ONLY',
     cues: [
       {
-        label: 'Where you stand',
+        label: 'Stance distance',
         text: 'Pulley on the floor, then take a step or two back from it. Standing directly over the pulley makes the cable pull straight down and you have rebuilt a barbell curl.',
       },
       {
-        label: 'What it changes',
+        label: 'Resistance curve',
         text: 'The angled cable still loads you with the arms straight, where a free weight gives the biceps a rest. That loaded bottom is the reason to pick this, so extend fully between reps.',
       },
       {
