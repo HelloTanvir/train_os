@@ -27,7 +27,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Top position',
-        text: 'Stop the moment your torso is in line with your legs and squeeze. Arching past that point loads the lumbar spine at its worst angle and buys you nothing.',
+        text: 'Stop the moment your torso is in line with your legs and squeeze. Go further and the pelvic tuck you set up with unwinds, which hands the last few degrees straight back to the erectors this whole setup was arranged to keep out of the rep.',
       },
     ],
   },

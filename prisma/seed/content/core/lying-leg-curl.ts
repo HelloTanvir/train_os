@@ -35,7 +35,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Bottom position',
-        text: 'Let the knees come almost straight every rep and keep the stack hanging. The stretched end of the curl is the part that drives most of the growth, and resting the plates between reps hands it away.',
+        text: 'Finish the return with the knees very nearly locked and the plates still hanging clear of their rest. Face down, your hip is already extended and the hamstring is slack at that end, so the knee is the only joint left that can lengthen it — cut the bottom here and the muscle never reaches length at either end.',
       },
       {
         label: 'Ankle position',

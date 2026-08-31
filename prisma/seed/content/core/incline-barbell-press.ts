@@ -43,7 +43,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Lockout',
-        text: 'Elbows straight over the shoulders, then stop. Buying the last inch by letting the blades peel off the pad gives that range back to the shoulder joint.',
+        text: 'Elbows straight over the shoulders, then stop. On an incline gravity is dragging you down the pad the whole time, so the shoulders slide upward as readily as they roll forward — if you can feel your back travelling on the pad at the top, the last inch came from your torso and not your arms.',
       },
     ],
     commonMistakes: [

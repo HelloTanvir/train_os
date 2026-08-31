@@ -43,7 +43,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Top position',
-        text: 'Stand up stacked and stop. Leaning back at the top adds nothing to the hamstrings and loads the lower back at its worst angle.',
+        text: 'Stand up stacked and stop. The hamstrings are at their shortest up here and barely holding anything, so the top of this lift is where you reset the breath, not a position to squeeze into. Leaning back only parks the bar behind your hips for the spine to carry.',
       },
     ],
     commonMistakes: [

@@ -46,7 +46,7 @@ const exercise: CoreExercise = {
       {
         label: 'Rocking the hips or leaning back to start each rep',
         why: 'Momentum carries the dumbbell through the horizontal-forearm position, which is the exact part of the range the biceps was there to work.',
-        fix: 'Start each rep from a dead stop with the arm straight. If the hips move, take a lighter pair.',
+        fix: 'Put your back against an upright so the torso has nothing left to give, and let both bells hang dead still before each rep. If they still swing first, take a lighter pair.',
       },
       {
         label: 'Lifting the elbows at the top to squeeze harder',

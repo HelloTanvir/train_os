@@ -35,7 +35,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Knee alignment',
-        text: 'Line the knee joint up with the axis the arm rotates on. Sitting too far forward or back makes the roller drag along your shin and twists the knee rather than curling it.',
+        text: 'Set the seat depth so the knee joint sits on the axis the arm swings around, then check it before you swing the thigh pad down. The pad clamps whatever alignment you started with, so a knee set forward of the axis stays forward of it for every rep and the roller grinds up your shin the whole way.',
       },
       {
         label: 'Bottom position',

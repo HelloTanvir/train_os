@@ -23,7 +23,7 @@ const exercise: CoreExercise = {
     cues: [
       {
         label: 'Bench angle',
-        text: 'Thirty to forty-five degrees. The upper chest takes its largest share somewhere in that band and the research does not settle on one number, so pick the angle where you feel the press across the collarbones rather than across the front of the shoulders.',
+        text: 'Thirty to forty-five degrees, and the evidence does not settle on a peak inside that band. What dumbbells add is a second dial: at any given bench angle you can still steer the arc, converging the bells harder to keep the upper chest working or pressing straighter up to hand more of it to the front delt. Set the bench first, then decide the arc.',
       },
       {
         label: 'Getting set',
@@ -64,7 +64,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Hips arching off the bench to finish a rep',
-        why: 'Lifting the hips flattens your torso against the arc of the press, so the hardest reps land on the middle of the chest at whatever angle your spine happened to make.',
+        why: 'Arching rotates your torso back towards flat, so the last and heaviest reps are pressed at an incline you never set. With nothing bridging the two bells there is no bar path to warn you either — they simply track lower down your chest each rep.',
         fix: 'Keep the glutes on the seat and the ribs pulled down. Drive the feet into the floor rather than towards the bench.',
       },
     ],

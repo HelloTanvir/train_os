@@ -23,7 +23,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Bar path',
-        text: 'Lower past your forehead to behind your head and let the upper arms drift back a little as it travels. The long head crosses the shoulder, so that backward drift is what actually puts it on stretch.',
+        text: 'Lower past your forehead to behind your head and let the upper arms drift back a little as it travels. Only one of the three triceps heads attaches above the shoulder joint, and that small backward drift is what lengthens it. Keep the arms dead vertical and you have cut it out of the rep.',
       },
       {
         label: 'Shoulder limit',

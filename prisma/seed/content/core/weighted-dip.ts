@@ -51,7 +51,7 @@ const exercise: CoreExercise = {
       {
         label: 'Shrugging up at the bottom',
         why: 'The shoulder blades ride towards the ears at the point where the load is highest, so the joint takes the stretch and the pec unloads.',
-        fix: 'Set the shoulders down before the first rep and treat losing that position as the end of the set, not the weight running out.',
+        fix: 'Pull the shoulders down as you take support on the bars, and treat losing that position as the end of the set rather than the weight running out.',
       },
       {
         label: 'Half reps once the belt goes on',

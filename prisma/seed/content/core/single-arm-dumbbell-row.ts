@@ -27,7 +27,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Elbow path',
-        text: 'Elbow brushing past your ribs makes this shoulder extension and biases the lats and teres major. Elbow flared out to shoulder height makes it horizontal extension and biases the rear delt and mid back. You are moving the elbow, not the hand.',
+        text: 'No bar and no machine to hold the line, so the elbow goes wherever you let it. Brushing past the ribs keeps the lat and teres major on it; drifting out to shoulder height hands the rep to the rear delt and mid back. This is the one row where you can watch your own elbow — turn your head and check it, because you are moving the elbow, not the hand.',
       },
       {
         label: 'Torso angle',

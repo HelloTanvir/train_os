@@ -27,7 +27,7 @@ const exercise: CoreExercise = {
       },
       {
         label: 'Long head trade-off',
-        text: 'Your upper arm stays down, so the long head never reaches the stretch an overhead position gives it. What you buy instead is a fixed path and a supported elbow, so the triceps are the only thing that can fail.',
+        text: 'Fixed path, elbow on a pad, upper arm pinned to your side — nothing here asks anything of your balance, so the triceps is the only link in the chain that can give out. The cost is the long head, which spends the entire set at the short end of its range because your arm never goes overhead.',
       },
     ],
   },
