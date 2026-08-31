@@ -33,28 +33,29 @@ Legend: `[ ]` todo · `[x]` done · `[~]` in progress · `[!]` blocked (see Deci
 
 ## Phase 2 — Auth
 
-- [ ] `feat(auth): add supabase server and browser clients`
-- [ ] `feat(auth): add session helpers and role guards`
-- [ ] `test(auth): unit tests for role guards and super-admin invariants`
-- [ ] `feat(auth): add sign-in page` (matches prototype auth screen)
-- [ ] `feat(auth): add sign-up page`
-- [ ] `feat(auth): add google oauth + callback route`
-- [ ] `feat(auth): add user provisioning on first sign-in`
-- [ ] `feat(auth): add middleware with blocked-user rejection`
-- [ ] `feat(auth): add super-admin bootstrap script`
-- [ ] `feat(auth): add protected app and admin layouts`
+- [x] `feat(auth): add supabase server and browser clients`
+- [x] `feat(auth): add session helpers and role guards`
+- [x] `test(auth): unit tests for role guards and super-admin invariants`
+- [x] `feat(auth): add sign-in page` (matches prototype auth screen)
+- [x] `feat(auth): add sign-up page`
+- [x] `feat(auth): add google oauth + callback route`
+- [x] `feat(auth): add user provisioning on first sign-in`
+- [x] `feat(auth): add middleware with blocked-user rejection`
+- [x] `feat(auth): add super-admin bootstrap script`
+- [x] `feat(auth): add protected app and admin layouts`
 
 ## Phase 3 — Exercise library + seed
 
 - [ ] `chore(seed): verify and record free-exercise-db license, vendor the dataset`
-- [ ] `feat(seed): add muscle group seed with floor/target/ceiling`
+- [ ] `feat(seed): add muscle group seed with floor/target/ceiling` (values live in
+      `lib/program/budget.ts`; the seed writes them)
 - [ ] `feat(seed): add vocabulary normalisation for muscles and equipment`
 - [ ] `feat(seed): add movement pattern classifier`
 - [ ] `feat(seed): add isProgrammable classification rules`
 - [ ] `feat(seed): add dedupe on normalised name + equipment`
 - [ ] `test(seed): unit tests for classifier, normaliser, dedupe`
 - [ ] `feat(seed): add import pipeline with provenance so re-seed never clobbers admin edits`
-- [ ] `feat(seed): add tier-1 coaching content (~30 anchor lifts)`
+- [x] `feat(seed): add tier-1 coaching content (~30 anchor lifts)`
 - [ ] `feat(seed): add tier-2 cues for the programmable set`
 - [ ] `feat(library): add server-side paginated library list with filters`
 - [ ] `feat(library): add exercise detail sheet rendering available depth only`
@@ -62,21 +63,21 @@ Legend: `[ ]` todo · `[x]` done · `[~]` in progress · `[!]` blocked (see Deci
 ## Phase 4 — Program engine (pure: `lib/program`, `lib/training`)
 
 - [x] `feat(training): add e1rm, load increments and volume maths`
-- [ ] `feat(program): add constraint types and zod schemas`
-- [ ] `feat(program): add split selection with 2-exposure invariant`
-- [ ] `feat(program): add weekly set budget with priority trade-off`
-- [ ] `feat(program): add session composition and ordering rules`
-- [ ] `feat(program): add time-budget trimming from the bottom`
-- [ ] `feat(program): add per-session per-muscle set cap with overflow redistribution`
-- [ ] `feat(program): add superset pairing rules`
-- [ ] `feat(program): add exercise selection with coverage guarantees`
-- [ ] `feat(program): add volume ledger with fractional counting and shortfall reasons`
-- [ ] `feat(program): add block progression (RIR ramp + double progression)`
-- [ ] `feat(program): add autoregulation set-delta from session feedback`
-- [ ] `feat(program): add block transition options`
-- [ ] `feat(program): add missed-session policy`
-- [ ] `feat(program): add top-level generate() composing every layer`
-- [ ] `test(program): edge-case suite` — no barbell, 3-day, two priorities, unreachable target, empty pattern
+- [x] `feat(program): add constraint types and zod schemas`
+- [x] `feat(program): add split selection with 2-exposure invariant`
+- [x] `feat(program): add weekly set budget with priority trade-off`
+- [x] `feat(program): add session composition and ordering rules`
+- [x] `feat(program): add time-budget trimming from the bottom`
+- [x] `feat(program): add per-session per-muscle set cap with overflow redistribution`
+- [x] `feat(program): add superset pairing rules`
+- [x] `feat(program): add exercise selection with coverage guarantees`
+- [x] `feat(program): add volume ledger with fractional counting and shortfall reasons`
+- [x] `feat(program): add block progression (RIR ramp + double progression)`
+- [x] `feat(program): add autoregulation set-delta from session feedback`
+- [x] `feat(program): add block transition options`
+- [x] `feat(program): add missed-session policy`
+- [x] `feat(program): add top-level generate() composing every layer`
+- [x] `test(program): edge-case suite` — no barbell, 3-day, two priorities, unreachable target, empty pattern
 
 ## Phase 5 — Program UI
 
@@ -232,3 +233,39 @@ server action can forget.
 
 Every plate denomination in either unit is a dyadic rational, so doubles hold and sum them
 exactly. `Decimal` would put `Prisma.Decimal` on every boundary in the app and buy nothing.
+
+### 2026-09-01 — The engine's tests run against the real library
+
+`test/fixtures/catalogue.ts` builds the engine's catalogue from `prisma/seed/content/core/`
+rather than from a stub. A stub lets the engine pass while the content it actually has to
+work with fails, which is the failure that matters. Doing this immediately found that leg
+extension was the only knee-extension exercise in the library, so it repeated within a week;
+the reverse Nordic curl was added, which also gives that pattern its first non-machine option.
+
+### 2026-09-01 — Default targets were tuned down, and three templates changed
+
+Running the engine against the real library showed a standard four-day, sixty-minute week
+reporting eight or nine muscles short — a wall of red that says nothing. Targets now sit at
+the lower-middle of §7.3's ten-to-twenty range: what a well-run week aims for, not what a
+maximally recoverable week could absorb. Raising one is what the priority mechanism is for.
+
+Three template changes came out of the same exercise. Side delts get a slot on the lower and
+legs days (they were reachable only through two isolation slots a week, they recover fast, and
+the lower days had time to spare). Upper B swaps its horizontal pull for a horizontal press
+(chest had two slots in the week against back's three). The full-body days reorder their
+isolation so the slot the clock removes is the one the week can spare — abs were last on two
+of three days and came out at zero.
+
+### 2026-09-01 — `isStretchBiased` added to Exercise
+
+§7.6 asks for a long-length option per muscle and its examples — overhead extension, incline
+curl, seated leg curl, RDL — are exercises, not patterns, so the engine needs the distinction
+in the data. Marked only where the variation exists _because_ of the lengthened position;
+marking it generously would make the guarantee vacuous.
+
+### 2026-09-01 — §7.2's invariant is a property of the split, not of the final plan
+
+The two-exposure rule is checked on the untrimmed day templates. A trim for time can still
+push a muscle under two exposures; that is a different problem with a different answer, and
+the volume ledger reports it as a shortfall caused by time rather than the engine quietly
+choosing a worse split.
