@@ -1,0 +1,124 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { scriptDb } from '../../scripts/db'
+import { runSeed } from './run'
+
+/**
+ * §8.5's promise is that re-running the seed never overwrites an admin edit. That promise
+ * only means anything if it is tested against a real database with real rows in it, because
+ * the failure mode is silent: the second run reverts corrections nobody notices are gone
+ * until weeks later.
+ */
+const hasDatabase = Boolean(process.env.DATABASE_URL)
+
+const MANUAL_SLUG = 'seed-test-hand-added-lift'
+
+describe.skipIf(!hasDatabase).sequential('the seed', () => {
+  beforeAll(async () => {
+    await scriptDb.exercise.deleteMany({ where: { slug: MANUAL_SLUG } })
+    await runSeed()
+  }, 120_000)
+
+  afterAll(async () => {
+    await scriptDb.exercise.deleteMany({ where: { slug: MANUAL_SLUG } })
+  })
+
+  it('lands the canonical library and the import', async () => {
+    const total = await scriptDb.exercise.count()
+    expect(total).toBeGreaterThan(800)
+
+    const core = await scriptDb.exercise.count({ where: { source: 'CORE' } })
+    expect(core).toBeGreaterThanOrEqual(50)
+  })
+
+  it('marks a vetted subset programmable and leaves the rest browsable', async () => {
+    const programmable = await scriptDb.exercise.count({ where: { isProgrammable: true } })
+    const total = await scriptDb.exercise.count()
+
+    expect(programmable).toBeGreaterThan(150)
+    expect(programmable).toBeLessThan(total / 2)
+  })
+
+  it('never marks anything programmable without a movement pattern', async () => {
+    const orphans = await scriptDb.exercise.count({
+      where: { isProgrammable: true, movementPattern: null },
+    })
+    expect(orphans).toBe(0)
+  })
+
+  it('seeds a budget for every muscle the ledger reports on', async () => {
+    expect(await scriptDb.muscleGroup.count()).toBe(12)
+  })
+
+  it('gives the canonical lifts real coaching depth', async () => {
+    const full = await scriptDb.exerciseGuide.count({ where: { depth: 'FULL' } })
+    expect(full).toBeGreaterThanOrEqual(30)
+  })
+
+  it('is idempotent — a second run changes no row counts', async () => {
+    const before = {
+      exercises: await scriptDb.exercise.count(),
+      guides: await scriptDb.exerciseGuide.count(),
+      media: await scriptDb.exerciseMedia.count(),
+    }
+
+    await runSeed()
+
+    expect({
+      exercises: await scriptDb.exercise.count(),
+      guides: await scriptDb.exerciseGuide.count(),
+      media: await scriptDb.exerciseMedia.count(),
+    }).toEqual(before)
+  }, 120_000)
+
+  it('leaves an admin’s edited field alone and refreshes the rest', async () => {
+    const slug = 'barbell-bench-press'
+    await scriptDb.exercise.update({
+      where: { slug },
+      data: {
+        name: 'Bench press (our name for it)',
+        fatigueCost: 1,
+        editedFields: ['name'],
+        editedAt: new Date(),
+      },
+    })
+
+    await runSeed()
+
+    const after = await scriptDb.exercise.findUniqueOrThrow({ where: { slug } })
+    expect(after.name).toBe('Bench press (our name for it)')
+    // fatigueCost was not in editedFields, so the seed is entitled to put it back.
+    expect(after.fatigueCost).toBe(3)
+
+    await scriptDb.exercise.update({
+      where: { slug },
+      data: { editedFields: [], editedAt: null },
+    })
+    await runSeed()
+    expect((await scriptDb.exercise.findUniqueOrThrow({ where: { slug } })).name).toBe(
+      'Barbell bench press',
+    )
+  }, 180_000)
+
+  it('never touches an exercise an admin created by hand', async () => {
+    await scriptDb.exercise.create({
+      data: {
+        slug: MANUAL_SLUG,
+        name: 'A lift the owner picked up somewhere',
+        source: 'MANUAL',
+        primaryMuscle: 'CHEST',
+        equipment: 'DUMBBELL',
+        movementPattern: 'HORIZONTAL_PRESS',
+        defaultRepLow: 8,
+        defaultRepHigh: 12,
+        isProgrammable: true,
+        status: 'PUBLISHED',
+      },
+    })
+
+    await runSeed()
+
+    const after = await scriptDb.exercise.findUniqueOrThrow({ where: { slug: MANUAL_SLUG } })
+    expect(after.name).toBe('A lift the owner picked up somewhere')
+    expect(after.source).toBe('MANUAL')
+  }, 120_000)
+})
