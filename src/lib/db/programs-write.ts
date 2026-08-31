@@ -1,0 +1,82 @@
+import 'server-only'
+import type { Prisma } from '@/generated/prisma/client'
+import type { Constraints } from '@/lib/program/constraints'
+import type { SlotRole, Split } from '@/lib/validation/domain'
+import { programReportSchema, type ProgramReport } from '@/lib/validation/program-report'
+import { db } from './client'
+
+export interface ProgramSlotPayload {
+  exerciseId: string
+  order: number
+  role: SlotRole
+  targetSets: number
+  repRangeLow: number
+  repRangeHigh: number
+  restSeconds: number
+  supersetGroup: string | null
+}
+
+export interface ProgramPayload {
+  split: Split
+  splitName: string
+  weeks: number
+  /** Carried forward when a block is rebuilt mid-way rather than started over. */
+  startAtWeek: number
+  constraints: Constraints
+  report: ProgramReport
+  days: { dayIndex: number; name: string; slots: ProgramSlotPayload[] }[]
+}
+
+/**
+ * Freezes a plan into rows, archiving whatever came before it.
+ *
+ * One transaction, because the partial unique index allows exactly one active program per
+ * user: archiving and inserting have to be the same operation, or a crash between them
+ * leaves the user with no program, and an insert before the archive simply fails.
+ */
+export async function saveProgram(userId: string, payload: ProgramPayload): Promise<string> {
+  return db().$transaction(async (tx) => {
+    const blockNumber = (await tx.program.count({ where: { userId } })) + 1
+
+    await tx.program.updateMany({
+      where: { userId, status: 'ACTIVE' },
+      data: { status: 'ARCHIVED', archivedAt: new Date() },
+    })
+
+    const program = await tx.program.create({
+      data: {
+        userId,
+        name: `Block ${blockNumber} · ${payload.splitName}`,
+        split: payload.split,
+        weeks: payload.weeks,
+        currentWeek: payload.startAtWeek,
+        status: 'ACTIVE',
+        generatedFromConfig: payload.constraints,
+        generationReport: forStorage(payload.report),
+        days: {
+          create: payload.days.map((day) => ({
+            dayIndex: day.dayIndex,
+            name: day.name,
+            slots: { create: day.slots },
+          })),
+        },
+      },
+      select: { id: true },
+    })
+
+    return program.id
+  })
+}
+
+export async function setCurrentWeek(programId: string, week: number): Promise<void> {
+  await db().program.update({ where: { id: programId }, data: { currentWeek: week } })
+}
+
+/**
+ * Prisma's Json input type requires a structural index signature, which no named interface
+ * has. The report is validated against its own schema first, so the cast restates what the
+ * parse has already checked rather than asserting anything new.
+ */
+function forStorage(report: ProgramReport): Prisma.InputJsonObject {
+  return programReportSchema.parse(report) as unknown as Prisma.InputJsonObject
+}

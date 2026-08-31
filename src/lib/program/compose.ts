@@ -23,7 +23,8 @@ export interface ComposedSlot {
 }
 
 export interface ComposedDay {
-  key: DayTemplateKey
+  /** The template this day came from during composition, or the day's own name once frozen. */
+  key: string
   name: string
   dayIndex: number
   slots: ComposedSlot[]

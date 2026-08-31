@@ -22,6 +22,13 @@ model Program {
   /// what was asked for even after the user's current preferences have moved on.
   generatedFromConfig Json
 
+  /// What the engine had to say at generation time: the volume ledger, the shortfalls and
+  /// why each happened, the slots the clock cut, the patterns the equipment could not
+  /// cover. Stored rather than recomputed, because a shortfall's *reason* depends on facts
+  /// that only exist while the block is being built — and re-running the engine later, over
+  /// a library that has since changed, would answer a different question.
+  generationReport Json?
+
   createdAt  DateTime  @default(now())
   archivedAt DateTime?
 

@@ -34,6 +34,9 @@ export const PROGRAMMABLE_EQUIPMENT = [
   'BODYWEIGHT',
 ] as const satisfies readonly Equipment[]
 
+/** The five the engine may build a program from. */
+export type ProgrammableEquipment = (typeof PROGRAMMABLE_EQUIPMENT)[number]
+
 /**
  * Every muscle the library can label. Only the twelve in `BUDGETED_MUSCLES` get a weekly
  * set budget and a row in the volume ledger — the others are trained incidentally and
@@ -140,3 +143,6 @@ export type ProgramStatus = z.infer<typeof programStatusSchema>
 
 export const sessionStatusSchema = z.enum(['IN_PROGRESS', 'COMPLETED', 'ABANDONED'])
 export type SessionStatus = z.infer<typeof sessionStatusSchema>
+
+/** The twelve muscles the volume ledger reports on. */
+export const budgetedMuscleSchema = z.enum(BUDGETED_MUSCLES)

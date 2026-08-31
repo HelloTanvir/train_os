@@ -1,0 +1,225 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { requireUser } from '@/lib/auth/guards'
+import {
+  getActiveProgram,
+  getMuscleBudgets,
+  getProgrammableCatalogue,
+  type StoredProgram,
+} from '@/lib/db/programs'
+import { saveProgram, setCurrentWeek, type ProgramPayload } from '@/lib/db/programs-write'
+import type { Split } from '@/lib/validation/domain'
+import type { ProgramReport } from '@/lib/validation/program-report'
+import { constraintsSchema, type Constraints } from './constraints'
+import { generateProgram, type GeneratedProgram } from './generate'
+import { buildVolumeLedger } from './ledger'
+import { weeklyTargets } from './budget'
+import { countRotated, swapAccessories } from './rotate'
+
+export interface ActionResult {
+  error: string | null
+}
+
+const OK: ActionResult = { error: null }
+
+function reportFrom(generated: GeneratedProgram): ProgramReport {
+  return {
+    splitName: generated.splitName,
+    splitRationale: generated.splitRationale,
+    estimatedMinutesPerDay: generated.estimatedMinutesPerDay,
+    ledger: generated.ledger,
+    notes: generated.notes,
+    uncovered: generated.uncovered,
+    trimmed: generated.trimmed,
+  }
+}
+
+function payloadFrom(
+  constraints: Constraints,
+  generated: GeneratedProgram,
+  startAtWeek: number,
+): ProgramPayload {
+  return {
+    split: generated.split,
+    splitName: generated.splitName,
+    weeks: generated.weeks,
+    startAtWeek,
+    constraints,
+    report: reportFrom(generated),
+    days: generated.days.map((day) => ({
+      dayIndex: day.dayIndex,
+      name: day.name,
+      slots: day.slots.map((slot) => ({
+        exerciseId: slot.exercise.id,
+        order: slot.order,
+        role: slot.role,
+        targetSets: slot.targetSets,
+        repRangeLow: slot.repRangeLow,
+        repRangeHigh: slot.repRangeHigh,
+        restSeconds: slot.restSeconds,
+        supersetGroup: slot.supersetGroup,
+      })),
+    })),
+  }
+}
+
+function refreshProgramViews(): void {
+  revalidatePath('/program')
+  revalidatePath('/today')
+  revalidatePath('/insights')
+}
+
+/**
+ * Builds the block and freezes it.
+ *
+ * The client previews the same generation locally — the engine is pure, so it runs in the
+ * browser too — but the server regenerates rather than trusting what came back. The engine
+ * is deterministic, so the two agree; the point is that a program is a database write, and a
+ * database write does not take its contents from the client.
+ */
+export async function generateProgramAction(
+  _previous: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const user = await requireUser()
+
+  const parsed = constraintsSchema.safeParse({
+    daysPerWeek: Number(formData.get('daysPerWeek')),
+    sessionMinutes: Number(formData.get('sessionMinutes')),
+    availableEquipment: formData.getAll('availableEquipment'),
+    priorityMuscles: formData.getAll('priorityMuscles'),
+    experience: formData.get('experience'),
+    excludedExerciseIds: formData.getAll('excludedExerciseIds'),
+  })
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Those constraints do not add up.' }
+  }
+
+  const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
+  if (catalogue.length === 0) {
+    return { error: 'The exercise library is empty. An admin needs to publish something first.' }
+  }
+
+  const generated = generateProgram({ constraints: parsed.data, catalogue, budgets })
+  await saveProgram(user.id, payloadFrom(parsed.data, generated, 1))
+
+  refreshProgramViews()
+  return OK
+}
+
+/**
+ * §7.10's middle path: the anchors stay, the accessories change, and the block keeps its
+ * week count. A new frozen program is written rather than the current one edited, so every
+ * session already logged still points at the plan it was performed under.
+ */
+export async function swapAccessoriesAction(): Promise<ActionResult> {
+  const user = await requireUser()
+  const program = await getActiveProgram(user.id)
+  if (!program) return { error: 'There is no active block to change.' }
+
+  const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
+
+  const before = toComposedDays(program)
+  const after = swapAccessories(before, catalogue, {
+    availableEquipment: new Set(program.constraints.availableEquipment),
+    excludedIds: new Set(program.constraints.excludedExerciseIds),
+    preferLowFatigue: program.constraints.sessionMinutes <= 45,
+  })
+
+  const rotated = countRotated(before, after)
+  if (rotated === 0) {
+    return { error: 'Your equipment has no other option for any of these slots.' }
+  }
+
+  const targets = weeklyTargets(budgets, program.constraints.priorityMuscles)
+  const ledger = buildVolumeLedger({
+    days: after,
+    targets,
+    uncovered: program.report?.uncovered ?? [],
+    trimmed: program.report?.trimmed ?? [],
+    catalogue,
+    availableEquipment: new Set(program.constraints.availableEquipment),
+    daysPerWeek: program.constraints.daysPerWeek,
+    sessionMinutes: program.constraints.sessionMinutes,
+  })
+
+  await saveProgram(user.id, {
+    split: program.split as Split,
+    splitName: program.report?.splitName ?? program.name,
+    weeks: program.weeks,
+    startAtWeek: program.currentWeek,
+    constraints: program.constraints,
+    report: {
+      splitName: program.report?.splitName ?? program.name,
+      splitRationale: program.report?.splitRationale ?? '',
+      estimatedMinutesPerDay: program.report?.estimatedMinutesPerDay ?? [],
+      ledger,
+      notes: [
+        {
+          kind: 'REDISTRIBUTED',
+          text: `${rotated} accessory ${rotated === 1 ? 'lift' : 'lifts'} swapped. The anchors and their progression are untouched.`,
+        },
+        ...ledger.shortfalls.map((shortfall) => ({
+          kind: 'SHORTFALL' as const,
+          text: `${shortfall.explanation} ${shortfall.options[0] ?? ''}`.trim(),
+        })),
+      ],
+      uncovered: program.report?.uncovered ?? [],
+      trimmed: program.report?.trimmed ?? [],
+    },
+    days: after.map((day) => ({
+      dayIndex: day.dayIndex,
+      name: day.name,
+      slots: day.slots.map((slot) => ({
+        exerciseId: slot.exercise.id,
+        order: slot.order,
+        role: slot.role,
+        targetSets: slot.targetSets,
+        repRangeLow: slot.repRangeLow,
+        repRangeHigh: slot.repRangeHigh,
+        restSeconds: slot.restSeconds,
+        supersetGroup: slot.supersetGroup,
+      })),
+    })),
+  })
+
+  refreshProgramViews()
+  return OK
+}
+
+/**
+ * §7.10's third path: jump to the deload rather than grinding out the rest of the block.
+ * Volume halves for the week, loads stay, and the next block starts from a rested athlete.
+ */
+export async function startDeloadAction(): Promise<ActionResult> {
+  const user = await requireUser()
+  const program = await getActiveProgram(user.id)
+  if (!program) return { error: 'There is no active block to deload.' }
+
+  const deloadWeek = program.weeks
+  if (program.currentWeek === deloadWeek) return { error: 'You are already on the deload week.' }
+
+  await setCurrentWeek(program.id, deloadWeek)
+  refreshProgramViews()
+  return OK
+}
+
+function toComposedDays(program: StoredProgram) {
+  return program.days.map((day) => ({
+    key: day.name,
+    name: day.name,
+    dayIndex: day.dayIndex,
+    slots: day.slots.map((slot) => ({
+      order: slot.order,
+      exercise: slot.exercise,
+      role: slot.role,
+      targetSets: slot.targetSets,
+      repRangeLow: slot.repRangeLow,
+      repRangeHigh: slot.repRangeHigh,
+      restSeconds: slot.restSeconds,
+      supersetGroup: slot.supersetGroup,
+    })),
+  }))
+}

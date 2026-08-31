@@ -1,0 +1,166 @@
+import 'server-only'
+import { DEFAULT_MUSCLE_BUDGETS, type MuscleBudget } from '@/lib/program/budget'
+import type { CatalogueExercise } from '@/lib/program/catalogue'
+import type { Constraints } from '@/lib/program/constraints'
+import { constraintsSchema } from '@/lib/program/constraints'
+import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
+import { parseProgramReport, type ProgramReport } from '@/lib/validation/program-report'
+import { db } from './client'
+
+/**
+ * Everything the engine may select from: published, programmable, and nothing else.
+ *
+ * A draft never reaches generation, which is what makes the admin panel's publish toggle
+ * meaningful rather than cosmetic.
+ */
+export async function getProgrammableCatalogue(): Promise<CatalogueExercise[]> {
+  const rows = await db().exercise.findMany({
+    where: { status: 'PUBLISHED', isProgrammable: true, movementPattern: { not: null } },
+    orderBy: [{ source: 'asc' }, { slug: 'asc' }],
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      movementPattern: true,
+      primaryMuscle: true,
+      secondaryMuscles: true,
+      equipment: true,
+      fatigueCost: true,
+      isUnilateral: true,
+      isStretchBiased: true,
+    },
+  })
+
+  return rows.flatMap((row) =>
+    row.movementPattern ? [{ ...row, movementPattern: row.movementPattern }] : [],
+  )
+}
+
+/** Budgets as the admin has them, falling back to the engine's defaults for any missing row. */
+export async function getMuscleBudgets(): Promise<Record<BudgetedMuscle, MuscleBudget>> {
+  const rows = await db().muscleGroup.findMany()
+  const budgets = { ...DEFAULT_MUSCLE_BUDGETS }
+
+  for (const row of rows) {
+    if (!BUDGETED_MUSCLES.includes(row.muscle as BudgetedMuscle)) continue
+    budgets[row.muscle as BudgetedMuscle] = {
+      floor: row.weeklySetFloor,
+      target: row.weeklySetTarget,
+      ceiling: row.weeklySetCeiling,
+    }
+  }
+
+  return budgets
+}
+
+export interface StoredSlot {
+  id: string
+  order: number
+  role: 'ANCHOR' | 'SECONDARY' | 'ISOLATION'
+  targetSets: number
+  repRangeLow: number
+  repRangeHigh: number
+  restSeconds: number
+  supersetGroup: string | null
+  exercise: CatalogueExercise
+}
+
+export interface StoredDay {
+  id: string
+  dayIndex: number
+  name: string
+  slots: StoredSlot[]
+}
+
+export interface StoredProgram {
+  id: string
+  name: string
+  split: string
+  weeks: number
+  currentWeek: number
+  createdAt: Date
+  constraints: Constraints
+  /** Null for a block written before reports were stored, or by a build with a different shape. */
+  report: ProgramReport | null
+  days: StoredDay[]
+}
+
+const PROGRAM_INCLUDE = {
+  days: {
+    orderBy: { dayIndex: 'asc' },
+    include: {
+      slots: {
+        orderBy: { order: 'asc' },
+        include: {
+          exercise: {
+            select: {
+              id: true,
+              slug: true,
+              name: true,
+              movementPattern: true,
+              primaryMuscle: true,
+              secondaryMuscles: true,
+              equipment: true,
+              fatigueCost: true,
+              isUnilateral: true,
+              isStretchBiased: true,
+            },
+          },
+        },
+      },
+    },
+  },
+} as const
+
+export async function getActiveProgram(userId: string): Promise<StoredProgram | null> {
+  const row = await db().program.findFirst({
+    where: { userId, status: 'ACTIVE' },
+    include: PROGRAM_INCLUDE,
+  })
+
+  if (!row) return null
+
+  return {
+    id: row.id,
+    name: row.name,
+    split: row.split,
+    weeks: row.weeks,
+    currentWeek: row.currentWeek,
+    createdAt: row.createdAt,
+    // The stored snapshot is application-written JSON, but it is still JSON in a column and
+    // an older program may predate a schema change, so it is parsed rather than cast.
+    constraints: constraintsSchema.parse(row.generatedFromConfig),
+    report: parseProgramReport(row.generationReport),
+    days: row.days.map((day) => ({
+      id: day.id,
+      dayIndex: day.dayIndex,
+      name: day.name,
+      slots: day.slots.flatMap((slot) =>
+        slot.exercise.movementPattern
+          ? [
+              {
+                id: slot.id,
+                order: slot.order,
+                role: slot.role,
+                targetSets: slot.targetSets,
+                repRangeLow: slot.repRangeLow,
+                repRangeHigh: slot.repRangeHigh,
+                restSeconds: slot.restSeconds,
+                supersetGroup: slot.supersetGroup,
+                exercise: { ...slot.exercise, movementPattern: slot.exercise.movementPattern },
+              },
+            ]
+          : [],
+      ),
+    })),
+  }
+}
+
+/**
+ * Freezes a generated block into rows, archiving whatever came before it.
+ *
+ * One transaction, because the partial unique index allows exactly one active program per
+ * user: archiving and inserting have to be the same operation or a crash between them
+ * leaves the user with no program at all, or the insert fails and leaves the old one active
+ * with a half-written replacement beside it.
+ */
