@@ -1,5 +1,5 @@
-import type { BudgetedMuscle } from '@/lib/validation/domain'
-import { musclesTrainedBy } from './patterns'
+import type { BudgetedMuscle, MovementPattern } from '@/lib/validation/domain'
+import { musclesTrainedBy, REQUIRED_WEEKLY_PATTERNS } from './patterns'
 import { dayTemplate, SPLIT_BY_DAYS, type DayTemplateKey, type SplitDefinition } from './templates'
 
 export type DaysPerWeek = 3 | 4 | 5 | 6
@@ -29,6 +29,20 @@ export function undertrainedMuscles(days: readonly DayTemplateKey[]): BudgetedMu
 export const MINIMUM_WEEKLY_EXPOSURES = 2
 
 /**
+ * §7.6's required patterns that a split's own templates do not contain.
+ *
+ * The two-exposure invariant does not imply this and cannot substitute for it: the five-day
+ * split used to pair two squat-led leg days, which left the week with no hip hinge at all
+ * while every muscle still cleared two exposures — hamstrings through knee flexion, glutes
+ * through squats and lunges. The volume ledger then reported the resulting shortfall as
+ * caused by the calendar, when in fact the slot had never been in the template.
+ */
+export function missingRequiredPatterns(days: readonly DayTemplateKey[]): MovementPattern[] {
+  const present = new Set(days.flatMap((key) => dayTemplate(key).slots.map((slot) => slot.pattern)))
+  return REQUIRED_WEEKLY_PATTERNS.filter((pattern) => !present.has(pattern))
+}
+
+/**
  * The split for a given number of training days.
  *
  * §7.2's invariant — every trained muscle gets at least two exposures a week — is a property
@@ -44,6 +58,14 @@ export function selectSplit(daysPerWeek: DaysPerWeek): SplitDefinition {
   if (undertrained.length > 0) {
     throw new Error(
       `${candidate.name} trains ${undertrained.join(', ')} only once a week, which §7.2 rules out. ` +
+        `Fix the day templates rather than shipping the split.`,
+    )
+  }
+
+  const missing = missingRequiredPatterns(candidate.days)
+  if (missing.length > 0) {
+    throw new Error(
+      `${candidate.name} contains no ${missing.join(', ')}, which §7.6 requires every week. ` +
         `Fix the day templates rather than shipping the split.`,
     )
   }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { BUDGETED_MUSCLES } from '@/lib/validation/domain'
-import { exposuresPerWeek, selectSplit, undertrainedMuscles } from './split'
+import {
+  exposuresPerWeek,
+  missingRequiredPatterns,
+  selectSplit,
+  undertrainedMuscles,
+} from './split'
 import { SPLIT_BY_DAYS } from './templates'
 
 const DAY_COUNTS = [3, 4, 5, 6] as const
@@ -24,6 +29,22 @@ describe('the two-exposure invariant', () => {
     const exposures = exposuresPerWeek(SPLIT_BY_DAYS[days].days)
     const untouched = BUDGETED_MUSCLES.filter((muscle) => !exposures.has(muscle))
     expect(untouched).toEqual([])
+  })
+})
+
+describe('§7.6 weekly pattern coverage', () => {
+  /**
+   * The two-exposure invariant does not imply this. The five-day split paired two squat-led
+   * leg days and passed every muscle check while containing no hip hinge at all — no
+   * deadlift, no RDL, no hip thrust — and the ledger blamed the resulting shortfall on the
+   * calendar.
+   */
+  it.each(DAY_COUNTS)('the %i-day split contains every required pattern', (days) => {
+    expect(missingRequiredPatterns(SPLIT_BY_DAYS[days].days)).toEqual([])
+  })
+
+  it('refuses to hand back a split that is missing one', () => {
+    expect(missingRequiredPatterns(['upperA', 'pushA'])).toContain('HINGE')
   })
 })
 

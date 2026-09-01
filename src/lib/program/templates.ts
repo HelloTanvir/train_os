@@ -217,9 +217,12 @@ export const SPLIT_BY_DAYS: Record<3 | 4 | 5 | 6, SplitDefinition> = {
   5: {
     split: 'UPPER_LOWER_PPL_5',
     name: 'Upper / Lower / Push / Pull / Legs',
-    days: ['upperA', 'lowerA', 'pushA', 'pullA', 'legsA'],
+    // legsB rather than legsA: legsA is squat-led like lowerA, so pairing them left the week
+    // with no hip hinge at all — no deadlift, no RDL, no hip thrust — and the ledger blamed
+    // the resulting hamstring and glute shortfall on the calendar.
+    days: ['upperA', 'lowerA', 'pushA', 'pullA', 'legsB'],
     rationale:
-      'The upper body gets a third exposure without stacking the fatigue onto one day. Legs stay at twice.',
+      'The upper body gets a third exposure without stacking the fatigue onto one day. Legs stay at twice, one squat-led and one hinge-led.',
   },
   6: {
     split: 'PPL_6',
