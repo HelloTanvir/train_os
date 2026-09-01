@@ -48,19 +48,13 @@ themselves. If that account already existed before you set the variable, run
 
 ### Setting up Supabase
 
-Everything below phase 9 works against local Postgres alone. Auth, Storage and Realtime need a
-project.
+Everything up to that point works against local Postgres alone. Auth, Storage and Realtime
+need a project, and getting all three working — including the two different OAuth callback
+URLs that catch everyone out — is walked through step by step in **[SETUP.md](SETUP.md)**.
 
-1. Create a project. Copy the API URL, the anon/publishable key and the service-role/secret
-   key into `.env`.
-2. Copy both connection strings from Project Settings → Database.
-3. `npm run db:deploy` against it. The RLS migration is written to apply to a plain Postgres
-   as well as to Supabase — it only creates the `anon`/`authenticated` roles and an
-   `auth.uid()` stand-in when they are absent, and never `CREATE OR REPLACE`s the real one.
-4. Create a **public** Storage bucket named `exercise-media`.
-5. For Google sign-in: enable the Google provider, and add
-   `<NEXT_PUBLIC_SITE_URL>/callback` to the redirect allow-list.
-6. Sign in once with `SUPER_ADMIN_EMAIL`.
+The short version: create a project, put its two connection strings and three API keys in
+`.env`, `npm run db:deploy`, `npm run db:seed`, create a **public** Storage bucket named
+`exercise-media`, enable the Google provider, and sign in once with `SUPER_ADMIN_EMAIL`.
 
 ---
 
