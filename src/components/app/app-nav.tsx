@@ -24,7 +24,10 @@ export function AppNav() {
   const active = activeHref(usePathname())
 
   return (
-    <nav className="border-line bg-ink grid flex-none grid-cols-4 border-t pb-[env(safe-area-inset-bottom)]">
+    <nav
+      aria-label="Sections"
+      className="border-line bg-ink grid flex-none grid-cols-4 border-t pb-[env(safe-area-inset-bottom)]"
+    >
       {TABS.map((tab) => {
         const current = tab.href === active
         return (

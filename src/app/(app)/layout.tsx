@@ -17,7 +17,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="bg-ink flex min-h-dvh justify-center">
       <div className="border-line flex h-dvh w-full max-w-[460px] flex-col sm:border-x">
-        <main className="flex-1 overflow-y-auto overscroll-contain px-5 pb-8">{children}</main>
+        <a
+          href="#main"
+          className="bg-signal text-signal-ink sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-[12px] focus:font-bold"
+        >
+          Skip to content
+        </a>
+        <main id="main" className="flex-1 overflow-y-auto overscroll-contain px-5 pb-8">
+          {children}
+        </main>
         <AppNav />
       </div>
       <Toaster position="top-center" />

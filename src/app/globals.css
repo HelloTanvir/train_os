@@ -5,6 +5,17 @@
  * Ledger's palette. Dark only — the design is a dark instrument panel, so there is no
  * light theme to switch to. shadcn's semantic token names are bound to these values so
  * its primitives can be used unmodified.
+ *
+ * Three of the greys are lighter than the prototype's. Its --faint was 2.2:1 against the
+ * background and its --dim and --warn fell just under 4.5:1 on --raise, all of which the
+ * axe run in e2e/accessibility.spec.ts fails on. Every text colour here now clears 4.5:1
+ * against the lightest surface it can sit on, checked at the value rather than assumed:
+ *
+ *   on --raise (#262019, the worst case)   faint 4.69   dim 6.37   warn 4.85   ok 5.76
+ *
+ * The three-step hierarchy survives the change; it is simply compressed upward. Text this
+ * small gets no large-text exemption, and the app is read in a gym under bad lighting,
+ * which is the opposite of the condition a marginal contrast ratio survives.
  */
 :root {
   --ink: #14110f;
@@ -12,11 +23,11 @@
   --raise: #262019;
   --line: #332b23;
   --bone: #ede6db;
-  --dim: #8c8177;
-  --faint: #544b42;
+  --dim: #ada194;
+  --faint: #948978;
   --signal: #f5b301;
   --signal-ink: #241b00;
-  --warn: #d9603b;
+  --warn: #e06a45;
   --ok: #7fa65b;
 
   --radius: 0.625rem;

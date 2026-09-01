@@ -1,5 +1,6 @@
 'use client'
 
+import { TickFeedback } from '@/components/ledger/tick-feedback'
 import type { LoggedSet, SlotInput } from '@/lib/session/use-session-log'
 
 const COLUMNS = 'grid grid-cols-[18px_1fr_1fr_38px_44px_34px] items-center gap-1.5'
@@ -81,19 +82,21 @@ export function SetGrid({
               {ghost ? `${ghost.weight}×${ghost.reps}` : '—'}
             </div>
 
-            <button
-              type="button"
-              aria-label={set.done ? `Undo set ${index + 1}` : `Complete set ${index + 1}`}
-              aria-pressed={set.done}
-              onClick={() => (set.done ? onUndo(index) : onComplete(index))}
-              className={`h-9 rounded-md border text-[13px] ${
-                set.done
-                  ? 'bg-signal border-signal text-signal-ink'
-                  : 'bg-raise border-line text-faint'
-              }`}
-            >
-              {set.done ? '✓' : '○'}
-            </button>
+            <TickFeedback done={set.done}>
+              <button
+                type="button"
+                aria-label={set.done ? `Undo set ${index + 1}` : `Complete set ${index + 1}`}
+                aria-pressed={set.done}
+                onClick={() => (set.done ? onUndo(index) : onComplete(index))}
+                className={`h-9 w-full rounded-md border text-[13px] ${
+                  set.done
+                    ? 'bg-signal border-signal text-signal-ink'
+                    : 'bg-raise border-line text-faint'
+                }`}
+              >
+                {set.done ? '✓' : '○'}
+              </button>
+            </TickFeedback>
           </div>
         )
       })}
