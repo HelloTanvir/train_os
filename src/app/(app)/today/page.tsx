@@ -9,8 +9,14 @@ import { StartSessionButton } from '@/components/session/start-session'
 import { WeekStrip } from '@/components/program/week-strip'
 import { requireUser } from '@/lib/auth/guards'
 import { getActiveProgram } from '@/lib/db/programs'
-import { findInProgressSession, getLastSessionDate, getProgramProgress } from '@/lib/db/sessions'
+import {
+  findInProgressSession,
+  getLastSessionDate,
+  getProgramProgress,
+  getVolumeAdjustments,
+} from '@/lib/db/sessions'
 import { humanise } from '@/lib/format'
+import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
 import { adviseOnMissedSessions } from '@/lib/program/missed'
 import { weekPrescription } from '@/lib/program/progression'
 import { daysBetween, missedSessionCount, nextScheduledSession } from '@/lib/program/schedule'
@@ -62,7 +68,12 @@ export default async function TodayPage() {
     daysSinceLastSession: daysSince,
   })
 
-  const totalSets = day.slots.reduce((total, slot) => total + slot.targetSets, 0)
+  // What this week asks for, not what the frozen block says: autoregulation first, then the
+  // deload. Rendering targetSets directly meant the deload week prescribed exactly as much
+  // work as the hardest week of the block.
+  const adjustments = await getVolumeAdjustments(day.id, next.weekIndex)
+  const today = effectiveDay(day, next.weekIndex, adjustments)
+  const totalSets = effectiveSetCount(today)
   const paired = day.slots.find((slot) => slot.supersetGroup)
 
   return (
@@ -89,8 +100,15 @@ export default async function TodayPage() {
           <CardLabel>
             Today · {totalSets} sets · ~{program.constraints.sessionMinutes} min
           </CardLabel>
+          {today.isDeload && (
+            <p className="text-signal mt-1.5 text-[11px] leading-[1.5]">
+              Deload week. Volume is halved and the loads stay exactly where they are — that is what
+              makes the reset work rather than costing you the block.
+            </p>
+          )}
+
           <div className="mt-1">
-            {day.slots.map((slot) => (
+            {today.slots.map((slot) => (
               <div
                 key={slot.id}
                 className={`border-line border-b py-2.5 last:border-b-0 ${
@@ -105,7 +123,10 @@ export default async function TodayPage() {
                     {slot.exercise.name}
                   </Link>
                   <span className="text-dim font-mono text-[11px] whitespace-nowrap">
-                    {slot.targetSets} × {slot.repRangeLow}-{slot.repRangeHigh}
+                    {slot.effectiveSets} × {slot.repRangeLow}-{slot.repRangeHigh}
+                    {slot.effectiveSets !== slot.plannedSets && (
+                      <span className="text-faint ml-1">(was {slot.plannedSets})</span>
+                    )}
                   </span>
                 </div>
                 <div className="text-faint mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">

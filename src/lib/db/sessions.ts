@@ -1,5 +1,6 @@
 import 'server-only'
 import { z } from 'zod'
+import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { db } from './client'
 
 /**
@@ -150,4 +151,27 @@ export async function getProgramProgress(
   ])
 
   return { completed, skipped }
+}
+
+/**
+ * The autoregulation deltas that apply to one day in one week.
+ *
+ * Read at render time rather than baked into the plan, because the plan is frozen: the
+ * adjustment is a second fact about the same day, and keeping the two apart is what lets the
+ * interface say "3 sets, was 2" instead of silently showing a different number than the one
+ * the block was built with.
+ */
+export async function getVolumeAdjustments(
+  programDayId: string,
+  weekIndex: number,
+): Promise<Map<BudgetedMuscle, number>> {
+  const rows = await db().volumeAdjustment.findMany({
+    where: { programDayId, weekIndex: { lte: weekIndex } },
+    orderBy: { weekIndex: 'asc' },
+    select: { muscle: true, setDelta: true },
+  })
+
+  // Later weeks supersede earlier ones: an adjustment is the standing instruction for that
+  // day from the week it was made, not something that accumulates every time it is repeated.
+  return new Map(rows.map((row) => [row.muscle as BudgetedMuscle, row.setDelta]))
 }

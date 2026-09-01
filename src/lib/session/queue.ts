@@ -17,6 +17,26 @@ import { z } from 'zod'
 const queueKey = (sessionId: string) => `ledger:queue:${sessionId}`
 const draftKey = (sessionId: string) => `ledger:draft:${sessionId}`
 
+/**
+ * Every mutation of the queue is a read, a change and a write, and IndexedDB round trips take
+ * long enough that two of them can interleave. Two ticks a few milliseconds apart — the end
+ * of a superset round — would both read the same queue and the second write would erase the
+ * first, silently losing a set the interface had already shown as logged.
+ *
+ * A promise chain rather than a lock: there is one queue per tab, the operations are
+ * milliseconds long, and a rejected one must not wedge the chain for everything after it.
+ */
+let mutations: Promise<unknown> = Promise.resolve()
+
+function serialised<T>(work: () => Promise<T>): Promise<T> {
+  const next = mutations.then(work, work)
+  mutations = next.then(
+    () => undefined,
+    () => undefined,
+  )
+  return next
+}
+
 const queueSchema = z.array(setLogInputSchema)
 
 async function readRaw<T>(key: string, schema: z.ZodType<T>): Promise<T | null> {
@@ -38,26 +58,30 @@ export async function readQueue(sessionId: string): Promise<SetLogInput[]> {
 
 /** Adds or replaces a set in the queue, keyed by its clientId. */
 export async function enqueueSet(sessionId: string, entry: SetLogInput): Promise<void> {
-  const queue = await readQueue(sessionId)
-  const next = [...queue.filter((item) => item.clientId !== entry.clientId), entry]
-  try {
-    await set(queueKey(sessionId), next)
-  } catch {
-    // Out of quota or storage blocked. The set is already in React state and will be sent
-    // on the next drain; only the crash-survival guarantee is lost.
-  }
+  return serialised(async () => {
+    const queue = await readQueue(sessionId)
+    const next = [...queue.filter((item) => item.clientId !== entry.clientId), entry]
+    try {
+      await set(queueKey(sessionId), next)
+    } catch {
+      // Out of quota or storage blocked. The set is already in React state and will be sent
+      // on the next drain; only the crash-survival guarantee is lost.
+    }
+  })
 }
 
 export async function removeQueued(sessionId: string, clientIds: readonly string[]): Promise<void> {
-  const sent = new Set(clientIds)
-  const remaining = (await readQueue(sessionId)).filter((item) => !sent.has(item.clientId))
+  return serialised(async () => {
+    const sent = new Set(clientIds)
+    const remaining = (await readQueue(sessionId)).filter((item) => !sent.has(item.clientId))
 
-  try {
-    if (remaining.length === 0) await del(queueKey(sessionId))
-    else await set(queueKey(sessionId), remaining)
-  } catch {
-    // Same as above: worst case a set is sent twice, and the write is idempotent.
-  }
+    try {
+      if (remaining.length === 0) await del(queueKey(sessionId))
+      else await set(queueKey(sessionId), remaining)
+    } catch {
+      // Same as above: worst case a set is sent twice, and the write is idempotent.
+    }
+  })
 }
 
 /**

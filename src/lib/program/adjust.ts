@@ -1,15 +1,26 @@
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import type { CatalogueExercise } from './catalogue'
+import type { SlotRole } from '@/lib/validation/domain'
 import {
   MAX_DIRECT_SETS_PER_MUSCLE_PER_SESSION,
   MAX_SETS_PER_SLOT,
   MIN_SETS_PER_SLOT,
-  type ComposedDay,
-  type ComposedSlot,
 } from './compose'
 
+/**
+ * The minimum a slot must expose to be adjustable: everything this module actually reads,
+ * and nothing more. Constraining to the full ComposedSlot would force every caller to select
+ * columns the adjustment does not look at.
+ */
+export interface AdjustableSlot {
+  order: number
+  role: SlotRole
+  targetSets: number
+  exercise: { primaryMuscle: string }
+}
+
 /** What the frozen plan becomes once this week's adjustments are applied to it. */
-export interface AdjustedSlot extends ComposedSlot {
+export type AdjustedSlot<S extends AdjustableSlot = AdjustableSlot> = S & {
   /** What the program says, before autoregulation. Shown alongside so the change is visible. */
   plannedSets: number
 }
@@ -25,11 +36,14 @@ export interface AdjustedSlot extends ComposedSlot {
  * Anchors are never adjusted. Their set count is the constant that makes the block's load
  * progression comparable week to week.
  */
-export function applyVolumeAdjustments(
-  day: ComposedDay,
+export function applyVolumeAdjustments<S extends AdjustableSlot>(
+  day: { slots: readonly S[] },
   deltas: ReadonlyMap<BudgetedMuscle, number>,
-): AdjustedSlot[] {
-  const slots: AdjustedSlot[] = day.slots.map((slot) => ({ ...slot, plannedSets: slot.targetSets }))
+): AdjustedSlot<S>[] {
+  const slots: AdjustedSlot<S>[] = day.slots.map((slot) => ({
+    ...slot,
+    plannedSets: slot.targetSets,
+  }))
 
   for (const [muscle, delta] of deltas) {
     if (delta === 0) continue
@@ -61,7 +75,10 @@ export function applyVolumeAdjustments(
   return slots
 }
 
-function directSets(slots: readonly AdjustedSlot[], muscle: BudgetedMuscle): number {
+function directSets(
+  slots: readonly { exercise: { primaryMuscle: string }; targetSets: number }[],
+  muscle: BudgetedMuscle,
+): number {
   return slots
     .filter((slot) => slot.exercise.primaryMuscle === muscle)
     .reduce((total, slot) => total + slot.targetSets, 0)

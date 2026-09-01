@@ -3,7 +3,8 @@ import { notFound, redirect } from 'next/navigation'
 import { SessionScreen, type SessionSlotView } from '@/components/session/session-screen'
 import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
-import { getPersonalBests, getPreviousPerformance } from '@/lib/db/sessions'
+import { getPersonalBests, getPreviousPerformance, getVolumeAdjustments } from '@/lib/db/sessions'
+import { effectiveDay } from '@/lib/program/effective'
 import { weekPrescription } from '@/lib/program/progression'
 import { exerciseGuideContentSchema } from '@/lib/validation/guide'
 import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
@@ -20,6 +21,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       id: true,
       status: true,
       weekIndex: true,
+      programDayId: true,
       programDay: {
         select: {
           name: true,
@@ -28,6 +30,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
             select: {
               id: true,
               order: true,
+              role: true,
               targetSets: true,
               repRangeLow: true,
               repRangeHigh: true,
@@ -53,6 +56,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   if (session.status !== 'IN_PROGRESS') redirect('/today')
 
   const exerciseIds = session.programDay.slots.map((slot) => slot.exercise.id)
+
   const [previous, bests, logged] = await Promise.all([
     getPreviousPerformance(user.id, exerciseIds),
     getPersonalBests(user.id, exerciseIds),
@@ -71,12 +75,18 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
     }),
   ])
 
-  const slots: SessionSlotView[] = session.programDay.slots.map((slot) => ({
+  // How many sets this week actually asks for: autoregulation applied, then the deload.
+  // The grid is built from that rather than from the frozen plan, or the deload week would
+  // hand the user exactly as many rows as the hardest week of the block.
+  const adjustments = await getVolumeAdjustments(session.programDayId, session.weekIndex)
+  const week = effectiveDay(session.programDay, session.weekIndex, adjustments)
+
+  const slots: SessionSlotView[] = week.slots.map((slot) => ({
     slotId: slot.id,
     exerciseId: slot.exercise.id,
     name: slot.exercise.name,
     slug: slot.exercise.slug,
-    targetSets: slot.targetSets,
+    targetSets: slot.effectiveSets,
     repRangeLow: slot.repRangeLow,
     repRangeHigh: slot.repRangeHigh,
     restSeconds: slot.restSeconds,

@@ -22,3 +22,9 @@ npm-debug.log*
 
 # Prisma generates this from prisma/schema on install.
 /src/generated
+
+# Scratch files from review agents; never part of the app.
+zz*
+__probe*
+probe-tmp*
+.tmp-*
