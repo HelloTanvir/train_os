@@ -5,6 +5,10 @@ import { blockWeeks } from '@/lib/program/progression'
  *
  * Shows the whole ramp rather than just the current week, because the reason this week is
  * harder than the last one is only visible next to the weeks either side of it.
+ *
+ * Past, future and deload cells all use --dim rather than a faded version of the inherited
+ * colour. `text-current/40` came out at 3.25:1 against --raise, which fails AA — and an
+ * opacity utility hides that, because the token it is derived from passes.
  */
 export function WeekStrip({ currentWeek }: { currentWeek: number }) {
   return (
@@ -21,10 +25,10 @@ export function WeekStrip({ currentWeek }: { currentWeek: number }) {
               isNow
                 ? 'border-signal text-signal bg-raise'
                 : week.isDeload
-                  ? 'border-line border-dashed bg-transparent text-current/40'
+                  ? 'border-line text-dim border-dashed bg-transparent'
                   : isPast
                     ? 'bg-raise text-dim border-transparent'
-                    : 'bg-raise border-transparent text-current/40'
+                    : 'bg-raise text-dim border-transparent'
             }`}
           >
             {week.isDeload ? 'DL' : week.label.replace(' RIR', '')}
