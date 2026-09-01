@@ -132,25 +132,48 @@ export async function getLastSessionDate(userId: string): Promise<Date | null> {
   return row?.startedAt ?? null
 }
 
+/**
+ * What has already been done in this block, keyed by the day's position in the week.
+ *
+ * Two things make the position the right key rather than the ProgramDay id. A mid-block
+ * change writes a new frozen program, which gives every day a new id — so id-keyed progress
+ * would be forgotten the moment a user swapped an accessory or reported joint pain, and the
+ * app would walk them back through sessions they had finished days earlier. And the lineage
+ * is queried as a whole for the same reason: the sessions live on the old program's days.
+ */
 export async function getProgramProgress(
   userId: string,
-  programId: string,
+  rootProgramId: string,
 ): Promise<{
-  completed: { programDayId: string; weekIndex: number }[]
-  skipped: { programDayId: string; weekIndex: number }[]
+  completed: { dayIndex: number; weekIndex: number }[]
+  skipped: { dayIndex: number; weekIndex: number }[]
 }> {
+  const lineage = {
+    OR: [{ id: rootProgramId }, { rootProgramId }],
+    userId,
+  }
+
   const [completed, skipped] = await Promise.all([
     db().session.findMany({
-      where: { userId, programDay: { programId }, status: 'COMPLETED' },
-      select: { programDayId: true, weekIndex: true },
+      where: { userId, status: 'COMPLETED', programDay: { program: lineage } },
+      select: { weekIndex: true, programDay: { select: { dayIndex: true } } },
     }),
     db().skippedDay.findMany({
-      where: { programDay: { programId, program: { userId } } },
-      select: { programDayId: true, weekIndex: true },
+      where: { programDay: { program: lineage } },
+      select: { weekIndex: true, programDay: { select: { dayIndex: true } } },
     }),
   ])
 
-  return { completed, skipped }
+  return {
+    completed: completed.map((row) => ({
+      dayIndex: row.programDay.dayIndex,
+      weekIndex: row.weekIndex,
+    })),
+    skipped: skipped.map((row) => ({
+      dayIndex: row.programDay.dayIndex,
+      weekIndex: row.weekIndex,
+    })),
+  }
 }
 
 /**

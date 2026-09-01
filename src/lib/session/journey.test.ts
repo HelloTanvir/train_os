@@ -41,7 +41,7 @@ describe.skipIf(!hasDatabase).sequential('a block from start to adjustment', () 
 
   it('schedules the first day first', async () => {
     const program = await getActiveProgram(userId)
-    const progress = await getProgramProgress(userId, program!.id)
+    const progress = await getProgramProgress(userId, program!.rootProgramId)
 
     const next = nextScheduledSession({
       days: program!.days.map((day) => ({ programDayId: day.id, dayIndex: day.dayIndex })),
@@ -82,7 +82,7 @@ describe.skipIf(!hasDatabase).sequential('a block from start to adjustment', () 
 
     await finishSession(userId, sessionId, { pump: 0, soreness: 0, jointPain: 0, workload: 0 })
 
-    const progress = await getProgramProgress(userId, program!.id)
+    const progress = await getProgramProgress(userId, program!.rootProgramId)
     const next = nextScheduledSession({
       days: program!.days.map((entry) => ({ programDayId: entry.id, dayIndex: entry.dayIndex })),
       weeks: program!.weeks,
@@ -182,8 +182,8 @@ describe.skipIf(!hasDatabase).sequential('a block from start to adjustment', () 
     await skipDay(userId, day.id, 1)
     await skipDay(userId, day.id, 1)
 
-    const progress = await getProgramProgress(userId, program!.id)
-    expect(progress.skipped.filter((entry) => entry.programDayId === day.id)).toHaveLength(1)
+    const progress = await getProgramProgress(userId, program!.rootProgramId)
+    expect(progress.skipped.filter((entry) => entry.dayIndex === day.dayIndex)).toHaveLength(1)
 
     const next = nextScheduledSession({
       days: program!.days.map((entry) => ({ programDayId: entry.id, dayIndex: entry.dayIndex })),
@@ -232,4 +232,51 @@ describe.skipIf(!hasDatabase).sequential('a block from start to adjustment', () 
     expect(equipment.has('BARBELL')).toBe(false)
     expect(equipment.has('MACHINE')).toBe(false)
   })
+})
+
+describe.skipIf(!hasDatabase).sequential('a block rewritten mid-way', () => {
+  let midBlockUser = ''
+
+  beforeAll(async () => {
+    midBlockUser = (await createTestUser('midblock')).id
+    await giveUserAProgram(midBlockUser)
+  }, 60_000)
+
+  /**
+   * Rotating an accessory writes a new frozen program, and every ProgramDay gets a new id.
+   * Progress used to be keyed on that id, so a user three days into week one would be walked
+   * straight back to day one the moment they swapped a lift they were bored of.
+   */
+  it('remembers the sessions already finished this week', async () => {
+    const before = await getActiveProgram(midBlockUser)
+    const day = before!.days[0]!
+
+    const sessionId = await startSession(midBlockUser, day.id, 1)
+    await finishSession(midBlockUser, sessionId, {
+      pump: 1,
+      soreness: 1,
+      jointPain: 0,
+      workload: 1,
+    })
+
+    // Simulate the mid-block rewrite: a new frozen program carrying the lineage.
+    await giveUserAProgram(midBlockUser, {}, before!.rootProgramId)
+
+    const after = await getActiveProgram(midBlockUser)
+    expect(after!.id).not.toBe(before!.id)
+    expect(after!.rootProgramId).toBe(before!.rootProgramId)
+
+    const progress = await getProgramProgress(midBlockUser, after!.rootProgramId)
+    expect(progress.completed).toContainEqual({ dayIndex: 0, weekIndex: 1 })
+
+    const next = nextScheduledSession({
+      days: after!.days.map((entry) => ({ programDayId: entry.id, dayIndex: entry.dayIndex })),
+      weeks: after!.weeks,
+      currentWeek: 1,
+      ...progress,
+    })
+
+    // Day one is done. The rewrite must not offer it again.
+    expect(next?.dayIndex).toBe(1)
+  }, 60_000)
 })

@@ -149,6 +149,9 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
     splitName: program.report?.splitName ?? program.name,
     weeks: program.weeks,
     startAtWeek: program.currentWeek,
+    // The same block, continued. Without the lineage the new day ids would orphan every
+    // session already logged this week and the app would offer them again.
+    rootProgramId: program.rootProgramId,
     constraints: program.constraints,
     report: {
       ...carriedReport(program),

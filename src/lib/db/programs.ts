@@ -74,6 +74,8 @@ export interface StoredDay {
 
 export interface StoredProgram {
   id: string
+  /** The first program in this block's lineage. Equal to `id` when this is the first. */
+  rootProgramId: string
   name: string
   split: string
   weeks: number
@@ -122,6 +124,7 @@ export async function getActiveProgram(userId: string): Promise<StoredProgram | 
 
   return {
     id: row.id,
+    rootProgramId: row.rootProgramId ?? row.id,
     name: row.name,
     split: row.split,
     weeks: row.weeks,

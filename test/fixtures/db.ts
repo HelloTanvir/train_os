@@ -26,6 +26,8 @@ export async function deleteTestUsers(): Promise<void> {
 export async function giveUserAProgram(
   userId: string,
   overrides: Partial<Constraints> = {},
+  /** Set to continue an existing block rather than start a new one. */
+  rootProgramId?: string,
 ): Promise<string> {
   const constraints: Constraints = { ...DEFAULT_CONSTRAINTS, ...overrides }
   const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
@@ -36,6 +38,7 @@ export async function giveUserAProgram(
     splitName: generated.splitName,
     weeks: generated.weeks,
     startAtWeek: 1,
+    ...(rootProgramId ? { rootProgramId } : {}),
     constraints,
     report: {
       splitName: generated.splitName,

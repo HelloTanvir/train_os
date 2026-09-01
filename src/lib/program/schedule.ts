@@ -3,8 +3,15 @@ export interface ScheduleDay {
   dayIndex: number
 }
 
+/**
+ * One day of one week, identified by its position rather than by its row id.
+ *
+ * A mid-block change writes a new frozen program and every ProgramDay gets a new id, so id
+ * would forget everything already trained this week the moment a user swapped an accessory.
+ * Position is stable across a rewrite; the id is not.
+ */
 export interface DayOccurrence {
-  programDayId: string
+  dayIndex: number
   weekIndex: number
 }
 
@@ -42,7 +49,7 @@ export function nextScheduledSession(input: ScheduleInput): ScheduledSession | n
 
   for (let weekIndex = input.currentWeek; weekIndex <= input.weeks; weekIndex += 1) {
     for (const day of ordered) {
-      const key = `${day.programDayId}:${weekIndex}`
+      const key = `${day.dayIndex}:${weekIndex}`
       if (done.has(key) || dropped.has(key)) continue
       return { programDayId: day.programDayId, dayIndex: day.dayIndex, weekIndex }
     }
@@ -52,7 +59,7 @@ export function nextScheduledSession(input: ScheduleInput): ScheduledSession | n
 }
 
 function occurrenceKeys(occurrences: readonly DayOccurrence[]): string[] {
-  return occurrences.map((entry) => `${entry.programDayId}:${entry.weekIndex}`)
+  return occurrences.map((entry) => `${entry.dayIndex}:${entry.weekIndex}`)
 }
 
 /**

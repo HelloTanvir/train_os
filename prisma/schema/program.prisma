@@ -18,6 +18,15 @@ model Program {
   currentWeek Int           @default(1)
   status      ProgramStatus @default(ACTIVE)
 
+  /// The first program in this block's lineage, or null when this *is* the first.
+  ///
+  /// A mid-block change — rotating accessories, swapping an anchor after joint pain — writes
+  /// a new frozen program rather than editing the old one, which gives every ProgramDay a new
+  /// id. Progress is recorded against day ids, so without a lineage the app would forget
+  /// every session already finished this week and walk the user back through days they had
+  /// trained days earlier. Starting a genuinely new block leaves this null.
+  rootProgramId String?
+
   /// Snapshot of the constraints this block was built from, so the program page can show
   /// what was asked for even after the user's current preferences have moved on.
   generatedFromConfig Json
@@ -36,6 +45,7 @@ model Program {
   adjustments VolumeAdjustment[]
 
   @@index([userId, createdAt])
+  @@index([rootProgramId])
 }
 
 model ProgramDay {

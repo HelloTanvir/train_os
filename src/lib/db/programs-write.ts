@@ -24,6 +24,12 @@ export interface ProgramPayload {
   startAtWeek: number
   constraints: Constraints
   report: ProgramReport
+  /**
+   * Set when this replaces a block mid-way rather than starting a new one. Progress is
+   * recorded against day ids, and a rewrite gives every day a new one, so the lineage is what
+   * stops the app forgetting the sessions already finished this week.
+   */
+  rootProgramId?: string | undefined
   days: { dayIndex: number; name: string; slots: ProgramSlotPayload[] }[]
 }
 
@@ -53,6 +59,7 @@ export async function saveProgram(userId: string, payload: ProgramPayload): Prom
         status: 'ACTIVE',
         generatedFromConfig: payload.constraints,
         generationReport: forStorage(payload.report),
+        rootProgramId: payload.rootProgramId ?? null,
         days: {
           create: payload.days.map((day) => ({
             dayIndex: day.dayIndex,

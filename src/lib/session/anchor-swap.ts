@@ -60,8 +60,11 @@ export async function swapDayAnchors(input: {
     split: program.split as Split,
     splitName: report?.splitName ?? program.name,
     weeks: program.weeks,
-    // The block continues where it was. This is a change of exercise, not a restart.
+    // The block continues where it was. This is a change of exercise, not a restart, so the
+    // week carries over and the lineage carries with it — otherwise the new day ids would
+    // orphan every session already logged this week and the app would offer them again.
     startAtWeek: program.currentWeek,
+    rootProgramId: program.rootProgramId,
     constraints: program.constraints,
     report: {
       splitName: report?.splitName ?? program.name,

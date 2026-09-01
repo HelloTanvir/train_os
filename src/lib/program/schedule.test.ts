@@ -17,7 +17,7 @@ describe('nextScheduledSession', () => {
   })
 
   it('moves on once a day is done', () => {
-    expect(schedule({ completed: [{ programDayId: 'upperA', weekIndex: 1 }] })).toEqual({
+    expect(schedule({ completed: [{ dayIndex: 0, weekIndex: 1 }] })).toEqual({
       programDayId: 'lowerA',
       dayIndex: 1,
       weekIndex: 1,
@@ -25,7 +25,7 @@ describe('nextScheduledSession', () => {
   })
 
   it('rolls into the next week when the current one is finished', () => {
-    const completed = days.map((day) => ({ programDayId: day.programDayId, weekIndex: 1 }))
+    const completed = days.map((day) => ({ dayIndex: day.dayIndex, weekIndex: 1 }))
     expect(schedule({ completed })).toEqual({
       programDayId: 'upperA',
       dayIndex: 0,
@@ -34,7 +34,7 @@ describe('nextScheduledSession', () => {
   })
 
   it('offers a dropped day no second time', () => {
-    expect(schedule({ skipped: [{ programDayId: 'upperA', weekIndex: 1 }] })).toEqual({
+    expect(schedule({ skipped: [{ dayIndex: 0, weekIndex: 1 }] })).toEqual({
       programDayId: 'lowerA',
       dayIndex: 1,
       weekIndex: 1,
@@ -43,7 +43,7 @@ describe('nextScheduledSession', () => {
 
   it('goes back for a day skipped in order, not out of it', () => {
     // Doing Lower A first leaves Upper A still outstanding, and it comes next.
-    expect(schedule({ completed: [{ programDayId: 'lowerA', weekIndex: 1 }] })).toEqual({
+    expect(schedule({ completed: [{ dayIndex: 1, weekIndex: 1 }] })).toEqual({
       programDayId: 'upperA',
       dayIndex: 0,
       weekIndex: 1,
@@ -52,7 +52,7 @@ describe('nextScheduledSession', () => {
 
   it('returns null when the block is finished', () => {
     const completed = [1, 2, 3, 4, 5, 6].flatMap((weekIndex) =>
-      days.map((day) => ({ programDayId: day.programDayId, weekIndex })),
+      days.map((day) => ({ dayIndex: day.dayIndex, weekIndex })),
     )
     expect(schedule({ completed })).toBeNull()
   })
@@ -97,5 +97,51 @@ describe('daysBetween', () => {
 
   it('never goes negative on a clock that moved backwards', () => {
     expect(daysBetween(new Date('2026-09-05T00:00:00Z'), new Date('2026-09-01T00:00:00Z'))).toBe(0)
+  })
+})
+
+describe('a block rewritten mid-way', () => {
+  /**
+   * Rotating an accessory or swapping an anchor after joint pain writes a new frozen program,
+   * and every ProgramDay gets a new id. Keying progress on the id meant the app forgot every
+   * session already finished that week and walked the user back through days they had trained
+   * two days earlier.
+   */
+  it('still knows which days are done after every id has changed', () => {
+    const rewritten = [
+      { programDayId: 'new-upperA', dayIndex: 0 },
+      { programDayId: 'new-lowerA', dayIndex: 1 },
+      { programDayId: 'new-upperB', dayIndex: 2 },
+      { programDayId: 'new-lowerB', dayIndex: 3 },
+    ]
+
+    const next = nextScheduledSession({
+      days: rewritten,
+      weeks: 6,
+      currentWeek: 3,
+      // Logged against the *old* program's days, before the rewrite.
+      completed: [
+        { dayIndex: 0, weekIndex: 3 },
+        { dayIndex: 1, weekIndex: 3 },
+      ],
+      skipped: [],
+    })
+
+    expect(next).toEqual({ programDayId: 'new-upperB', dayIndex: 2, weekIndex: 3 })
+  })
+
+  it('still respects a day dropped before the rewrite', () => {
+    const next = nextScheduledSession({
+      days: [
+        { programDayId: 'new-a', dayIndex: 0 },
+        { programDayId: 'new-b', dayIndex: 1 },
+      ],
+      weeks: 6,
+      currentWeek: 1,
+      completed: [],
+      skipped: [{ dayIndex: 0, weekIndex: 1 }],
+    })
+
+    expect(next?.dayIndex).toBe(1)
   })
 })
