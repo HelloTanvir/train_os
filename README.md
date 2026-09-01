@@ -221,7 +221,7 @@ a bug only discovered weeks later, by which point the edits are gone.
 npm run typecheck    # tsc --noEmit
 npm run lint         # eslint
 npm run format:check # prettier
-npm test             # vitest — 523 tests
+npm test             # vitest — 531 tests
 npm run test:e2e     # playwright, including axe against WCAG 2.1 AA
 ```
 

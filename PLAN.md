@@ -398,3 +398,62 @@ on, and a `git add -A` swept four of them into commits — putting code that fai
 into commits that claim to be green. They were stripped from history with `git filter-branch`,
 and `__*` / `zz*` is now ignored by git, tsconfig, ESLint, Prettier and Vitest alike, so a
 throwaway script cannot fail the build again.
+
+---
+
+## Review pass
+
+An adversarial review — seven dimensions over the whole repository, every finding then
+independently attacked by a verifier told to refute it — produced 95 candidates, of which 39
+were refuted and **56 confirmed**. All 56 are fixed, each with a test.
+
+Two verifier agents failed on a provider safeguard flag; both of their findings were checked
+by hand instead and both were real.
+
+### The two that were security holes
+
+`GRANT SELECT, UPDATE ON "User" TO authenticated` is a table-level grant, so it covered `role`
+and `status`, and the policy guarding it constrained which _row_ could be written rather than
+which columns. Any signed-in member could take the publishable key out of the JS bundle and
+their own token out of the cookie and `PATCH /rest/v1/User?id=eq.<their own uid>` with
+`{"role":"ADMIN"}`, or lift a block with `{"status":"ACTIVE"}`. Revoked in a forward migration.
+
+`startSession` never checked that the `programDayId` belonged to the caller. An authenticated
+user could open a session on a stranger's day, log a set into it, and have the feedback write
+`VolumeAdjustment` rows carrying the victim's `programId` — changing what somebody else's app
+prescribed the following week.
+
+### The two that made the engine quietly wrong
+
+`setsForWeek` and `applyVolumeAdjustments` were both written, both unit-tested, and neither was
+called by anything. The deload week prescribed as much work as the hardest week of the block,
+and every autoregulation delta the feedback sheet promised was written to the database and
+ignored. `progressExercise` and `nextLoad` were dead the same way, so double progression never
+reached a user at all.
+
+The five-day split contained no hip hinge — no deadlift, no RDL, no hip thrust — at any session
+length. It passed every check: `REQUIRED_WEEKLY_PATTERNS` existed and nothing consumed it, and
+the two-exposure invariant does not imply pattern coverage. `selectSplit` now refuses a split
+that is missing one.
+
+### The three ways a logged set could vanish
+
+The offline queue was parsed as one array, so a single unusable row made the whole thing read
+as empty — and the drain reported that as "Saved". Finishing a session did not flush the queue,
+stranding whatever was in it. Undo was local only, so the row stayed on the server and came
+back on the next reload, counted in the volume total and the personal bests.
+
+### What the review changed about how this repo is checked
+
+Three of the confirmed findings existed only against the seeded 322-exercise catalogue and were
+invisible to the fixture-based engine tests. Those now have DB-backed regression tests that
+sweep the constraint space. Three contrast failures lived behind sign-in where axe cannot
+reach; the palette is now checked at its values, and there is a test forbidding the opacity
+utility that caused all three.
+
+### 2026-09-01 — Scratch files, and a rewritten history
+
+The review agents wrote throwaway probe files into the working tree while it was being worked
+on, and a `git add -A` swept four of them into commits — putting code that fails typecheck into
+commits that claim to be green. They were stripped with `git filter-branch`, and `__*` / `zz*`
+is now ignored by git, tsconfig, ESLint, Prettier and Vitest alike.
