@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { db } from '@/lib/db/client'
 import { getActiveProgram } from '@/lib/db/programs'
 import { finishSession, recordSets, skipDay, startSession } from '@/lib/db/sessions-write'
-import { getProgramProgress } from '@/lib/db/sessions'
+import { getProgramProgress, getVolumeAdjustments } from '@/lib/db/sessions'
 import { applyVolumeAdjustments } from '@/lib/program/adjust'
 import { autoregulate } from '@/lib/program/autoregulation'
 import { nextScheduledSession } from '@/lib/program/schedule'
@@ -126,6 +126,16 @@ describe.skipIf(!hasDatabase).sequential('a block from start to adjustment', () 
     const stored = await db().volumeAdjustment.findMany({ where: { programDayId: day.id } })
     expect(stored.length).toBe(muscles.length)
     expect(stored.every((row) => row.setDelta === 2)).toBe(true)
+  })
+
+  it('adjusts the week it was written for and no other', async () => {
+    const program = await getActiveProgram(userId)
+    const day = program!.days[0]!
+
+    expect((await getVolumeAdjustments(day.id, 2)).size).toBeGreaterThan(0)
+    // §7.9 adjusts the next occurrence. Each session writes a fresh one, so the frozen plan
+    // is the baseline every week rather than something deltas ratchet away from.
+    expect((await getVolumeAdjustments(day.id, 3)).size).toBe(0)
   })
 
   it('applies those adjustments without touching the frozen plan', async () => {

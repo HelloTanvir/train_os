@@ -154,24 +154,26 @@ export async function getProgramProgress(
 }
 
 /**
- * The autoregulation deltas that apply to one day in one week.
+ * The autoregulation deltas for one day in one week.
  *
  * Read at render time rather than baked into the plan, because the plan is frozen: the
  * adjustment is a second fact about the same day, and keeping the two apart is what lets the
- * interface say "3 sets, was 2" instead of silently showing a different number than the one
+ * interface say "3 sets, was 2" instead of silently showing a different number from the one
  * the block was built with.
+ *
+ * Exactly that week, not every week from then on. §7.9's delta applies to the next
+ * occurrence, and each session produces a fresh one, so the plan is the baseline every time.
+ * Letting deltas stand would compound: a run of easy sessions would ratchet volume up two
+ * sets a week with nothing pulling it back, which is how a program stops being recoverable.
  */
 export async function getVolumeAdjustments(
   programDayId: string,
   weekIndex: number,
 ): Promise<Map<BudgetedMuscle, number>> {
   const rows = await db().volumeAdjustment.findMany({
-    where: { programDayId, weekIndex: { lte: weekIndex } },
-    orderBy: { weekIndex: 'asc' },
+    where: { programDayId, weekIndex },
     select: { muscle: true, setDelta: true },
   })
 
-  // Later weeks supersede earlier ones: an adjustment is the standing instruction for that
-  // day from the week it was made, not something that accumulates every time it is repeated.
   return new Map(rows.map((row) => [row.muscle as BudgetedMuscle, row.setDelta]))
 }
