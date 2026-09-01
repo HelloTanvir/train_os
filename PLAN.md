@@ -348,3 +348,53 @@ no type parser for that OID, and it arrived as the string `{TRICEPS,FRONT_DELT}`
 Zod schema that was there to protect the page. Rewritten with Prisma's typed API — which is the
 right call for this query anyway, since it is bounded to a week, while the two raw queries that
 remain aggregate over unbounded history and genuinely belong in the database.
+
+### 2026-09-01 — The deload and autoregulation were computed and never delivered
+
+The worst of the review findings, and the one no green check would have caught.
+`setsForWeek` and `applyVolumeAdjustments` were both written and both unit-tested, and
+nothing called either. The Today screen and the logging grid rendered
+`ProgramSlot.targetSets` straight from the frozen plan, so the deload week prescribed
+exactly as much work as the hardest week of the block, and every delta the feedback sheet
+promised was written to the database and then ignored. Two of §7's rules existed only as
+tests of functions nothing used.
+
+`lib/program/effective.ts` is now the single place that resolves what a day asks for _this_
+week. Three numbers coexist deliberately: `plannedSets` is what the block was built with,
+`targetSets` is that plus autoregulation, `effectiveSets` is that halved on the deload.
+Collapsing them would make "why is today lighter than last week" unanswerable, which is the
+question a deload most reliably produces.
+
+Order matters and is pinned by a test: adjust first, then halve. The other way round lets a
++2 adjustment cancel most of the deload out.
+
+A second bug fell out of fixing the first. `getVolumeAdjustments` originally read every
+adjustment up to the current week, making each one standing — a run of easy sessions would
+ratchet volume up two sets a week with nothing pulling it back. §7.9 applies the delta to
+_the next occurrence_, and a fresh one is written after every session, so the query now
+matches the exact week and the frozen plan is the baseline every time.
+
+### 2026-09-01 — Two authorisation gaps found by auditing the actions by hand
+
+`skipDayAction` authenticated the caller and then trusted the ids it was handed, so an
+authenticated user could drop days out of a stranger's program by passing its ids. Prisma
+bypasses RLS, so nothing else in the stack would have refused it. `setCurrentWeek` and
+`getProgramProgress` were safe at their call sites but would have taken any id; both are now
+scoped. The tests are written from the attacker's side and assert the row count is unchanged,
+because a refusal that still wrote something is not a refusal.
+
+### 2026-09-01 — The offline queue could lose a set
+
+Every queue mutation is a read, a change and a write, and IndexedDB round trips are long
+enough for two to interleave — two ticks a few milliseconds apart, which is the end of a
+superset round. The second write erased the first, and a set the interface had already shown
+as logged never reached the server. Mutations are now serialised through a promise chain, and
+`queue.test.ts` fires a dozen concurrent enqueues plus an overlapping drain to prove it.
+
+### 2026-09-01 — Scratch files, and a rewritten history
+
+The review agents wrote throwaway probe files into the repository while it was being worked
+on, and a `git add -A` swept four of them into commits — putting code that fails typecheck
+into commits that claim to be green. They were stripped from history with `git filter-branch`,
+and `__*` / `zz*` is now ignored by git, tsconfig, ESLint, Prettier and Vitest alike, so a
+throwaway script cannot fail the build again.
