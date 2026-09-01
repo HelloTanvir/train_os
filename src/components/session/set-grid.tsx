@@ -2,6 +2,7 @@
 
 import { TickFeedback } from '@/components/ledger/tick-feedback'
 import type { LoggedSet, SlotInput } from '@/lib/session/use-session-log'
+import type { Unit } from '@/lib/validation/domain'
 
 const COLUMNS = 'grid grid-cols-[18px_1fr_1fr_38px_44px_34px] items-center gap-1.5'
 
@@ -17,6 +18,7 @@ export function SetGrid({
   slot,
   sets,
   exerciseName,
+  unit,
   onChange,
   onComplete,
   onUndo,
@@ -24,6 +26,7 @@ export function SetGrid({
   slot: SlotInput
   sets: readonly LoggedSet[]
   exerciseName: string
+  unit: Unit
   onChange: (index: number, patch: Partial<LoggedSet>) => void
   onComplete: (index: number) => void
   onUndo: (index: number) => void
@@ -32,7 +35,7 @@ export function SetGrid({
     <div>
       <div className={`${COLUMNS} border-line text-faint mb-1 border-b pb-1.5`}>
         <div className="text-left text-[8.5px] tracking-[0.1em] uppercase">#</div>
-        <div className="text-center text-[8.5px] tracking-[0.1em] uppercase">kg</div>
+        <div className="text-center text-[8.5px] tracking-[0.1em] uppercase">{unit}</div>
         <div className="text-center text-[8.5px] tracking-[0.1em] uppercase">Reps</div>
         <div className="text-center text-[8.5px] tracking-[0.1em] uppercase">RIR</div>
         <div className="text-center text-[8.5px] tracking-[0.1em] uppercase">Last</div>
@@ -41,6 +44,10 @@ export function SetGrid({
 
       {sets.map((set, index) => {
         const ghost = slot.previous[index]
+        // §7.8's suggestion, where there is one: the placeholder is what to attempt today,
+        // not what was done last time, so repeating the prescription is still one tap.
+        const suggestedWeight = slot.suggestedWeight ?? ghost?.weight
+        const suggestedReps = slot.suggestedReps ?? ghost?.reps
         return (
           <div key={set.clientId} className={`${COLUMNS} py-1`}>
             <div
@@ -56,7 +63,7 @@ export function SetGrid({
             <NumberField
               label={`${exerciseName} set ${index + 1} weight`}
               value={set.weight}
-              placeholder={ghost ? String(ghost.weight) : '0'}
+              placeholder={suggestedWeight === undefined ? '0' : String(suggestedWeight)}
               inputMode="decimal"
               done={set.done}
               onChange={(weight) => onChange(index, { weight })}
@@ -64,7 +71,7 @@ export function SetGrid({
             <NumberField
               label={`${exerciseName} set ${index + 1} reps`}
               value={set.reps}
-              placeholder={ghost ? String(ghost.reps) : '8'}
+              placeholder={suggestedReps === undefined ? '8' : String(suggestedReps)}
               inputMode="numeric"
               done={set.done}
               onChange={(reps) => onChange(index, { reps })}

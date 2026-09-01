@@ -11,7 +11,7 @@ import { SetGrid } from '@/components/session/set-grid'
 import { useSessionLog, type SlotInput } from '@/lib/session/use-session-log'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
-import type { BudgetedMuscle } from '@/lib/validation/domain'
+import type { BudgetedMuscle, Unit } from '@/lib/validation/domain'
 
 export interface SessionSlotView extends SlotInput {
   name: string
@@ -21,6 +21,13 @@ export interface SessionSlotView extends SlotInput {
   restSeconds: number
   supersetGroup: string | null
   firstCue: string | null
+  /** §7.8's verdict on last session, and what it means for today's numbers. */
+  progression: {
+    action: 'ADD_LOAD' | 'ADD_REPS' | 'HOLD'
+    nextWeight: number | null
+    nextRepTarget: number
+    reason: string
+  } | null
 }
 
 /**
@@ -38,6 +45,7 @@ export function SessionScreen({
   rirLabel,
   slots,
   muscles,
+  unit,
 }: {
   sessionId: string
   dayName: string
@@ -45,6 +53,7 @@ export function SessionScreen({
   rirLabel: string
   slots: SessionSlotView[]
   muscles: BudgetedMuscle[]
+  unit: Unit
 }) {
   const router = useRouter()
   const { log, knownClientIds, syncState, update, completeSet, undoSet, drain, stats } =
@@ -112,14 +121,21 @@ export function SessionScreen({
                 </span>
               </div>
 
-              {slot.firstCue && (
-                <p className="text-faint mb-2 text-[11px] leading-[1.45]">{slot.firstCue}</p>
+              {slot.progression && slot.progression.action !== 'HOLD' ? (
+                <p className="text-signal mb-2 text-[11px] leading-[1.45]">
+                  {slot.progression.reason}
+                </p>
+              ) : (
+                slot.firstCue && (
+                  <p className="text-faint mb-2 text-[11px] leading-[1.45]">{slot.firstCue}</p>
+                )
               )}
 
               <SetGrid
                 slot={slot}
                 sets={slotLog.sets}
                 exerciseName={slot.name}
+                unit={unit}
                 onChange={(index, patch) => update(slot.slotId, index, patch)}
                 onComplete={(index) => {
                   if (completeSet(slot.slotId, index)) startRest(slot)
@@ -142,7 +158,7 @@ export function SessionScreen({
               Volume
             </p>
             <b className="font-mono text-lg tabular-nums">
-              {Math.round(stats.volume).toLocaleString()} kg
+              {Math.round(stats.volume).toLocaleString()} {unit.toLowerCase()}
             </b>
           </div>
         </Card>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isPersonalRecord, type WorkingSet } from '@/lib/training/e1rm'
+import { volumeLoad } from '@/lib/training/volume'
 import { setLogInputSchema } from '@/lib/validation/session'
 import { enqueueSet, readDraft, writeDraft, type SessionDraft } from './queue'
 import { useSetSync } from './use-set-sync'
@@ -22,6 +23,9 @@ export interface SlotInput {
   targetSets: number
   previous: { setNumber: number; weight: number; reps: number; rir: number }[]
   personalBest: WorkingSet | null
+  /** §7.8's prescription for today, where last session earned one. */
+  suggestedWeight?: number | undefined
+  suggestedReps?: number | undefined
   /** Sets already on the server for this session, from this device or another one. */
   logged: {
     clientId: string
@@ -162,8 +166,10 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
       if (!slot || !current) return false
 
       const ghost = slot.previous[index]
-      const weight = Number(current.weight || ghost?.weight || 0)
-      const reps = Number(current.reps || ghost?.reps || 0)
+      // Falls back to what the app is prescribing today, which is what the placeholder shows,
+      // so a tick with nothing typed logs the number the user was looking at.
+      const weight = Number(current.weight || slot.suggestedWeight || ghost?.weight || 0)
+      const reps = Number(current.reps || slot.suggestedReps || ghost?.reps || 0)
       const rir = Number(current.rir === '' ? (ghost?.rir ?? 2) : current.rir)
 
       if (!Number.isFinite(weight) || !Number.isFinite(reps) || reps < 1) return false
@@ -212,9 +218,8 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
 
   const completed = log.flatMap((slotLog) => slotLog.sets.filter((set) => set.done))
   const totalSets = log.reduce((total, slotLog) => total + slotLog.sets.length, 0)
-  const volume = completed.reduce(
-    (total, set) => total + Number(set.weight || 0) * Number(set.reps || 0),
-    0,
+  const volume = volumeLoad(
+    completed.map((set) => ({ weight: Number(set.weight || 0), reps: Number(set.reps || 0) })),
   )
 
   const knownClientIds = useMemo(

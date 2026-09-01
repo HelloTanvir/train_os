@@ -5,7 +5,7 @@ import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
 import { getPersonalBests, getPreviousPerformance, getVolumeAdjustments } from '@/lib/db/sessions'
 import { effectiveDay } from '@/lib/program/effective'
-import { weekPrescription } from '@/lib/program/progression'
+import { progressExercise, weekPrescription } from '@/lib/program/progression'
 import { exerciseGuideContentSchema } from '@/lib/validation/guide'
 import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
 
@@ -42,6 +42,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
                   slug: true,
                   name: true,
                   primaryMuscle: true,
+                  equipment: true,
                   guide: { select: { cues: true } },
                 },
               },
@@ -81,23 +82,54 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const adjustments = await getVolumeAdjustments(session.programDayId, session.weekIndex)
   const week = effectiveDay(session.programDay, session.weekIndex, adjustments)
 
-  const slots: SessionSlotView[] = week.slots.map((slot) => ({
-    slotId: slot.id,
-    exerciseId: slot.exercise.id,
-    name: slot.exercise.name,
-    slug: slot.exercise.slug,
-    targetSets: slot.effectiveSets,
-    repRangeLow: slot.repRangeLow,
-    repRangeHigh: slot.repRangeHigh,
-    restSeconds: slot.restSeconds,
-    supersetGroup: slot.supersetGroup,
-    previous: previous.get(slot.exercise.id) ?? [],
-    personalBest: bests.get(slot.exercise.id) ?? null,
-    logged: logged
-      .filter((entry) => entry.programSlotId === slot.id)
-      .map(({ programSlotId: _slot, ...entry }) => entry),
-    firstCue: firstCue(slot.exercise.guide?.cues),
-  }))
+  const targetRir = weekPrescription(session.weekIndex).rirLow
+
+  const slots: SessionSlotView[] = week.slots.map((slot) => {
+    const previousSets = previous.get(slot.exercise.id) ?? []
+
+    // §7.8's verdict on last session. Null on the first exposure — there is nothing to
+    // progress from, and inventing a suggestion would be worse than offering none.
+    const verdict =
+      previousSets.length > 0
+        ? progressExercise({
+            sets: previousSets,
+            repRangeLow: slot.repRangeLow,
+            repRangeHigh: slot.repRangeHigh,
+            targetRir,
+            prescribedSets: slot.effectiveSets,
+            equipment: slot.exercise.equipment,
+            unit: user.unitPreference,
+          })
+        : null
+
+    return {
+      slotId: slot.id,
+      exerciseId: slot.exercise.id,
+      name: slot.exercise.name,
+      slug: slot.exercise.slug,
+      targetSets: slot.effectiveSets,
+      repRangeLow: slot.repRangeLow,
+      repRangeHigh: slot.repRangeHigh,
+      restSeconds: slot.restSeconds,
+      supersetGroup: slot.supersetGroup,
+      previous: previousSets,
+      personalBest: bests.get(slot.exercise.id) ?? null,
+      logged: logged
+        .filter((entry) => entry.programSlotId === slot.id)
+        .map(({ programSlotId: _slot, ...entry }) => entry),
+      firstCue: firstCue(slot.exercise.guide?.cues),
+      progression: verdict
+        ? {
+            action: verdict.action,
+            nextWeight: verdict.nextWeight ?? null,
+            nextRepTarget: verdict.nextRepTarget,
+            reason: verdict.reason,
+          }
+        : null,
+      suggestedWeight: verdict?.nextWeight,
+      suggestedReps: verdict ? verdict.nextRepTarget : undefined,
+    }
+  })
 
   const budgeted = new Set<string>(BUDGETED_MUSCLES)
   const muscles = [
@@ -120,6 +152,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       rirLabel={weekPrescription(session.weekIndex).label}
       slots={slots}
       muscles={muscles}
+      unit={user.unitPreference}
     />
   )
 }
