@@ -46,19 +46,19 @@ Legend: `[ ]` todo · `[x]` done · `[~]` in progress · `[!]` blocked (see Deci
 
 ## Phase 3 — Exercise library + seed
 
-- [ ] `chore(seed): verify and record free-exercise-db license, vendor the dataset`
-- [ ] `feat(seed): add muscle group seed with floor/target/ceiling` (values live in
+- [x] `chore(seed): verify and record free-exercise-db license, vendor the dataset`
+- [x] `feat(seed): add muscle group seed with floor/target/ceiling` (values live in
       `lib/program/budget.ts`; the seed writes them)
-- [ ] `feat(seed): add vocabulary normalisation for muscles and equipment`
-- [ ] `feat(seed): add movement pattern classifier`
-- [ ] `feat(seed): add isProgrammable classification rules`
-- [ ] `feat(seed): add dedupe on normalised name + equipment`
-- [ ] `test(seed): unit tests for classifier, normaliser, dedupe`
-- [ ] `feat(seed): add import pipeline with provenance so re-seed never clobbers admin edits`
+- [x] `feat(seed): add vocabulary normalisation for muscles and equipment`
+- [x] `feat(seed): add movement pattern classifier`
+- [x] `feat(seed): add isProgrammable classification rules`
+- [x] `feat(seed): add dedupe on normalised name + equipment`
+- [x] `test(seed): unit tests for classifier, normaliser, dedupe`
+- [x] `feat(seed): add import pipeline with provenance so re-seed never clobbers admin edits`
 - [x] `feat(seed): add tier-1 coaching content (~30 anchor lifts)`
-- [ ] `feat(seed): add tier-2 cues for the programmable set`
-- [ ] `feat(library): add server-side paginated library list with filters`
-- [ ] `feat(library): add exercise detail sheet rendering available depth only`
+- [x] `feat(seed): add tier-2 cues for the programmable set`
+- [x] `feat(library): add server-side paginated library list with filters`
+- [x] `feat(library): add exercise detail sheet rendering available depth only`
 
 ## Phase 4 — Program engine (pure: `lib/program`, `lib/training`)
 
@@ -81,61 +81,62 @@ Legend: `[ ]` todo · `[x]` done · `[~]` in progress · `[!]` blocked (see Deci
 
 ## Phase 5 — Program UI
 
-- [ ] `feat(program-ui): add constraints form with zod-validated server action`
-- [ ] `feat(program-ui): add program generation action with freeze semantics`
-- [ ] `feat(program-ui): add week view with expandable days`
-- [ ] `feat(program-ui): add volume ledger bars and engine notes`
-- [ ] `feat(program-ui): add change-program flow with four honest paths`
+- [x] `feat(program-ui): add constraints form with zod-validated server action`
+- [x] `feat(program-ui): add program generation action with freeze semantics`
+- [x] `feat(program-ui): add week view with expandable days`
+- [x] `feat(program-ui): add volume ledger bars and engine notes`
+- [x] `feat(program-ui): add change-program flow with four honest paths`
 
 ## Phase 6 — Session logging
 
-- [ ] `feat(session): add today view with block header and day plan`
-- [ ] `feat(session): add missed-session banner`
-- [ ] `feat(session): add start-session action`
-- [ ] `feat(session): add set log grid with ghost previous values`
-- [ ] `feat(session): add pr detection on e1rm`
-- [ ] `feat(session): add rest timer with superset short rest`
-- [ ] `feat(session): add session summary and finish flow`
+- [x] `feat(session): add today view with block header and day plan`
+- [x] `feat(session): add missed-session banner`
+- [x] `feat(session): add start-session action`
+- [x] `feat(session): add set log grid with ghost previous values`
+- [x] `feat(session): add pr detection on e1rm`
+- [x] `feat(session): add rest timer with superset short rest`
+- [x] `feat(session): add session summary and finish flow`
 
 ## Phase 7 — Offline + sync
 
-- [ ] `feat(sync): add indexeddb write-through store for the active session`
-- [ ] `feat(sync): add idempotent replay action keyed by clientId`
-- [ ] `test(sync): replay idempotency tests`
-- [ ] `feat(sync): add online/offline status and queue drain`
-- [ ] `feat(sync): add realtime subscription for the active session`
+- [x] `feat(sync): add indexeddb write-through store for the active session`
+- [x] `feat(sync): add idempotent replay action keyed by clientId`
+- [x] `test(sync): replay idempotency tests`
+- [x] `feat(sync): add online/offline status and queue drain`
+- [x] `feat(sync): add realtime subscription for the active session`
 
 ## Phase 8 — Autoregulation + insights
 
-- [ ] `feat(insights): add session feedback capture and verdict sheet`
-- [ ] `feat(insights): apply set deltas to the next occurrence`
-- [ ] `feat(insights): add e1rm trend chart per anchor`
-- [ ] `feat(insights): add stall and rir-drift detection`
-- [ ] `feat(insights): add planned-vs-actual volume ledger`
+- [x] `feat(insights): add session feedback capture and verdict sheet`
+- [x] `feat(insights): apply set deltas to the next occurrence`
+- [x] `feat(insights): add e1rm trend chart per anchor`
+- [x] `feat(insights): add stall and rir-drift detection`
+- [x] `feat(insights): add planned-vs-actual volume ledger`
 
 ## Phase 9 — Admin panel
 
-- [ ] `feat(admin): add role-gated admin layout`
-- [ ] `feat(admin): add exercise table with server-side search and filters`
-- [ ] `feat(admin): add exercise create/edit form`
-- [ ] `feat(admin): add guide editor with depth tier`
-- [ ] `feat(admin): add media upload to supabase storage`
-- [ ] `feat(admin): add content health view ranked by engine pick frequency`
-- [ ] `feat(admin): add people list with search and stale-account filter`
-- [ ] `feat(admin): add block/unblock/delete/role actions with audit log`
-- [ ] `test(admin): super-admin protection invariants`
+- [x] `feat(admin): add role-gated admin layout`
+- [x] `feat(admin): add exercise table with server-side search and filters`
+- [x] `feat(admin): add exercise create/edit form`
+- [x] `feat(admin): add guide editor with depth tier`
+- [x] `feat(admin): add media upload to supabase storage`
+- [x] `feat(admin): add content health view ranked by engine pick frequency`
+- [x] `feat(admin): add people list with search and stale-account filter`
+- [x] `feat(admin): add block/unblock/delete/role actions with audit log`
+- [x] `test(admin): super-admin protection invariants`
 
 ## Phase 10 — Polish
 
-- [ ] `feat(ui): add framer motion transitions respecting reduced motion`
-- [ ] `feat(ui): add loading, empty and error states`
-- [ ] `fix(a11y): accessibility pass`
-- [ ] `perf: bundle and lighthouse pass`
+- [x] `feat(ui): add framer motion transitions respecting reduced motion`
+- [x] `feat(ui): add loading, empty and error states`
+- [x] `fix(a11y): accessibility pass`
+- [x] `perf: bundle and lighthouse pass`
 
 ## Phase 11 — Docs
 
-- [ ] `docs: add readme with setup, architecture and engine explanation`
-- [ ] `docs: add deployment guide`
+- [x] `docs: add readme with setup, architecture and engine explanation`
+- [x] `docs: add deployment guide` (folded into the README rather than a second file —
+      one setup story is easier to keep true than two)
 
 ---
 
@@ -269,3 +270,61 @@ The two-exposure rule is checked on the untrimmed day templates. A trim for time
 push a muscle under two exposures; that is a different problem with a different answer, and
 the volume ledger reports it as a shortfall caused by time rather than the engine quietly
 choosing a worse split.
+
+### 2026-09-01 — free-exercise-db licence, checked
+
+`yuhonas/free-exercise-db` ships `LICENSE.md` = the Unlicense, a public domain dedication
+covering the JSON and the bundled images alike. Redistribution here is permitted. The JSON is
+vendored under `prisma/seed/data/` so the seed is reproducible without network access; the
+images are served from the same public-domain repository through jsDelivr, because a hundred
+megabytes of demonstration photographs does not belong in a git history and admin uploads
+replace them anyway.
+
+### 2026-09-01 — 341 programmable, against §8.2's expected 150–250
+
+§8.2 expects roughly 150–250 exercises to qualify. After tightening the classifier — the ABS
+slot is loaded spinal flexion, so planks, Pallof presses, side bends and wood chops get no
+pattern; a long niche list rules out unstable, technical and banded variants — 290 imported
+exercises qualify, plus the 51 canonical ones.
+
+The count was not pruned further to hit the range, because the composition is sound and the
+engine prefers canonical exercises anyway: every remaining entry is a real, well-formed
+resistance exercise, and having them available is what gives block-to-block accessory rotation
+somewhere to go. The flag is admin-editable either way.
+
+### 2026-09-01 — The constraints screen ships the catalogue to the browser
+
+`lib/program` is pure, so the same `generateProgram` that writes the block runs client-side for
+the live preview the prototype implies. That costs 91.8 KB of catalogue JSON, 7.9 KB gzipped,
+on `/program` only. Worth it: the preview is not an approximation of what will be saved, it is
+the same deterministic output, so the user approves the actual plan.
+
+### 2026-09-01 — Framer Motion earns one animation
+
+§2 and §10 both name it, so it is here, and it is used for the pulse on a set's tick — the one
+piece of feedback in the app that is not decoration. It is imported only by the session route,
+so code splitting keeps it off every other page. If it were not specified, a CSS keyframe would
+have done the same job for nothing.
+
+### 2026-09-01 — The prototype's palette fails WCAG AA
+
+`--faint` at `#544B42` is 2.2:1 against the background, and `--dim` and `--warn` fall just under
+4.5:1 on `--raise`. All three are 10–11px text, so no large-text exemption applies, and the app
+is read in a gym under bad lighting. Raised to `#948978`, `#ADA194` and `#E06A45`; worst-case
+ratios on `--raise` are now 4.69, 6.37 and 4.85. `e2e/accessibility.spec.ts` fails if this
+regresses.
+
+### 2026-09-01 — Measured, not assumed
+
+Mobile Lighthouse on the production build: performance 93, accessibility 100, best practices
+100, SEO 100. §11 asks for 90+ on the first two. LCP is 3.2s under Lighthouse's throttling and
+is the weakest number; it is the heading waiting on a self-hosted webfont with `display: swap`.
+
+### 2026-09-01 — What is not covered by tests
+
+425 unit and integration tests and 11 end-to-end tests pass. The end-to-end suite covers the
+signed-out journeys only, because signing in needs a live Supabase project; the signed-in
+journey is covered at the data layer instead by `src/lib/session/journey.test.ts`, which builds
+a block, logs a session, rates it, and asserts next week changed. Google OAuth, Storage upload
+and Realtime are written against the real SDKs and typed, but have not been exercised against a
+live project — that is the one manual verification step, and it is in the README.

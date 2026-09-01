@@ -1,0 +1,271 @@
+# Ledger
+
+A strength-training app that generates a program from your constraints, records every set you
+perform, and adapts the next block from what actually happened.
+
+It is built around one idea: **the plan is frozen, and the adaptation lives beside it.** A
+program is generated once and never edited. Changing your constraints creates a new one and
+archives the old. Feedback writes adjustments into their own table rather than over the plan.
+That is what makes "what was I supposed to do" and "what did I actually do" two answerable
+questions instead of one lossy one.
+
+---
+
+## Running it
+
+```bash
+git clone <this repo> && cd train_os
+npm install                 # postinstall generates the Prisma client
+cp .env.example .env        # then fill it in — see below
+docker compose up -d        # local Postgres on 54329
+npm run db:deploy           # apply migrations
+npm run db:seed             # ~914 exercises, ~340 of them programmable
+npm run dev
+```
+
+`npm run db:seed` is idempotent. Run it as often as you like; it will never overwrite an edit
+made in the admin panel.
+
+### What you need to fill in
+
+`.env.example` documents every variable. Three of them need explaining:
+
+**`DATABASE_URL` and `DIRECT_URL`.** Prisma against Supabase needs both. The app goes through
+the _pooled_ connection, because serverless functions churn connections and Postgres runs out
+of backends long before it runs out of work. Migrations go through the _direct_ one, because
+DDL and advisory locks do not survive a transaction pooler. Locally both point at the Docker
+container.
+
+**`SUPABASE_SERVICE_ROLE_KEY`.** Required, not optional. Deleting a user has to remove the
+Supabase auth identity as well as the rows — delete only the rows and the account signs
+straight back in and gets re-provisioned, which is the opposite of what the confirmation
+dialog promised.
+
+**`SUPER_ADMIN_EMAIL`.** Whoever signs in with this address is promoted to `SUPER_ADMIN` on
+first sign-in, and can never be blocked, deleted or demoted afterwards — by anyone, including
+themselves. If that account already existed before you set the variable, run
+`npm run bootstrap:super-admin`.
+
+### Setting up Supabase
+
+Everything below phase 9 works against local Postgres alone. Auth, Storage and Realtime need a
+project.
+
+1. Create a project. Copy the API URL, the anon/publishable key and the service-role/secret
+   key into `.env`.
+2. Copy both connection strings from Project Settings → Database.
+3. `npm run db:deploy` against it. The RLS migration is written to apply to a plain Postgres
+   as well as to Supabase — it only creates the `anon`/`authenticated` roles and an
+   `auth.uid()` stand-in when they are absent, and never `CREATE OR REPLACE`s the real one.
+4. Create a **public** Storage bucket named `exercise-media`.
+5. For Google sign-in: enable the Google provider, and add
+   `<NEXT_PUBLIC_SITE_URL>/callback` to the redirect allow-list.
+6. Sign in once with `SUPER_ADMIN_EMAIL`.
+
+---
+
+## How it is put together
+
+```
+src/
+  app/(auth)/     sign-in, sign-up, OAuth callback
+  app/(app)/      today, session/[id], program, insights, library    — signed-in
+  app/(admin)/    admin/…                                            — role-gated
+  components/
+    ui/           shadcn primitives that carry real behaviour
+    ledger/       the app's own visual vocabulary
+    <feature>/    feature components
+  lib/
+    program/      the engine — pure, no I/O, fully unit tested
+    training/     e1RM, load increments, volume maths
+    insights/     trend detection
+    db/           Prisma client and queries
+    auth/         Supabase clients, session helpers, role guards
+    validation/   Zod schemas shared by client and server
+prisma/
+  schema/         split by domain
+  seed/content/   ~51 hand-authored canonical exercises
+  seed/import/    the free-exercise-db pipeline
+  migrations/
+```
+
+`lib/program` and `lib/training` import nothing that touches a database or a network. They
+take data in and return data out. That is what lets the constraints screen run the real engine
+in the browser for a live preview, and what makes 300-odd of the tests fast enough to run on
+every save.
+
+### Rules that are enforced by the database, not by code
+
+Prisma reaches Postgres directly and bypasses RLS, so anything that must never be violated is
+a constraint rather than a check in a server action — a rule that lives only in a server
+action is a rule the next server action can forget.
+
+| Invariant                                | How                                                             |
+| ---------------------------------------- | --------------------------------------------------------------- |
+| Exactly one `SUPER_ADMIN`                | partial unique index on `role`                                  |
+| One active program per user              | partial unique index on `(userId) WHERE status = 'ACTIVE'`      |
+| One session in progress per user         | partial unique index on `(userId) WHERE status = 'IN_PROGRESS'` |
+| Replaying an offline set is idempotent   | `@@unique([sessionId, clientId])`                               |
+| Feedback scores are 0–2                  | CHECK                                                           |
+| Autoregulation delta is within ±2        | CHECK                                                           |
+| Programmable requires a movement pattern | CHECK                                                           |
+
+RLS is defence in depth for the other door: anything reaching Postgres through the Supabase
+client. Realtime above all, which respects RLS and would otherwise stream one user's sets into
+another's browser.
+
+---
+
+## The engine
+
+`lib/program` builds a block in stages, and the order is not rearrangeable — the split decides
+the days, the days decide the slots, the cap moves volume between days, the clock removes what
+still does not fit, and only then can the ledger say what the user actually ended up with.
+
+**Split.** Three days is full body, four is upper/lower, five adds a third upper exposure, six
+is push/pull/legs twice. Every split must give every trained muscle at least two exposures a
+week or it is not a candidate; that is checked against the untrimmed templates, because it is a
+property of the split rather than of the final plan.
+
+**Budget.** Each muscle has a floor, a target and a ceiling. Naming a priority muscle adds five
+sets to it and takes two from everything else, floored at each muscle's minimum. That trade is
+the whole mechanism, and the program page states it plainly — a user who believes priority is
+free will keep adding priorities until nothing recovers.
+
+**Composition.** Slots are movement patterns, not exercises. Compounds first, always: whatever
+sits at the front of a session accrues the most strength progress, and leading with isolation
+drops the load on the compound that follows it for nothing. Anchors are 4×5–8 at 180s,
+secondaries 3×8–12 at 120s, isolation 3×12–15 at 75s.
+
+**The per-session cap.** Past roughly eight direct sets for one muscle in one session the
+muscle is already as fatigued as it is going to get. The surplus moves to that muscle's other
+exposure in the week; surplus with nowhere to go is reported rather than silently dropped.
+
+**Supersets.** Two consecutive non-anchor slots pair only when they share no muscle and cross
+movement families. Anchors never pair: a superset raises perceived exertion and muscle damage,
+and the anchor is the lift the block's progression is measured by.
+
+**The clock.** A session over its time budget loses slots from the bottom, isolation first,
+never an anchor. Pairing is recomputed on every pass, because a pair that fits is a slot that
+does not have to be cut.
+
+**The volume ledger.** A set counts 1.0 for the muscle it trains and 0.5 for each muscle it
+assists. Shortfalls carry a reason, and the order of the checks is the order of blame:
+equipment first (if a pattern cannot be filled, no amount of time helps), then time (the slot
+existed and was cut), then days.
+
+**Progression.** Six weeks: 3 → 2 → 2 → 1 → 0-1 RIR, then a deload that halves the volume and
+leaves the loads exactly where they are. Per exercise, double progression — when _every_ set
+reaches the top of the rep range at the target effort, the load goes up and the reps reset.
+
+**Autoregulation.** Four taps after a session become a set-count change for the muscles trained
+that day, clamped to ±2. Joint pain _overrides_ rather than outweighs: volume holds and the
+day's anchors are swapped for lower-fatigue variants. A rule that merely weighs pain heavily
+will eventually find a combination of answers that outvotes it.
+
+**Missed sessions.** One is noise, and the banner says so. Three in a row offers a restart. More
+than two weeks away rebuilds with reduced starting loads and explains why. Nothing ever
+suggests doubling up to catch up — there is a test that greps the copy for it.
+
+---
+
+## Logging a set
+
+This is the interaction the app exists for: performed standing up, one-handed, hundreds of
+times a week, frequently with no signal at all. The ordering is the feature.
+
+1. React state updates.
+2. IndexedDB takes the set and the whole draft grid.
+3. The rest timer starts.
+4. _Then_ the network is attempted, and its failure is a small line of text rather than a
+   blocked interface.
+
+Empty fields fall back to last session's numbers, so repeating what you did is one tap and
+nothing typed. A `clientId` generated on the device makes replaying the queue idempotent —
+the database refuses the duplicate, so the client never has to remember what it already sent.
+Personal records compare against the all-time best rather than last session, which is what
+stops a record being awarded on the way back up from a deload.
+
+---
+
+## The library
+
+914 exercises, ~340 of them programmable.
+
+**51 are canonical** — hand-authored here with our own slugs, full metadata and coaching
+content researched against Barbell Medicine, Stronger by Science, and peer-reviewed EMG and
+biomechanics work. 32 get §8.3's full treatment: six steps, five or six cues, and mistakes
+written as error → why it matters → fix.
+
+**863 are imported** from [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
+(Unlicense — public domain, checked before use). Nothing is imported raw: vocabulary is mapped
+onto ours, the movement pattern is inferred, and `isProgrammable` is set by rule. Anything the
+classifier cannot place gets no pattern, which makes it browsable and permanently
+unprogrammable — correctly, since the engine composes sessions out of patterns.
+
+The engine's quality floor does not depend on how a third-party dataset happened to name and
+tag things, which is why the canonical set exists. It also guarantees a non-barbell option for
+every required movement pattern, which is what makes the no-barbell case answerable rather
+than aspirational.
+
+**Re-running the seed never overwrites an admin edit.** A `MANUAL` exercise is the admin's and
+the seed never touches it; for the rest, every field named in `editedFields` is stripped from
+the update. Without that, the second seed run silently reverts every correction someone made —
+a bug only discovered weeks later, by which point the edits are gone.
+
+---
+
+## Checks
+
+```bash
+npm run typecheck    # tsc --noEmit
+npm run lint         # eslint
+npm run format:check # prettier
+npm test             # vitest — 425 tests
+npm run test:e2e     # playwright, including axe against WCAG 2.1 AA
+```
+
+Tests that need a database skip themselves when `DATABASE_URL` is unset, so the pure suite runs
+anywhere. CI runs a Postgres service and seeds it, so they run there. Test files are not
+parallelised: several read and write the same seeded database, and serialising a suite that
+takes seconds is cheaper than the flake.
+
+Measured on the production build, mobile Lighthouse: **performance 93, accessibility 100,
+best practices 100, SEO 100.**
+
+---
+
+## Deploying
+
+Vercel is the path of least resistance; anything that runs a Node server works.
+
+1. Set every variable from `.env.example` in the host's environment. `NEXT_PUBLIC_SITE_URL`
+   must be the deployed origin, with no trailing slash.
+2. Point `DATABASE_URL` at the pooled Supabase string and `DIRECT_URL` at the direct one.
+3. Run `npm run db:deploy` against production as a release step, then `npm run db:seed` once.
+4. Add `<your origin>/callback` to Supabase's Google redirect allow-list.
+5. Sign in with `SUPER_ADMIN_EMAIL`.
+
+The proxy (`src/proxy.ts`) runs on the Node.js runtime because it reads whether an account is
+blocked. A claim baked into the JWT would keep working for the life of an already-issued access
+token, so a block would not take effect until the user's next refresh — which is not what
+"blocked" means to the person doing the blocking.
+
+---
+
+## Notes on a few decisions
+
+Longer explanations, and the ones that were reversed, live in [PLAN.md](PLAN.md)'s decision
+log. The short version:
+
+- **Prisma is pinned to 7.10.0, not `latest`** — the `latest` dist-tag points at an 8.0 release
+  candidate.
+- **TypeScript is 5.9.3, not 7.0.2** — `tsc` passes on 7, but typescript-eslint refuses to load
+  against its API, which takes lint down entirely.
+- **ESLint is 9.39.5, not 10** — `eslint-config-next` bundles a plugin that still calls an API
+  ESLint 10 removed.
+- **`SetLog.weight` is a Float** — every plate denomination in either unit is a dyadic
+  rational, so doubles hold and sum them exactly. `Decimal` would put `Prisma.Decimal` on every
+  boundary in the app for nothing.
+- **Three palette greys are lighter than the prototype's** — its `--faint` is 2.2:1 against the
+  background, which axe fails and which is unreadable in a badly lit gym.
