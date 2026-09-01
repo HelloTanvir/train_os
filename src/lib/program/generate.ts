@@ -9,6 +9,7 @@ import type { CatalogueExercise } from './catalogue'
 import {
   capDirectSetsPerSession,
   composeWeek,
+  reconcileRedistribution,
   trimToTimeBudget,
   type ComposedDay,
   type RedistributedSet,
@@ -80,8 +81,10 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
     preferLowFatigue: isShortSession(constraints),
   })
 
-  const redistributed = capDirectSetsPerSession(days, BUDGETED_MUSCLES)
+  const capped = capDirectSetsPerSession(days, BUDGETED_MUSCLES)
   const trimmed = trimToTimeBudget(days, constraints.sessionMinutes)
+  // The cap chose destinations before the clock had its turn, and the clock deletes slots.
+  const redistributed = reconcileRedistribution(days, capped)
 
   const ledger = buildVolumeLedger({
     days,
@@ -129,11 +132,22 @@ function buildNotes(input: {
   }
 
   const moved = redistributed.filter((move) => move.toDayIndex !== null)
+  const lost = redistributed.filter((move) => move.toDayIndex === null)
+
   if (moved.length > 0) {
     const muscles = [...new Set(moved.map((move) => readable(move.muscle)))].join(', ')
     notes.push({
       kind: 'REDISTRIBUTED',
       text: `Some ${muscles} volume moved to its second session of the week. Past about eight direct sets in one day, more sets return very little.`,
+    })
+  }
+
+  if (lost.length > 0) {
+    const muscles = [...new Set(lost.map((move) => readable(move.muscle)))].join(', ')
+    const sets = lost.reduce((total, move) => total + move.sets, 0)
+    notes.push({
+      kind: 'REDISTRIBUTED',
+      text: `${sets} ${muscles} set${sets === 1 ? '' : 's'} had nowhere to go — every other session that trains it is already at its limit for the day, or did not fit inside ${constraints.sessionMinutes} minutes.`,
     })
   }
 

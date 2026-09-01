@@ -1,5 +1,5 @@
 import type { CatalogueExercise } from './catalogue'
-import type { ComposedDay } from './compose'
+import { trimToTimeBudget, type ComposedDay, type TrimmedSlot } from './compose'
 import { newSelectionState, selectForPattern, type SelectionOptions } from './select'
 import { pairSupersets } from './supersets'
 
@@ -14,12 +14,18 @@ import { pairSupersets } from './supersets'
  * something it is not already running. A pattern with only one option in the user's gym
  * keeps that option rather than being emptied — a rotation that removes work is not a
  * rotation.
+ *
+ * The clock is rechecked afterwards, because a swap can change how long a session takes: a
+ * unilateral replacement costs close to double the time of the bilateral lift it replaced,
+ * and three of them on one day put a sixty-minute session at sixty-two. Anything that no
+ * longer fits comes off the bottom, exactly as it would during generation.
  */
 export function swapAccessories(
   days: readonly ComposedDay[],
   catalogue: readonly CatalogueExercise[],
   options: SelectionOptions,
-): ComposedDay[] {
+  sessionMinutes: number,
+): { days: ComposedDay[]; trimmed: TrimmedSlot[] } {
   const state = newSelectionState()
 
   for (const day of days) {
@@ -51,7 +57,8 @@ export function swapAccessories(
 
   for (const day of rotated) pairSupersets(day.slots)
 
-  return rotated
+  const trimmed = trimToTimeBudget(rotated, sessionMinutes)
+  return { days: rotated, trimmed }
 }
 
 /** How many accessory slots actually changed hands. */

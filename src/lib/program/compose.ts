@@ -113,6 +113,12 @@ export interface RedistributedSet {
   fromDayIndex: number
   toDayIndex: number | null
   sets: number
+  /**
+   * The slot that took the set. Kept so the caller can check, after the clock has had its
+   * turn, whether the destination is still in the plan — the cap runs before the trim, and
+   * the trim is entitled to delete the very slot the cap just handed sets to.
+   */
+  destination?: ComposedSlot | undefined
 }
 
 /**
@@ -188,7 +194,13 @@ function place(
 
     if (slot) {
       slot.targetSets += sets
-      return { muscle, fromDayIndex: from.dayIndex, toDayIndex: day.dayIndex, sets }
+      return {
+        muscle,
+        fromDayIndex: from.dayIndex,
+        toDayIndex: day.dayIndex,
+        sets,
+        destination: slot,
+      }
     }
   }
 
@@ -199,13 +211,36 @@ function mergeMoves(moves: readonly RedistributedSet[]): RedistributedSet[] {
   const merged = new Map<string, RedistributedSet>()
 
   for (const move of moves) {
-    const key = `${move.muscle}:${move.fromDayIndex}:${move.toDayIndex}`
+    const key = `${move.muscle}:${move.fromDayIndex}:${move.toDayIndex}:${move.destination?.exercise.id ?? ''}`
     const existing = merged.get(key)
     if (existing) existing.sets += move.sets
     else merged.set(key, { ...move })
   }
 
   return [...merged.values()]
+}
+
+/**
+ * Rewrites the cap's report against what survived the clock.
+ *
+ * The cap decides where surplus goes before the trim runs, and the trim then removes slots
+ * from the bottom — including, often, the isolation slot that just received the surplus. Left
+ * alone, the program would report "some quads volume moved to its second session" while that
+ * session had in fact ended up with less quads work than if the cap had never run, and the
+ * day it came from had given the sets up for nothing.
+ *
+ * A move whose destination is gone is not a move. It is reported as what it actually was:
+ * volume the week had no room for.
+ */
+export function reconcileRedistribution(
+  days: readonly ComposedDay[],
+  moves: readonly RedistributedSet[],
+): RedistributedSet[] {
+  const surviving = new Set(days.flatMap((day) => day.slots))
+
+  return moves.map(({ destination, ...move }) =>
+    destination && !surviving.has(destination) ? { ...move, toDayIndex: null } : move,
+  )
 }
 
 /** A slot the time budget could not fit. */

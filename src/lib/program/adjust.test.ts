@@ -121,3 +121,33 @@ describe('findLowerFatigueVariant', () => {
     expect(gentler).toBeNull()
   })
 })
+
+describe('findLowerFatigueVariant and the muscle it targets', () => {
+  const catalogue = fullCatalogue()
+  const equipment = new Set(PROGRAMMABLE_EQUIPMENT)
+
+  /**
+   * HINGE alone spans a Romanian deadlift (hamstrings), a conventional deadlift (back) and a
+   * back extension (glutes). Matching on pattern only turned a sore-kneed lifter's four
+   * hamstring sets into four glute sets while the ledger went on reporting hamstrings at
+   * target.
+   */
+  it('never swaps a lift for one that trains a different muscle', () => {
+    for (const exercise of catalogue) {
+      const gentler = findLowerFatigueVariant(exercise, catalogue, equipment)
+      if (!gentler) continue
+      expect({ slug: exercise.slug, muscle: gentler.primaryMuscle }).toEqual({
+        slug: exercise.slug,
+        muscle: exercise.primaryMuscle,
+      })
+    }
+  })
+
+  it('leaves the Romanian deadlift on the hamstrings', () => {
+    const rdl = catalogue.find((exercise) => exercise.slug === 'romanian-deadlift')
+    const gentler = findLowerFatigueVariant(rdl!, catalogue, equipment)
+
+    expect(gentler?.primaryMuscle).toBe('HAMSTRINGS')
+    expect(gentler?.slug).not.toBe('back-extension')
+  })
+})

@@ -20,6 +20,7 @@ import { constraintsSchema, type Constraints } from './constraints'
 import { generateProgram, type GeneratedProgram } from './generate'
 import { buildVolumeLedger } from './ledger'
 import { weeklyTargets } from './budget'
+import { estimateSessionMinutes } from './time'
 import { countRotated, swapAccessories } from './rotate'
 
 export interface ActionResult {
@@ -114,11 +115,16 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
   const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
 
   const before = toComposedDays(program)
-  const after = swapAccessories(before, catalogue, {
-    availableEquipment: new Set(program.constraints.availableEquipment),
-    excludedIds: new Set(program.constraints.excludedExerciseIds),
-    preferLowFatigue: program.constraints.sessionMinutes <= 45,
-  })
+  const { days: after, trimmed } = swapAccessories(
+    before,
+    catalogue,
+    {
+      availableEquipment: new Set(program.constraints.availableEquipment),
+      excludedIds: new Set(program.constraints.excludedExerciseIds),
+      preferLowFatigue: program.constraints.sessionMinutes <= 45,
+    },
+    program.constraints.sessionMinutes,
+  )
 
   const rotated = countRotated(before, after)
   if (rotated === 0) {
@@ -130,7 +136,8 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
     days: after,
     targets,
     uncovered: program.report?.uncovered ?? [],
-    trimmed: program.report?.trimmed ?? [],
+    // Whatever the clock took during this swap, plus whatever it had already taken.
+    trimmed: [...(program.report?.trimmed ?? []), ...trimmed],
     catalogue,
     availableEquipment: new Set(program.constraints.availableEquipment),
     daysPerWeek: program.constraints.daysPerWeek,
@@ -145,12 +152,24 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
     constraints: program.constraints,
     report: {
       ...carriedReport(program),
+      // The swap can change how long a session takes — a unilateral replacement costs close
+      // to double — so the minutes are recomputed rather than carried.
+      estimatedMinutesPerDay: after.map((day) => estimateSessionMinutes(day.slots)),
+      trimmed: [...(program.report?.trimmed ?? []), ...trimmed],
       ledger,
       notes: [
         {
           kind: 'REDISTRIBUTED',
           text: `${rotated} accessory ${rotated === 1 ? 'lift' : 'lifts'} swapped. The anchors and their progression are untouched.`,
         },
+        ...(trimmed.length > 0
+          ? [
+              {
+                kind: 'UNCOVERED' as const,
+                text: `${trimmed.length} slot${trimmed.length === 1 ? '' : 's'} came off the bottom: the replacements take longer than what they replaced and no longer fit ${program.constraints.sessionMinutes} minutes.`,
+              },
+            ]
+          : []),
         ...ledger.shortfalls.map((shortfall) => ({
           kind: 'SHORTFALL' as const,
           text: `${shortfall.explanation} ${shortfall.options[0] ?? ''}`.trim(),

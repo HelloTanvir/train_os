@@ -68,6 +68,8 @@ export interface ProgressionInput {
   repRangeHigh: number
   /** The week's RIR target. A set at more RIR than this was not hard enough to count. */
   targetRir: number
+  /** How many sets were prescribed. Fewer performed means the range was not filled. */
+  prescribedSets: number
   equipment: Equipment
   unit: Unit
 }
@@ -93,17 +95,42 @@ export function progressExercise(input: ProgressionInput): ProgressionVerdict {
     }
   }
 
-  const topWeight = Math.max(...working.map((set) => set.weight))
+  const weights = working.map((set) => set.weight)
+  const workingLoad = Math.min(...weights)
+  /*
+   * Double progression compares like with like, so every set has to have been at the same
+   * load. A drop set — 100kg then 60kg then 60kg, all at the top of the range — used to read
+   * as "every set filled the range" and add load off the 100kg top set, prescribing a weight
+   * the lifter had managed exactly once.
+   */
+  const oneLoadThroughout = weights.every((weight) => weight === workingLoad)
+  const performedEnough = working.length >= input.prescribedSets
   const filledTheRange = working.every(
     (set) => set.reps >= input.repRangeHigh && set.rir <= input.targetRir,
   )
 
-  if (filledTheRange) {
+  if (filledTheRange && oneLoadThroughout && performedEnough) {
     return {
       action: 'ADD_LOAD',
-      nextWeight: nextLoad(topWeight, input.equipment, input.unit),
+      nextWeight: nextLoad(workingLoad, input.equipment, input.unit),
       nextRepTarget: input.repRangeLow,
-      reason: `Every set hit ${input.repRangeHigh} reps at ${input.targetRir} RIR, so the load goes up and the reps reset.`,
+      reason: `All ${working.length} sets hit ${input.repRangeHigh} reps at ${input.targetRir} RIR, so the load goes up and the reps reset.`,
+    }
+  }
+
+  if (filledTheRange && !oneLoadThroughout) {
+    return {
+      action: 'HOLD',
+      nextRepTarget: input.repRangeHigh,
+      reason: `The sets were not all at the same weight, so there is nothing to compare. Run ${workingLoad} across every set first.`,
+    }
+  }
+
+  if (filledTheRange && !performedEnough) {
+    return {
+      action: 'HOLD',
+      nextRepTarget: input.repRangeHigh,
+      reason: `${working.length} of ${input.prescribedSets} sets logged. The load moves when the whole prescription is filled.`,
     }
   }
 

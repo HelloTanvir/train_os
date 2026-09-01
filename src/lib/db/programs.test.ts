@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { generateProgram } from '@/lib/program/generate'
+import { ROLE_PRESCRIPTION } from '@/lib/program/patterns'
 import { DEFAULT_CONSTRAINTS } from '@/lib/program/defaults'
 import { db } from './client'
 import { getMuscleBudgets, getProgrammableCatalogue } from './programs'
@@ -115,4 +116,78 @@ describe.skipIf(!hasDatabase).sequential('what the engine is allowed to see', ()
       ceiling: stored.weeklySetCeiling,
     })
   })
+})
+
+describe.skipIf(!hasDatabase)('the report the engine gives about the real library', () => {
+  /**
+   * The per-session cap chooses where surplus volume goes before the clock has had its turn,
+   * and the clock deletes slots from the bottom — often the very isolation slot that just
+   * received the surplus. The program then reported "some quads volume moved to its second
+   * session" while that session had ended up with *less* quads work than if the cap had never
+   * run, and the day it came from had given the sets up for nothing.
+   *
+   * Only reproducible against the seeded catalogue, which is why the fixture-based engine
+   * tests never saw it.
+   */
+  it('never claims a set landed somewhere the clock then emptied', async () => {
+    const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
+    const problems: string[] = []
+
+    for (const daysPerWeek of [3, 4, 5, 6] as const) {
+      for (const sessionMinutes of [45, 60, 90] as const) {
+        const program = generateProgram({
+          constraints: { ...DEFAULT_CONSTRAINTS, daysPerWeek, sessionMinutes },
+          catalogue,
+          budgets,
+        })
+
+        for (const move of program.redistributed) {
+          if (move.toDayIndex === null) continue
+          const destination = program.days.find((day) => day.dayIndex === move.toDayIndex)
+
+          // A day that received surplus must still hold a slot carrying more sets than its
+          // role prescribes — that augmented slot *is* where the sets went. Checking merely
+          // that the day trains the muscle would pass even when the augmented slot was cut,
+          // because the anchor still trains it.
+          const augmented = destination?.slots.some(
+            (slot) =>
+              slot.exercise.primaryMuscle === move.muscle &&
+              slot.role !== 'ANCHOR' &&
+              slot.targetSets > ROLE_PRESCRIPTION[slot.role].sets,
+          )
+
+          if (!augmented) {
+            problems.push(
+              `${daysPerWeek}d/${sessionMinutes}m: ${move.muscle} reported as moved to day ${move.toDayIndex}, which holds no augmented slot for it`,
+            )
+          }
+        }
+      }
+    }
+
+    expect(problems).toEqual([])
+  }, 60_000)
+
+  it('keeps every session inside its budget across the whole constraint space', async () => {
+    const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
+    const over: string[] = []
+
+    for (const daysPerWeek of [3, 4, 5, 6] as const) {
+      for (const sessionMinutes of [45, 60, 90] as const) {
+        const program = generateProgram({
+          constraints: { ...DEFAULT_CONSTRAINTS, daysPerWeek, sessionMinutes },
+          catalogue,
+          budgets,
+        })
+
+        program.estimatedMinutesPerDay.forEach((minutes, index) => {
+          if (minutes > sessionMinutes) {
+            over.push(`${daysPerWeek}d/${sessionMinutes}m day ${index}: ${minutes}m`)
+          }
+        })
+      }
+    }
+
+    expect(over).toEqual([])
+  }, 60_000)
 })

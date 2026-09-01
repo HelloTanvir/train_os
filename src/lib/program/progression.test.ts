@@ -64,6 +64,7 @@ describe('double progression', () => {
       repRangeLow: 5,
       repRangeHigh: 8,
       targetRir: 2,
+      prescribedSets: 3,
       ...barbell,
     })
 
@@ -82,6 +83,7 @@ describe('double progression', () => {
       repRangeLow: 5,
       repRangeHigh: 8,
       targetRir: 2,
+      prescribedSets: 3,
       ...barbell,
     })
 
@@ -98,6 +100,7 @@ describe('double progression', () => {
       repRangeLow: 5,
       repRangeHigh: 8,
       targetRir: 2,
+      prescribedSets: 2,
       ...barbell,
     })
 
@@ -113,6 +116,7 @@ describe('double progression', () => {
       repRangeLow: 5,
       repRangeHigh: 8,
       targetRir: 2,
+      prescribedSets: 2,
       ...barbell,
     })
 
@@ -128,6 +132,7 @@ describe('double progression', () => {
       repRangeLow: 5,
       repRangeHigh: 8,
       targetRir: 1,
+      prescribedSets: 2,
       ...barbell,
     })
 
@@ -141,11 +146,68 @@ describe('double progression', () => {
       repRangeLow: 8,
       repRangeHigh: 12,
       targetRir: 2,
+      prescribedSets: 1,
       equipment: 'MACHINE',
       unit: 'KG',
     })
 
     expect(machine.nextWeight).toBe(65)
+  })
+
+  /**
+   * Double progression compares like with like. A drop set at the top of the range used to
+   * read as "every set filled the range" and add load off the heaviest set, prescribing a
+   * weight the lifter had managed exactly once.
+   */
+  it('refuses to add load off the top set of a drop set', () => {
+    const verdict = progressExercise({
+      sets: [
+        { weight: 100, reps: 12, rir: 1 },
+        { weight: 60, reps: 12, rir: 1 },
+        { weight: 60, reps: 12, rir: 1 },
+      ],
+      repRangeLow: 8,
+      repRangeHigh: 12,
+      targetRir: 2,
+      prescribedSets: 3,
+      ...barbell,
+    })
+
+    expect(verdict.action).toBe('HOLD')
+    expect(verdict.nextWeight).toBeUndefined()
+    expect(verdict.reason).toContain('not all at the same weight')
+  })
+
+  it('refuses to add load off one set when four were prescribed', () => {
+    const verdict = progressExercise({
+      sets: [{ weight: 100, reps: 12, rir: 0 }],
+      repRangeLow: 8,
+      repRangeHigh: 12,
+      targetRir: 2,
+      prescribedSets: 4,
+      ...barbell,
+    })
+
+    expect(verdict.action).toBe('HOLD')
+    expect(verdict.reason).toContain('1 of 4 sets logged')
+  })
+
+  it('adds load when every prescribed set was at the same weight', () => {
+    const verdict = progressExercise({
+      sets: [
+        { weight: 60, reps: 12, rir: 1 },
+        { weight: 60, reps: 12, rir: 1 },
+        { weight: 60, reps: 12, rir: 2 },
+      ],
+      repRangeLow: 8,
+      repRangeHigh: 12,
+      targetRir: 2,
+      prescribedSets: 3,
+      ...barbell,
+    })
+
+    expect(verdict.action).toBe('ADD_LOAD')
+    expect(verdict.nextWeight).toBe(62.5)
   })
 
   it('holds when nothing was logged', () => {
@@ -154,6 +216,7 @@ describe('double progression', () => {
       repRangeLow: 8,
       repRangeHigh: 12,
       targetRir: 2,
+      prescribedSets: 1,
       ...barbell,
     })
 

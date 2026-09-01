@@ -87,8 +87,15 @@ function directSets(
 /**
  * A gentler exercise for the same slot, for when §7.9 reports real joint pain.
  *
- * Same movement pattern, lower fatigue cost, and not the one that hurt. Returns null when
- * there is nothing gentler available, which is honest — the alternative would be swapping
+ * Same movement pattern, *same target muscle*, lower fatigue cost, and not the one that hurt.
+ *
+ * The muscle requirement is not obvious and matters more than the rest. HINGE alone spans a
+ * Romanian deadlift (hamstrings), a conventional deadlift (back) and a back extension
+ * (glutes), so matching on pattern only turned a sore-kneed lifter's four hamstring sets into
+ * four glute sets — while the carried-over ledger went on reporting hamstrings at target. A
+ * swap for joint pain is meant to change how a muscle is trained, not which one.
+ *
+ * Returns null when there is nothing gentler, which is honest: the alternative is swapping
  * for the sake of swapping and calling it a fix.
  */
 export function findLowerFatigueVariant(
@@ -101,6 +108,7 @@ export function findLowerFatigueVariant(
       (candidate) =>
         candidate.id !== current.id &&
         candidate.movementPattern === current.movementPattern &&
+        candidate.primaryMuscle === current.primaryMuscle &&
         candidate.fatigueCost < current.fatigueCost &&
         availableEquipment.has(candidate.equipment),
     )
