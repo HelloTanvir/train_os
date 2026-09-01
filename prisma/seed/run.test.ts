@@ -72,20 +72,25 @@ describe.skipIf(!hasDatabase).sequential('the seed', () => {
     expect(full).toBeGreaterThanOrEqual(30)
   })
 
+  /**
+   * Counts only the rows the seed owns. A MANUAL exercise is by definition one the seed
+   * cannot touch, so including hand-added rows here would measure whatever else happened to
+   * be in the database rather than whether the seed is idempotent.
+   */
+  const seededCounts = async () => ({
+    exercises: await scriptDb.exercise.count({ where: { source: { not: 'MANUAL' } } }),
+    guides: await scriptDb.exerciseGuide.count({
+      where: { exercise: { source: { not: 'MANUAL' } } },
+    }),
+    media: await scriptDb.exerciseMedia.count({
+      where: { exercise: { source: { not: 'MANUAL' } } },
+    }),
+  })
+
   it('is idempotent — a second run changes no row counts', async () => {
-    const before = {
-      exercises: await scriptDb.exercise.count(),
-      guides: await scriptDb.exerciseGuide.count(),
-      media: await scriptDb.exerciseMedia.count(),
-    }
-
+    const before = await seededCounts()
     await runSeed()
-
-    expect({
-      exercises: await scriptDb.exercise.count(),
-      guides: await scriptDb.exerciseGuide.count(),
-      media: await scriptDb.exerciseMedia.count(),
-    }).toEqual(before)
+    expect(await seededCounts()).toEqual(before)
   }, 120_000)
 
   it('leaves an admin’s edited field alone and refreshes the rest', async () => {
