@@ -280,12 +280,12 @@ images are served from the same public-domain repository through jsDelivr, becau
 megabytes of demonstration photographs does not belong in a git history and admin uploads
 replace them anyway.
 
-### 2026-09-01 — 341 programmable, against §8.2's expected 150–250
+### 2026-09-01 — 339 programmable, against §8.2's expected 150–250
 
 §8.2 expects roughly 150–250 exercises to qualify. After tightening the classifier — the ABS
 slot is loaded spinal flexion, so planks, Pallof presses, side bends and wood chops get no
 pattern; a long niche list rules out unstable, technical and banded variants — 290 imported
-exercises qualify, plus the 51 canonical ones.
+exercises qualify, plus the 51 canonical ones — 339 of 911.
 
 The count was not pruned further to hit the range, because the composition is sound and the
 engine prefers canonical exercises anyway: every remaining entry is a real, well-formed
@@ -328,3 +328,23 @@ journey is covered at the data layer instead by `src/lib/session/journey.test.ts
 a block, logs a session, rates it, and asserts next week changed. Google OAuth, Storage upload
 and Realtime are written against the real SDKs and typed, but have not been exercised against a
 live project — that is the one manual verification step, and it is in the README.
+
+### 2026-09-01 — Two bugs the adversarial review found
+
+Both were invisible to the checks that were already passing, which is the point of running
+one.
+
+**Three imported exercises were overwriting canonical lifts.** The seed deduped imported rows
+against the canonical set on normalised name plus equipment, but the _slug_ is the upsert key.
+'Dumbbell Bench Press' slugs to the same thing as our hand-authored 'Flat dumbbell press', so
+its upsert landed on that row rather than beside it — renaming it, replacing its metadata, and
+leaving a full guide attached to a row that no longer described it. The only symptom was a
+seed summary claiming three more rows than the database held. The slug is now part of the
+dedupe, and three tests pin it.
+
+**The insights volume panel crashed for anyone with a logged set.** `getActualVolume` selected
+`secondaryMuscles` through raw SQL. It is an array of a custom Postgres enum, the pg driver has
+no type parser for that OID, and it arrived as the string `{TRICEPS,FRONT_DELT}` and failed the
+Zod schema that was there to protect the page. Rewritten with Prisma's typed API — which is the
+right call for this query anyway, since it is bounded to a week, while the two raw queries that
+remain aggregate over unbounded history and genuinely belong in the database.
