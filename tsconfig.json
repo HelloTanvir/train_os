@@ -36,5 +36,7 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  // `__*` and `zz*` are the scratch prefix .gitignore covers. A throwaway script
+  // someone drops in to check something should not be able to fail the build.
+  "exclude": ["node_modules", "**/__*", "**/zz*"]
 }

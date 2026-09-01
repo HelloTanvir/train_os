@@ -14,6 +14,9 @@ export default defineConfig([
     'src/generated/**',
     'prisma/seed/data/**',
     'workout-app-v5-complete.html',
+    // The scratch prefix .gitignore covers. See tsconfig.json.
+    '**/__*',
+    '**/zz*',
   ]),
   ...nextVitals,
   ...nextTs,

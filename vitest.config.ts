@@ -16,5 +16,6 @@ export default defineConfig({
     fileParallelism: false,
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.ts', 'prisma/**/*.test.ts'],
+    exclude: ['**/node_modules/**', '**/__*', '**/zz*'],
   },
 })
