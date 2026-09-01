@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { AccountSheet } from '@/components/app/account-sheet'
 import { AppHeader } from '@/components/app/app-header'
-import { Button } from '@/components/ledger/button'
 import { Card, CardLabel } from '@/components/ledger/card'
 import { MissedBanner } from '@/components/session/missed-banner'
 import { StartSessionButton } from '@/components/session/start-session'
@@ -197,8 +196,11 @@ function NoProgram({ displayName, account }: { displayName: string; account: Rea
           have. It builds the block from there, and shows you the trade-offs before you commit to
           it.
         </p>
-        <Link href="/program">
-          <Button>Build my program</Button>
+        <Link
+          href="/program"
+          className="bg-signal text-signal-ink inline-flex w-full items-center justify-center rounded-lg px-4 py-3.5 text-[13px] font-extrabold tracking-[0.09em] uppercase"
+        >
+          Build my program
         </Link>
       </Card>
     </>
@@ -215,8 +217,11 @@ function BlockFinished({ account }: { account: React.ReactNode }) {
           Every session in this block is logged. The next one keeps your anchors and rotates the
           accessories, which is what keeps progression readable.
         </p>
-        <Link href="/program/rebuild">
-          <Button>Build the next block</Button>
+        <Link
+          href="/program/rebuild"
+          className="bg-signal text-signal-ink inline-flex w-full items-center justify-center rounded-lg px-4 py-3.5 text-[13px] font-extrabold tracking-[0.09em] uppercase"
+        >
+          Build the next block
         </Link>
       </Card>
     </>

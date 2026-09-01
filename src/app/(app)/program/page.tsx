@@ -10,6 +10,8 @@ import { WeekView } from '@/components/program/week-view'
 import { requireUser } from '@/lib/auth/guards'
 import { getActiveProgram, getMuscleBudgets, getProgrammableCatalogue } from '@/lib/db/programs'
 import { weekPrescription } from '@/lib/program/progression'
+import { nextScheduledSession } from '@/lib/program/schedule'
+import { getProgramProgress } from '@/lib/db/sessions'
 import { DEFAULT_CONSTRAINTS } from '@/lib/program/defaults'
 
 export const metadata: Metadata = { title: 'Program · Ledger' }
@@ -41,6 +43,16 @@ export default async function ProgramPage() {
 
   const week = weekPrescription(program.currentWeek)
   const report = program.report
+
+  // Which day is next, so the week list can mark it. Without it every row rendered
+  // identically and the page could not answer the question it exists to answer.
+  const progress = await getProgramProgress(user.id, program.rootProgramId)
+  const next = nextScheduledSession({
+    days: program.days.map((day) => ({ programDayId: day.id, dayIndex: day.dayIndex })),
+    weeks: program.weeks,
+    currentWeek: program.currentWeek,
+    ...progress,
+  })
 
   return (
     <>
@@ -78,6 +90,7 @@ export default async function ProgramPage() {
             days={program.days}
             restDays={7 - program.days.length}
             minutesPerDay={report?.estimatedMinutesPerDay}
+            todayIndex={next?.dayIndex}
           />
         </Card>
 

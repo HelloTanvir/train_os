@@ -49,6 +49,7 @@ export function FinishSheet({
   dayName,
   muscles,
   weekIndex,
+  totalWeeks,
   flushQueue,
 }: {
   open: boolean
@@ -57,6 +58,7 @@ export function FinishSheet({
   dayName: string
   muscles: BudgetedMuscle[]
   weekIndex: number
+  totalWeeks: number
   /** Sends anything still queued. Resolves false if it could not. */
   flushQueue: () => Promise<boolean>
 }) {
@@ -69,7 +71,9 @@ export function FinishSheet({
   const complete = QUESTIONS.every((question) => answers[question.key] !== undefined)
   const feedback = answers as SessionFeedbackInput
   const verdict = complete ? autoregulate(feedback) : null
-  const nextWeek = weekPrescription(weekIndex + 1)
+  // Null in the final week: there is no week after the deload, and promising one was a lie
+  // the sheet told every user who finished a block.
+  const nextWeek = weekIndex < totalWeeks ? weekPrescription(weekIndex + 1) : null
 
   const answer = (key: keyof SessionFeedbackInput, value: number) => {
     setAnswers((current) => ({ ...current, [key]: value }))
@@ -146,8 +150,16 @@ export function FinishSheet({
             </fieldset>
           ))}
 
+          {/* Announced, and focused, because it is the app telling the user what it is about
+              to do to next week on their behalf. */}
           {showVerdict && verdict && (
-            <div className="border-signal mb-3 rounded-[9px] border bg-[color-mix(in_srgb,var(--signal)_6%,transparent)] p-3.5">
+            <div
+              role="status"
+              aria-live="polite"
+              tabIndex={-1}
+              ref={(node) => node?.focus()}
+              className="border-signal mb-3 rounded-[9px] border bg-[color-mix(in_srgb,var(--signal)_6%,transparent)] p-3.5"
+            >
               <h3 className="text-signal mb-1.5 text-[11.5px] font-extrabold tracking-[0.08em] uppercase">
                 Next {dayName}
               </h3>
@@ -155,8 +167,10 @@ export function FinishSheet({
                 {describeVerdict(verdict, muscles, dayName)}
               </p>
               <p className="text-dim mt-1.5 text-[11px] leading-[1.5]">
-                Based on: {verdict.reasons.join(', ') || 'a clean session'}. Week {weekIndex + 1}{' '}
-                also moves you to {nextWeek.label.toLowerCase()}.
+                Based on: {verdict.reasons.join(', ') || 'a clean session'}.
+                {nextWeek
+                  ? ` Week ${weekIndex + 1} also moves you to ${nextWeek.label}.`
+                  : ' That is the last session of the block — the next one rebuilds around fresh accessories.'}
               </p>
             </div>
           )}

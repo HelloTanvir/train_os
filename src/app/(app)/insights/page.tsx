@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { AccountSheet } from '@/components/app/account-sheet'
 import { AppHeader } from '@/components/app/app-header'
-import { Button } from '@/components/ledger/button'
 import { Card, CardLabel } from '@/components/ledger/card'
 import { E1rmChart, toSeries } from '@/components/insights/e1rm-chart'
 import { requireUser } from '@/lib/auth/guards'
@@ -33,8 +32,11 @@ export default async function InsightsPage() {
             Build a block and log a few sessions. Trends need three sessions on a lift before they
             mean anything, and saying so is more useful than drawing a line through two points.
           </p>
-          <Link href="/program">
-            <Button>Build my program</Button>
+          <Link
+            href="/program"
+            className="bg-signal text-signal-ink inline-flex w-full items-center justify-center rounded-lg px-4 py-3.5 text-[13px] font-extrabold tracking-[0.09em] uppercase"
+          >
+            Build my program
           </Link>
         </Card>
       </>

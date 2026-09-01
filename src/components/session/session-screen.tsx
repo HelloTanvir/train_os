@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
+import { ExerciseSheet, type SheetGuide } from '@/components/session/exercise-sheet'
 import { FinishSheet } from '@/components/session/finish-sheet'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
 import { SetGrid } from '@/components/session/set-grid'
@@ -21,6 +21,7 @@ export interface SessionSlotView extends SlotInput {
   restSeconds: number
   supersetGroup: string | null
   firstCue: string | null
+  guide: SheetGuide
   /** §7.8's verdict on last session, and what it means for today's numbers. */
   progression: {
     action: 'ADD_LOAD' | 'ADD_REPS' | 'HOLD'
@@ -46,10 +47,12 @@ export function SessionScreen({
   slots,
   muscles,
   unit,
+  totalWeeks,
 }: {
   sessionId: string
   dayName: string
   weekIndex: number
+  totalWeeks: number
   rirLabel: string
   slots: SessionSlotView[]
   muscles: BudgetedMuscle[]
@@ -120,12 +123,7 @@ export function SessionScreen({
           return (
             <Card key={slot.slotId} className={slot.supersetGroup ? 'border-l-ok border-l-2' : ''}>
               <div className="mb-1 flex items-baseline justify-between gap-2.5">
-                <Link
-                  href={`/library/${slot.slug}`}
-                  className="text-left text-[14.5px] font-semibold"
-                >
-                  {slot.name}
-                </Link>
+                <ExerciseSheet guide={slot.guide} />
                 <span className="text-dim font-mono text-[10.5px] whitespace-nowrap">
                   {slot.targetSets}×{slot.repRangeLow}-{slot.repRangeHigh}
                 </span>
@@ -187,6 +185,7 @@ export function SessionScreen({
         dayName={dayName}
         muscles={muscles}
         weekIndex={weekIndex}
+        totalWeeks={totalWeeks}
         flushQueue={drain}
       />
     </>

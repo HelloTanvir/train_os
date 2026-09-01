@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
 import { getActiveProgram, getProgrammableCatalogue } from '@/lib/db/programs'
+import { getProgramProgress } from '@/lib/db/sessions'
 import {
   abandonSession,
   deleteSet,
@@ -138,6 +139,42 @@ export async function finishSessionAction(
   if (verdict.volumeHeld) {
     await swapAnchorsForJointPain(user.id, session.programDayId)
   }
+
+  refresh()
+  return OK
+}
+
+/**
+ * §7.11's "restart the week".
+ *
+ * What it actually does is drop the days still outstanding in the current week, so the
+ * schedule rolls into the next one clean. That is what §7.11 describes — "puts the days back
+ * in order rather than leaving you with three sessions crammed into two days" — and it is the
+ * only version that does not lie about history.
+ *
+ * The sessions already completed are not touched. They record work the user did, and a
+ * decision about what to do next is not a claim that the last few days did not happen; the
+ * alternative would remove real sets from the e1RM chart and the personal bests.
+ */
+export async function restartWeekAction(): Promise<SessionActionResult> {
+  const user = await requireUser()
+  const program = await getActiveProgram(user.id)
+  if (!program) return { error: 'There is no active block to restart.' }
+
+  const progress = await getProgramProgress(user.id, program.rootProgramId)
+  const settled = new Set(
+    [...progress.completed, ...progress.skipped]
+      .filter((entry) => entry.weekIndex === program.currentWeek)
+      .map((entry) => entry.dayIndex),
+  )
+
+  const outstanding = program.days.filter((day) => !settled.has(day.dayIndex))
+  if (outstanding.length === 0) return { error: 'This week is already finished.' }
+
+  await db().skippedDay.createMany({
+    data: outstanding.map((day) => ({ programDayId: day.id, weekIndex: program.currentWeek })),
+    skipDuplicates: true,
+  })
 
   refresh()
   return OK

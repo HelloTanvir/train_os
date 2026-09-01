@@ -46,6 +46,7 @@ export function PersonActions({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const [confirming, setConfirming] = useState(false)
+  const [announcement, setAnnounce] = useState('')
 
   if (isOwner) {
     return (
@@ -59,6 +60,7 @@ export function PersonActions({
     startTransition(async () => {
       const result = await work()
       setError(result.error)
+      setAnnounce(result.error ?? 'Done.')
       if (!result.error) router.refresh()
     })
 
@@ -89,6 +91,13 @@ export function PersonActions({
       >
         delete
       </button>
+
+      {/* The row unmounts on success, taking the sheet with it, so the outcome is announced
+          from here — a screen-reader user otherwise heard nothing at all and found focus at
+          the top of the document. */}
+      <p aria-live="polite" role="status" className="sr-only">
+        {announcement}
+      </p>
 
       <DeleteSheet open={confirming} onOpenChange={setConfirming} userId={userId} email={email} />
     </div>

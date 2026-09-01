@@ -1,9 +1,9 @@
 'use client'
 
-import { useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ledger/button'
-import { skipDayAction, startSessionAction } from '@/lib/session/actions'
+import { restartWeekAction, skipDayAction, startSessionAction } from '@/lib/session/actions'
 import type { MissedSessionAdvice } from '@/lib/program/missed'
 
 /**
@@ -12,6 +12,11 @@ import type { MissedSessionAdvice } from '@/lib/program/missed'
  * The tone is the feature. One missed session costs nothing measurable, so the banner says
  * so plainly instead of scolding — and none of the options is "double up to catch up",
  * because that buys a worse week than the one that was missed.
+ *
+ * Every button does what it says. "Start next week clean" drops the days still outstanding in
+ * this week rather than pretending to rewind it, and the rebuild says how much lighter to
+ * start rather than implying the app will do it — Ledger prescribes from logged history, and
+ * it has no history of a five-week layoff to prescribe from.
  */
 export function MissedBanner({
   advice,
@@ -23,6 +28,7 @@ export function MissedBanner({
   weekIndex: number
 }) {
   const router = useRouter()
+  const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
   if (advice.kind === 'NONE') return null
@@ -34,6 +40,12 @@ export function MissedBanner({
       router.refresh()
     })
   const doToday = () => startTransition(() => startSessionAction(programDayId, weekIndex))
+  const restart = () =>
+    startTransition(async () => {
+      const result = await restartWeekAction()
+      setError(result.error)
+      if (!result.error) router.refresh()
+    })
 
   return (
     <div className="border-warn mb-3 rounded-[10px] border bg-[color-mix(in_srgb,var(--warn)_7%,transparent)] p-3.5">
@@ -57,8 +69,8 @@ export function MissedBanner({
           </Button>
         )}
         {advice.choices.includes('RESTART') && (
-          <Button size="sm" onClick={shift} disabled={pending} className="col-span-3">
-            Restart the week
+          <Button size="sm" onClick={restart} disabled={pending} className="col-span-3">
+            Start next week clean
           </Button>
         )}
         {advice.choices.includes('REBUILD') && (
@@ -68,10 +80,22 @@ export function MissedBanner({
             disabled={pending}
             className="col-span-3"
           >
-            Rebuild, starting {advice.loadReductionPercent}% lighter
+            Rebuild the block
           </Button>
         )}
       </div>
+
+      {advice.kind === 'REBUILD' && advice.loadReductionPercent !== undefined && (
+        <p className="text-faint mt-2 text-[11px] leading-[1.5]">
+          Start the first session of each lift around {advice.loadReductionPercent}% below where you
+          left off. Ledger prefills from your history, so type over it the first time and it will
+          follow from there.
+        </p>
+      )}
+
+      <p className="text-warn mt-2 min-h-[14px] text-[11px]" role="status" aria-live="polite">
+        {error}
+      </p>
     </div>
   )
 }

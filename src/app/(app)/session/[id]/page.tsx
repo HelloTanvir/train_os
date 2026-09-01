@@ -6,6 +6,7 @@ import { db } from '@/lib/db/client'
 import { getPersonalBests, getPreviousPerformance, getVolumeAdjustments } from '@/lib/db/sessions'
 import { effectiveDay } from '@/lib/program/effective'
 import { progressExercise, weekPrescription } from '@/lib/program/progression'
+import { humanise } from '@/lib/format'
 import { exerciseGuideContentSchema } from '@/lib/validation/guide'
 import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
 
@@ -25,6 +26,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       programDay: {
         select: {
           name: true,
+          program: { select: { weeks: true } },
           slots: {
             orderBy: { order: 'asc' },
             select: {
@@ -43,7 +45,9 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
                   name: true,
                   primaryMuscle: true,
                   equipment: true,
-                  guide: { select: { cues: true } },
+                  secondaryMuscles: true,
+                  movementPattern: true,
+                  guide: { select: { steps: true, cues: true, commonMistakes: true } },
                 },
               },
             },
@@ -118,6 +122,22 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         .filter((entry) => entry.programSlotId === slot.id)
         .map(({ programSlotId: _slot, ...entry }) => entry),
       firstCue: firstCue(slot.exercise.guide?.cues),
+      // Loaded with the session so the guide opens over it rather than navigating away and
+      // taking the rest timer with it.
+      guide: {
+        name: slot.exercise.name,
+        summary: [
+          slot.exercise.movementPattern ? humanise(slot.exercise.movementPattern) : null,
+          humanise(slot.exercise.primaryMuscle),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        content: exerciseGuideContentSchema.parse({
+          steps: slot.exercise.guide?.steps ?? [],
+          cues: slot.exercise.guide?.cues ?? [],
+          commonMistakes: slot.exercise.guide?.commonMistakes ?? [],
+        }),
+      },
       progression: verdict
         ? {
             action: verdict.action,
@@ -149,6 +169,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       sessionId={session.id}
       dayName={session.programDay.name}
       weekIndex={session.weekIndex}
+      totalWeeks={session.programDay.program.weeks}
       rirLabel={weekPrescription(session.weekIndex).label}
       slots={slots}
       muscles={muscles}
