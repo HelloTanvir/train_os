@@ -30,6 +30,24 @@ describe.skipIf(!hasDatabase).sequential('the seed', () => {
     expect(core).toBeGreaterThanOrEqual(50)
   })
 
+  /**
+   * Every row the seed says it wrote is a row that exists. Three imported exercises used to
+   * share a slug with a canonical one and overwrite it instead of landing beside it, and the
+   * only symptom was a count three lower than the summary claimed.
+   */
+  it('writes exactly as many rows as it reports', async () => {
+    const summary = await runSeed()
+    const total = await scriptDb.exercise.count({ where: { source: { not: 'MANUAL' } } })
+    expect(total).toBe(summary.coreWritten + summary.importedWritten)
+  }, 120_000)
+
+  it('leaves every canonical lift with the name it was authored under', async () => {
+    const flatPress = await scriptDb.exercise.findUniqueOrThrow({
+      where: { slug: 'dumbbell-bench-press' },
+    })
+    expect(flatPress).toMatchObject({ name: 'Flat dumbbell press', source: 'CORE' })
+  })
+
   it('marks a vetted subset programmable and leaves the rest browsable', async () => {
     const programmable = await scriptDb.exercise.count({ where: { isProgrammable: true } })
     const total = await scriptDb.exercise.count()

@@ -66,18 +66,19 @@ export interface ActualVolumeRow {
   total: number
 }
 
-const actualRowSchema = z.object({
-  primaryMuscle: z.string(),
-  secondaryMuscles: z.array(z.string()),
-  sets: z.coerce.number(),
-})
-
 /**
  * Sets actually performed in a window, counted the same way the plan counts them.
  *
  * Uses the same one-and-a-half rule as the ledger, because a planned figure and an actual
  * figure computed differently cannot be put side by side — which is the only thing anybody
  * wants to do with them.
+ *
+ * Prisma's typed API rather than raw SQL, unlike the two queries above. Those aggregate over
+ * an unbounded history and belong in the database; this one is bounded to a week, so at most
+ * a few hundred rows. It was raw SQL once and it crashed the page: `secondaryMuscles` is an
+ * array of a custom enum, and the pg driver has no type parser for that OID, so it arrived as
+ * the string `{TRICEPS,FRONT_DELT}` and failed its own schema. Hand-parsing a Postgres array
+ * literal to save a join Prisma will do properly is not a trade worth making.
  */
 export async function getActualVolume(
   userId: string,
@@ -85,30 +86,25 @@ export async function getActualVolume(
 ): Promise<Map<BudgetedMuscle, ActualVolumeRow>> {
   const since = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000)
 
-  const rows = await db().$queryRaw`
-    SELECT e."primaryMuscle", e."secondaryMuscles", COUNT(*)::int AS "sets"
-    FROM "SetLog" l
-    JOIN "Session" s ON s."id" = l."sessionId"
-    JOIN "Exercise" e ON e."id" = l."exerciseId"
-    WHERE s."userId" = ${userId}
-      AND s."status" = 'COMPLETED'
-      AND s."startedAt" >= ${since}
-      AND l."isWarmup" = false
-    GROUP BY e."primaryMuscle", e."secondaryMuscles"
-  `
+  const sets = await db().setLog.findMany({
+    where: {
+      isWarmup: false,
+      session: { userId, status: 'COMPLETED', startedAt: { gte: since } },
+    },
+    select: { exercise: { select: { primaryMuscle: true, secondaryMuscles: true } } },
+  })
 
-  const parsed = z.array(actualRowSchema).parse(rows)
   const totals = new Map<BudgetedMuscle, ActualVolumeRow>(
     BUDGETED_MUSCLES.map((muscle) => [muscle, { muscle, direct: 0, fractional: 0, total: 0 }]),
   )
 
-  for (const row of parsed) {
-    const primary = totals.get(row.primaryMuscle as BudgetedMuscle)
-    if (primary) primary.direct += row.sets
+  for (const set of sets) {
+    const primary = totals.get(set.exercise.primaryMuscle as BudgetedMuscle)
+    if (primary) primary.direct += 1
 
-    for (const muscle of row.secondaryMuscles) {
+    for (const muscle of set.exercise.secondaryMuscles) {
       const secondary = totals.get(muscle as BudgetedMuscle)
-      if (secondary) secondary.fractional += row.sets * SECONDARY_SET_FRACTION
+      if (secondary) secondary.fractional += SECONDARY_SET_FRACTION
     }
   }
 

@@ -1,17 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isPersonalRecord, type WorkingSet } from '@/lib/training/e1rm'
 import type { SetLogInput } from '@/lib/validation/session'
-import {
-  enqueueSet,
-  readDraft,
-  readQueue,
-  removeQueued,
-  writeDraft,
-  type SessionDraft,
-} from './queue'
-import { syncSetsAction } from './actions'
+import { enqueueSet, readDraft, writeDraft, type SessionDraft } from './queue'
+import { useSetSync } from './use-set-sync'
 
 export interface LoggedSet {
   clientId: string
@@ -43,11 +36,6 @@ export interface SlotLog {
   slotId: string
   sets: LoggedSet[]
 }
-
-export type SyncState = 'synced' | 'pending' | 'offline'
-
-/** How long to wait before retrying a drain that failed. */
-const RETRY_MS = 8000
 
 /**
  * Builds a slot's rows.
@@ -103,9 +91,8 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
   const [log, setLog] = useState<SlotLog[]>(() =>
     slots.map((slot) => ({ slotId: slot.slotId, sets: buildSets(slot) })),
   )
-  const [syncState, setSyncState] = useState<SyncState>('synced')
   const [restoring, setRestoring] = useState(true)
-  const draining = useRef(false)
+  const { state: syncState, drain } = useSetSync(sessionId)
 
   const slotsById = useMemo(() => new Map(slots.map((slot) => [slot.slotId, slot])), [slots])
 
@@ -141,55 +128,6 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
     },
     [sessionId],
   )
-
-  const drain = useCallback(async () => {
-    if (draining.current) return
-    draining.current = true
-
-    try {
-      const queued = await readQueue(sessionId)
-      if (queued.length === 0) {
-        setSyncState('synced')
-        return
-      }
-
-      setSyncState('pending')
-      const result = await syncSetsAction({ sessionId, sets: queued })
-
-      if (result.error) {
-        setSyncState('offline')
-        return
-      }
-
-      await removeQueued(
-        sessionId,
-        queued.map((entry) => entry.clientId),
-      )
-      setSyncState('synced')
-    } catch {
-      setSyncState('offline')
-    } finally {
-      draining.current = false
-    }
-  }, [sessionId])
-
-  // Drain on load, when the browser says the connection came back, and on a slow retry for
-  // the case where neither fired but the network quietly recovered.
-  useEffect(() => {
-    const onOnline = () => void drain()
-    window.addEventListener('online', onOnline)
-
-    // Deferred rather than called inline: draining sets state, and an effect body is not
-    // the place for that.
-    const initial = setTimeout(() => void drain(), 0)
-    const timer = setInterval(() => void drain(), RETRY_MS)
-
-    return () => {
-      window.removeEventListener('online', onOnline)
-      clearTimeout(initial)
-      clearInterval(timer)
-    }
-  }, [drain])
 
   const update = useCallback(
     (slotId: string, index: number, patch: Partial<LoggedSet>) => {

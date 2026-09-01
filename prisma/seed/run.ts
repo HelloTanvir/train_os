@@ -4,7 +4,6 @@ import { scriptDb } from '../../scripts/db'
 import { loadCoreExercises } from './content/load'
 import type { ValidatedCoreExercise } from './content/schema'
 import { importExercises, type ImportedExercise } from './import'
-import { dedupeKey } from './import/normalise'
 import {
   mayWriteRelation,
   readExistingExercises,
@@ -35,8 +34,7 @@ export async function runSeed(): Promise<SeedSummary> {
   const core = await loadCoreExercises()
   const existing = await readExistingExercises()
 
-  const coreKeys = new Set(core.map((exercise) => dedupeKey(exercise.name, exercise.equipment)))
-  const { exercises: imported, report } = importExercises(coreKeys)
+  const { exercises: imported, report } = importExercises(core)
 
   const coreWritten = await seedCore(core, existing)
   const importedWritten = await seedImported(imported, existing)

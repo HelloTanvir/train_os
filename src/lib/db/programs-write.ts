@@ -80,3 +80,36 @@ export async function setCurrentWeek(programId: string, week: number): Promise<v
 function forStorage(report: ProgramReport): Prisma.InputJsonObject {
   return programReportSchema.parse(report) as unknown as Prisma.InputJsonObject
 }
+
+/** Flattens composed or generated days into the shape the writer stores. */
+export function daysToPayload(
+  days: readonly {
+    dayIndex: number
+    name: string
+    slots: readonly {
+      exercise: { id: string }
+      order: number
+      role: SlotRole
+      targetSets: number
+      repRangeLow: number
+      repRangeHigh: number
+      restSeconds: number
+      supersetGroup: string | null
+    }[]
+  }[],
+): ProgramPayload['days'] {
+  return days.map((day) => ({
+    dayIndex: day.dayIndex,
+    name: day.name,
+    slots: day.slots.map((slot) => ({
+      exerciseId: slot.exercise.id,
+      order: slot.order,
+      role: slot.role,
+      targetSets: slot.targetSets,
+      repRangeLow: slot.repRangeLow,
+      repRangeHigh: slot.repRangeHigh,
+      restSeconds: slot.restSeconds,
+      supersetGroup: slot.supersetGroup,
+    })),
+  }))
+}

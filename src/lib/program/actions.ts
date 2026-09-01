@@ -8,7 +8,12 @@ import {
   getProgrammableCatalogue,
   type StoredProgram,
 } from '@/lib/db/programs'
-import { saveProgram, setCurrentWeek, type ProgramPayload } from '@/lib/db/programs-write'
+import {
+  daysToPayload,
+  saveProgram,
+  setCurrentWeek,
+  type ProgramPayload,
+} from '@/lib/db/programs-write'
 import type { Split } from '@/lib/validation/domain'
 import type { ProgramReport } from '@/lib/validation/program-report'
 import { constraintsSchema, type Constraints } from './constraints'
@@ -47,20 +52,7 @@ function payloadFrom(
     startAtWeek,
     constraints,
     report: reportFrom(generated),
-    days: generated.days.map((day) => ({
-      dayIndex: day.dayIndex,
-      name: day.name,
-      slots: day.slots.map((slot) => ({
-        exerciseId: slot.exercise.id,
-        order: slot.order,
-        role: slot.role,
-        targetSets: slot.targetSets,
-        repRangeLow: slot.repRangeLow,
-        repRangeHigh: slot.repRangeHigh,
-        restSeconds: slot.restSeconds,
-        supersetGroup: slot.supersetGroup,
-      })),
-    })),
+    days: daysToPayload(generated.days),
   }
 }
 
@@ -152,9 +144,7 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
     startAtWeek: program.currentWeek,
     constraints: program.constraints,
     report: {
-      splitName: program.report?.splitName ?? program.name,
-      splitRationale: program.report?.splitRationale ?? '',
-      estimatedMinutesPerDay: program.report?.estimatedMinutesPerDay ?? [],
+      ...carriedReport(program),
       ledger,
       notes: [
         {
@@ -166,23 +156,8 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
           text: `${shortfall.explanation} ${shortfall.options[0] ?? ''}`.trim(),
         })),
       ],
-      uncovered: program.report?.uncovered ?? [],
-      trimmed: program.report?.trimmed ?? [],
     },
-    days: after.map((day) => ({
-      dayIndex: day.dayIndex,
-      name: day.name,
-      slots: day.slots.map((slot) => ({
-        exerciseId: slot.exercise.id,
-        order: slot.order,
-        role: slot.role,
-        targetSets: slot.targetSets,
-        repRangeLow: slot.repRangeLow,
-        repRangeHigh: slot.repRangeHigh,
-        restSeconds: slot.restSeconds,
-        supersetGroup: slot.supersetGroup,
-      })),
-    })),
+    days: daysToPayload(after),
   })
 
   refreshProgramViews()
@@ -204,6 +179,23 @@ export async function startDeloadAction(): Promise<ActionResult> {
   await setCurrentWeek(program.id, deloadWeek)
   refreshProgramViews()
   return OK
+}
+
+/**
+ * The parts of a report that survive a change to an existing block.
+ *
+ * `uncovered` and `trimmed` are generation-time facts a rotation cannot recompute, so they
+ * are carried rather than dropped — without them a shortfall that was caused by the clock
+ * would start reporting itself as caused by the calendar.
+ */
+function carriedReport(program: StoredProgram) {
+  return {
+    splitName: program.report?.splitName ?? program.name,
+    splitRationale: program.report?.splitRationale ?? '',
+    estimatedMinutesPerDay: program.report?.estimatedMinutesPerDay ?? [],
+    uncovered: program.report?.uncovered ?? [],
+    trimmed: program.report?.trimmed ?? [],
+  }
 }
 
 function toComposedDays(program: StoredProgram) {

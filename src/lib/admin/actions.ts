@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireContentAdmin, requireSuperAdmin } from '@/lib/auth/guards'
-import { changedFields, findAdminExercise, saveExercise, saveGuide } from '@/lib/db/admin-exercises'
+import { findAdminExercise } from '@/lib/db/admin-exercises'
+import { changedFields, saveExercise, saveGuide } from '@/lib/db/admin-exercises-write'
 import { ModerationRefused, deleteUser, setUserBlocked, setUserRole } from '@/lib/db/admin-people'
 import { db } from '@/lib/db/client'
 import {

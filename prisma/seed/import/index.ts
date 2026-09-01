@@ -38,6 +38,12 @@ export interface ImportReport {
   supersededByCore: string[]
 }
 
+export interface CoreIdentity {
+  slug: string
+  name: string
+  equipment: Equipment
+}
+
 /**
  * Turns the raw dataset into rows this application can hold.
  *
@@ -45,13 +51,25 @@ export interface ImportReport {
  * programmable flag is set by rule — and an entry that cannot be given a primary muscle is
  * dropped outright, because a library row nobody can search by muscle is not browsable in
  * any useful sense.
+ *
+ * An imported exercise is dropped as already-covered when it matches a canonical one on
+ * *either* normalised name plus equipment *or* slug. The slug match is the one that matters:
+ * the slug is the upsert key, so an imported row sharing a canonical slug is not a duplicate
+ * to be judged, it is literally the same row. Matching on name alone missed three —
+ * 'Dumbbell Bench Press' slugs to the same thing as our 'Flat dumbbell press' — and each one
+ * silently overwrote a hand-authored lift's name and metadata while leaving its full guide
+ * attached to a row that no longer described it.
  */
-export function importExercises(coreDedupeKeys: ReadonlySet<string>): {
+export function importExercises(core: readonly CoreIdentity[]): {
   exercises: ImportedExercise[]
   report: ImportReport
 } {
   const source = loadSourceExercises()
+  const coreKeys = new Set(core.map((exercise) => dedupeKey(exercise.name, exercise.equipment)))
+  const coreSlugs = new Set(core.map((exercise) => exercise.slug))
+
   const seen = new Set<string>()
+  const seenSlugs = new Set<string>()
   const exercises: ImportedExercise[] = []
   const supersededByCore: string[] = []
 
@@ -61,12 +79,13 @@ export function importExercises(coreDedupeKeys: ReadonlySet<string>): {
   for (const entry of source) {
     const equipment = normaliseEquipment(entry.equipment)
     const key = dedupeKey(entry.name, equipment)
+    const slug = slugify(entry.name)
 
-    if (coreDedupeKeys.has(key)) {
+    if (coreKeys.has(key) || coreSlugs.has(slug)) {
       supersededByCore.push(entry.name)
       continue
     }
-    if (seen.has(key)) {
+    if (seen.has(key) || seenSlugs.has(slug)) {
       droppedAsDuplicate += 1
       continue
     }
@@ -78,6 +97,7 @@ export function importExercises(coreDedupeKeys: ReadonlySet<string>): {
     }
 
     seen.add(key)
+    seenSlugs.add(slug)
     exercises.push(imported)
   }
 

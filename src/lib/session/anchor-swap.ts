@@ -60,12 +60,14 @@ export async function swapDayAnchors(input: {
     split: program.split as Split,
     splitName: report?.splitName ?? program.name,
     weeks: program.weeks,
+    // The block continues where it was. This is a change of exercise, not a restart.
     startAtWeek: program.currentWeek,
     constraints: program.constraints,
     report: {
       splitName: report?.splitName ?? program.name,
       splitRationale: report?.splitRationale ?? '',
       estimatedMinutesPerDay: report?.estimatedMinutesPerDay ?? [],
+      // Volume is deliberately unchanged, so the ledger carries over untouched.
       ledger: report?.ledger ?? { rows: [], shortfalls: [] },
       notes: [
         {
