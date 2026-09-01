@@ -85,6 +85,11 @@ export async function enqueueSet(sessionId: string, entry: SetLogInput): Promise
   })
 }
 
+/** Takes a set back out of the queue — used when the user un-ticks it before it is sent. */
+export async function dequeueSet(sessionId: string, clientId: string): Promise<void> {
+  return removeQueued(sessionId, [clientId])
+}
+
 export async function removeQueued(sessionId: string, clientIds: readonly string[]): Promise<void> {
   return serialised(async () => {
     const sent = new Set(clientIds)

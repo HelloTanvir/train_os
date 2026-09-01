@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ledger/button'
@@ -65,13 +65,23 @@ export function SessionScreen({
    * Only an unfamiliar clientId triggers a refresh: Postgres reports this device's own
    * writes too, and reloading the page every time the queue drains would fight the person
    * using it.
+   *
+   * The known ids are read through a ref so this callback is stable. As a dependency they
+   * change on every keystroke, which tore the realtime channel down and resubscribed it five
+   * times while someone typed "102.5" — and an event arriving in one of those gaps was
+   * simply lost, so the other device's set never appeared.
    */
+  const known = useRef(knownClientIds)
+  useEffect(() => {
+    known.current = knownClientIds
+  }, [knownClientIds])
+
   const onRemoteSet = useCallback(
     (row: Record<string, unknown>) => {
       const clientId = typeof row['clientId'] === 'string' ? row['clientId'] : null
-      if (clientId && !knownClientIds.has(clientId)) router.refresh()
+      if (clientId && !known.current.has(clientId)) router.refresh()
     },
-    [knownClientIds, router],
+    [router],
   )
 
   useRealtimeRows({ table: 'SetLog', filter: `sessionId=eq.${sessionId}`, onChange: onRemoteSet })

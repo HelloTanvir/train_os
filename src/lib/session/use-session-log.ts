@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isPersonalRecord, type WorkingSet } from '@/lib/training/e1rm'
 import { volumeLoad } from '@/lib/training/volume'
 import { setLogInputSchema } from '@/lib/validation/session'
-import { enqueueSet, readDraft, writeDraft, type SessionDraft } from './queue'
+import { dequeueSet, enqueueSet, readDraft, writeDraft, type SessionDraft } from './queue'
+import { deleteSetAction } from './actions'
 import { useSetSync } from './use-set-sync'
 
 export interface LoggedSet {
@@ -49,38 +50,47 @@ export interface SlotLog {
  * not have falls back to the draft, which is what keeps a part-typed weight across a reload.
  */
 function buildSets(slot: SlotInput, draft: readonly LoggedSet[] = []): LoggedSet[] {
-  const byPosition = new Map(slot.logged.map((entry) => [entry.setNumber, entry]))
-  const rows = Math.max(slot.targetSets, ...slot.logged.map((entry) => entry.setNumber), 0)
+  const asRow = (entry: SlotInput['logged'][number]): LoggedSet => ({
+    clientId: entry.clientId,
+    setNumber: entry.setNumber,
+    weight: String(entry.weight),
+    reps: String(entry.reps),
+    rir: String(entry.rir),
+    done: true,
+    isPersonalRecord: false,
+  })
 
-  return Array.from({ length: rows }, (_, index) => {
-    const setNumber = index + 1
-    const stored = byPosition.get(setNumber)
+  /*
+   * Keyed by clientId, not by set number. Two devices logging the same session offline both
+   * produce a "set 1", and keying by position showed one row while the server held two —
+   * the grid's totals and the personal-best query then disagreed with each other. Every
+   * distinct server row gets a row here, so a duplicate is visible and can be undone.
+   */
+  const rows: LoggedSet[] = slot.logged.map(asRow)
+  const onServer = new Set(rows.map((row) => row.clientId))
 
-    if (stored) {
-      return {
-        clientId: stored.clientId,
-        setNumber,
-        weight: String(stored.weight),
-        reps: String(stored.reps),
-        rir: String(stored.rir),
-        done: true,
-        isPersonalRecord: false,
-      }
-    }
+  // A draft entry the server has not seen is either half-typed or logged-but-unsent. Both
+  // are kept: dropping the second re-logs a completed set later with last week's numbers.
+  for (const entry of draft) {
+    if (!onServer.has(entry.clientId)) rows.push(entry)
+  }
 
-    const restored = draft[index]
-    if (restored && !restored.done) return restored
+  rows.sort((a, b) => a.setNumber - b.setNumber)
 
-    return {
-      clientId: restored?.clientId ?? crypto.randomUUID(),
+  // Pad out to the prescription so there is always somewhere to log the next set.
+  for (let setNumber = rows.length + 1; setNumber <= slot.targetSets; setNumber += 1) {
+    rows.push({
+      clientId: crypto.randomUUID(),
       setNumber,
       weight: '',
       reps: '',
       rir: '',
       done: false,
       isPersonalRecord: false,
-    }
-  })
+    })
+  }
+
+  return rows.map((row, index) => ({ ...row, setNumber: index + 1 }))
 }
 
 /**
@@ -112,6 +122,18 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
             const saved = draft.slots.find((entry) => entry.slotId === slotLog.slotId)
             const slot = slotsById.get(slotLog.slotId)
             if (!saved || !slot) return slotLog
+
+            /*
+             * Anything the user has already touched wins over the stored draft. The read is
+             * asynchronous, and a lifter who reloads and immediately ticks set one would
+             * otherwise watch that tick disappear a hundred and fifty milliseconds later
+             * when a draft written before it resolved.
+             */
+            const touched = slotLog.sets.some(
+              (set) => set.done || set.weight !== '' || set.reps !== '' || set.rir !== '',
+            )
+            if (touched) return slotLog
+
             return { slotId: slotLog.slotId, sets: buildSets(slot, saved.sets) }
           }),
         )
@@ -209,11 +231,24 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
     [drain, log, sessionId, slotsById, update],
   )
 
+  /**
+   * Un-ticks a set, and takes it back off the server too.
+   *
+   * Local-only undo left the SetLog row in place, so the set came back ticked on the next
+   * reload or realtime refresh — and went on counting toward the volume total, the personal
+   * best and next session's ghost values. Removing it from the queue as well covers the case
+   * where it had not been sent yet.
+   */
   const undoSet = useCallback(
     (slotId: string, index: number) => {
+      const entry = log.find((slotLog) => slotLog.slotId === slotId)?.sets[index]
       update(slotId, index, { done: false, isPersonalRecord: false })
+
+      if (!entry) return
+      void dequeueSet(sessionId, entry.clientId)
+      void deleteSetAction(sessionId, entry.clientId)
     },
-    [update],
+    [log, sessionId, update],
   )
 
   const completed = log.flatMap((slotLog) => slotLog.sets.filter((set) => set.done))
