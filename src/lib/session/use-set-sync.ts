@@ -25,15 +25,16 @@ export function useSetSync(sessionId: string) {
   const [state, setState] = useState<SyncState>('synced')
   const draining = useRef(false)
 
-  const drain = useCallback(async () => {
-    if (draining.current) return
+  /** Resolves true when the queue is empty afterwards — i.e. everything reached the server. */
+  const drain = useCallback(async (): Promise<boolean> => {
+    if (draining.current) return false
     draining.current = true
 
     try {
       const queued: SetLogInput[] = await readQueue(sessionId)
       if (queued.length === 0) {
         setState('synced')
-        return
+        return true
       }
 
       setState('pending')
@@ -41,7 +42,7 @@ export function useSetSync(sessionId: string) {
 
       if (result.error) {
         setState('offline')
-        return
+        return false
       }
 
       await removeQueued(
@@ -49,8 +50,10 @@ export function useSetSync(sessionId: string) {
         queued.map((entry) => entry.clientId),
       )
       setState('synced')
+      return true
     } catch {
       setState('offline')
+      return false
     } finally {
       draining.current = false
     }

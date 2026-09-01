@@ -47,10 +47,8 @@ export function SessionScreen({
   muscles: BudgetedMuscle[]
 }) {
   const router = useRouter()
-  const { log, knownClientIds, syncState, update, completeSet, undoSet, stats } = useSessionLog(
-    sessionId,
-    slots,
-  )
+  const { log, knownClientIds, syncState, update, completeSet, undoSet, drain, stats } =
+    useSessionLog(sessionId, slots)
 
   /**
    * A set logged on another device.
@@ -163,6 +161,7 @@ export function SessionScreen({
         dayName={dayName}
         muscles={muscles}
         weekIndex={weekIndex}
+        flushQueue={drain}
       />
     </>
   )

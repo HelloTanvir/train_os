@@ -150,3 +150,35 @@ describe('the session draft', () => {
     expect(await readDraft(SESSION)).toBeNull()
   })
 })
+
+describe('a queue with something unusable in it', () => {
+  beforeEach(async () => {
+    await clearSession(SESSION)
+  })
+
+  /**
+   * The whole queue used to be parsed as one array, so a single unusable row made it read as
+   * empty — which the drain reported as "Saved" while every unsent set in it was discarded.
+   * One bad row should cost one set, not the session.
+   */
+  it('keeps every valid set and drops only the bad one', async () => {
+    const good = entry({ setNumber: 1 })
+    const alsoGood = entry({ setNumber: 3 })
+    await enqueueSet(SESSION, good)
+    await enqueueSet(SESSION, alsoGood)
+
+    const { get, set } = await import('idb-keyval')
+    const stored = (await get(`ledger:queue:${SESSION}`)) as unknown[]
+    await set(`ledger:queue:${SESSION}`, [stored[0], { rubbish: true }, stored[1]])
+
+    const queue = await readQueue(SESSION)
+    expect(queue.map((item) => item.setNumber)).toEqual([1, 3])
+  })
+
+  it('reads an entirely unusable store as empty rather than throwing', async () => {
+    const { set } = await import('idb-keyval')
+    await set(`ledger:queue:${SESSION}`, 'not even an array')
+
+    expect(await readQueue(SESSION)).toEqual([])
+  })
+})

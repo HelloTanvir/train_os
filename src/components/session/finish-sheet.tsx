@@ -13,6 +13,7 @@ import {
 import { autoregulate, describeVerdict } from '@/lib/program/autoregulation'
 import { weekPrescription } from '@/lib/program/progression'
 import { finishSessionAction } from '@/lib/session/actions'
+import { clearSession } from '@/lib/session/queue'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import type { SessionFeedbackInput } from '@/lib/validation/session'
 
@@ -48,6 +49,7 @@ export function FinishSheet({
   dayName,
   muscles,
   weekIndex,
+  flushQueue,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -55,6 +57,8 @@ export function FinishSheet({
   dayName: string
   muscles: BudgetedMuscle[]
   weekIndex: number
+  /** Sends anything still queued. Resolves false if it could not. */
+  flushQueue: () => Promise<boolean>
 }) {
   const router = useRouter()
   const [answers, setAnswers] = useState<Answers>({})
@@ -80,11 +84,22 @@ export function FinishSheet({
     }
 
     startTransition(async () => {
+      // Anything still queued goes first. Finishing with sets unsent leaves a COMPLETED
+      // session whose work is stranded in IndexedDB — invisible to insights, to personal
+      // bests and to the next session's ghost values, and unrecoverable once the draft is
+      // cleared.
+      if (!(await flushQueue())) {
+        setError('Some sets have not saved yet. Stay on this screen until they do.')
+        return
+      }
+
       const result = await finishSessionAction(sessionId, feedback)
       if (result.error) {
         setError(result.error)
         return
       }
+
+      await clearSession(sessionId)
       onOpenChange(false)
       router.push('/today')
       router.refresh()

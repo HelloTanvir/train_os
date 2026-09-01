@@ -39,6 +39,8 @@ function refresh(): void {
 
 export async function startSessionAction(programDayId: string, weekIndex: number): Promise<void> {
   const user = await requireUser()
+  // startSession verifies the day belongs to this user and that the week is inside the
+  // block, so the raw client arguments are never trusted past this line.
   const sessionId = await startSession(user.id, programDayId, weekIndex)
   redirect(`/session/${sessionId}`)
 }

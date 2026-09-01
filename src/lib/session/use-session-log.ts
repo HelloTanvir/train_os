@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isPersonalRecord, type WorkingSet } from '@/lib/training/e1rm'
-import type { SetLogInput } from '@/lib/validation/session'
+import { setLogInputSchema } from '@/lib/validation/session'
 import { enqueueSet, readDraft, writeDraft, type SessionDraft } from './queue'
 import { useSetSync } from './use-set-sync'
 
@@ -171,15 +171,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
       const performed: WorkingSet = { weight, reps, rir }
       const beatsBest = slot.personalBest ? isPersonalRecord(performed, slot.personalBest) : false
 
-      update(slotId, index, {
-        weight: String(weight),
-        reps: String(reps),
-        rir: String(rir),
-        done: true,
-        isPersonalRecord: beatsBest,
-      })
-
-      const entry: SetLogInput = {
+      const entry = setLogInputSchema.safeParse({
         clientId: current.clientId,
         exerciseId: slot.exerciseId,
         programSlotId: slot.slotId,
@@ -189,9 +181,22 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
         rir,
         isWarmup: false,
         completedAt: new Date(),
-      }
+      })
 
-      void enqueueSet(sessionId, entry).then(() => drain())
+      // Validated here rather than only on the server, because a set that fails validation
+      // must not be ticked: the interface would say it was logged, and the value would sit in
+      // the queue being rejected on every drain.
+      if (!entry.success) return false
+
+      update(slotId, index, {
+        weight: String(weight),
+        reps: String(reps),
+        rir: String(rir),
+        done: true,
+        isPersonalRecord: beatsBest,
+      })
+
+      void enqueueSet(sessionId, entry.data).then(() => drain())
 
       return true
     },

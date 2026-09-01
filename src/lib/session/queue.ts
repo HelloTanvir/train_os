@@ -37,8 +37,6 @@ function serialised<T>(work: () => Promise<T>): Promise<T> {
   return next
 }
 
-const queueSchema = z.array(setLogInputSchema)
-
 async function readRaw<T>(key: string, schema: z.ZodType<T>): Promise<T | null> {
   try {
     const stored = await get(key)
@@ -52,8 +50,25 @@ async function readRaw<T>(key: string, schema: z.ZodType<T>): Promise<T | null> 
   }
 }
 
+/**
+ * Everything in the queue that is still a valid set.
+ *
+ * Validated entry by entry, not as a whole array. Parsing the array in one go meant a single
+ * unusable row — a hand-typed RIR of 12, a fat-fingered weight — made the entire queue read
+ * as empty, which the drain then reported as "Saved" while every unsent set in it was thrown
+ * away. Dropping one bad row loses one set; dropping the array loses the session.
+ */
 export async function readQueue(sessionId: string): Promise<SetLogInput[]> {
-  return (await readRaw(queueKey(sessionId), queueSchema)) ?? []
+  const stored = await readRaw(queueKey(sessionId), z.array(z.unknown()))
+  if (!stored) return []
+
+  const valid: SetLogInput[] = []
+  for (const candidate of stored) {
+    const parsed = setLogInputSchema.safeParse(candidate)
+    if (parsed.success) valid.push(parsed.data)
+  }
+
+  return valid
 }
 
 /** Adds or replaces a set in the queue, keyed by its clientId. */

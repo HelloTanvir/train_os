@@ -102,6 +102,26 @@ describe.skipIf(!hasDatabase).sequential('the training log', () => {
    * RLS, so authenticating the caller is not the same as authorising the row they named.
    * Dropping a day out of a stranger's program used to be one POST away.
    */
+  /**
+   * Authenticating the caller is not the same as authorising the row they named. Without
+   * this check an attacker could open a session on a stranger's day, log a set into it, and
+   * have the feedback write VolumeAdjustment rows against the victim's program — changing
+   * what somebody else's app prescribes next week.
+   */
+  it('refuses to open a session on someone else’s day', async () => {
+    const stranger = await createTestUser('session-interloper')
+
+    await expect(startSession(stranger.id, programDayId, 1)).rejects.toThrow(
+      /does not belong to you/,
+    )
+    expect(await db().session.count({ where: { userId: stranger.id } })).toBe(0)
+  })
+
+  it('refuses a week outside the block', async () => {
+    await expect(startSession(userId, programDayId, 0)).rejects.toThrow(/not part of this block/)
+    await expect(startSession(userId, programDayId, 99)).rejects.toThrow(/not part of this block/)
+  })
+
   it('refuses to drop a day out of someone else’s program', async () => {
     const stranger = await createTestUser('interloper')
 

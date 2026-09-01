@@ -9,12 +9,29 @@ import { db } from './client'
  * A user with a session in progress who taps Start again wants to get back into it, not to
  * lose it — and the partial unique index would refuse the second one anyway. Racing tabs
  * land on the same row rather than on an error.
+ *
+ * The day is checked against the caller before anything is created. Without it, an
+ * authenticated user could open a session on a stranger's ProgramDay by passing its id, log
+ * a set into it, and have the feedback write VolumeAdjustment rows carrying the victim's
+ * programId — changing what somebody else's app prescribes next week. Nothing else in the
+ * stack refuses it: Prisma bypasses RLS and there is no constraint tying a session's user to
+ * its day's owner.
  */
 export async function startSession(
   userId: string,
   programDayId: string,
   weekIndex: number,
 ): Promise<string> {
+  const day = await db().programDay.findFirst({
+    where: { id: programDayId, program: { userId } },
+    select: { program: { select: { weeks: true } } },
+  })
+  if (!day) throw new Error('That day does not belong to you.')
+
+  if (!Number.isInteger(weekIndex) || weekIndex < 1 || weekIndex > day.program.weeks) {
+    throw new Error('That week is not part of this block.')
+  }
+
   const open = await db().session.findFirst({
     where: { userId, status: 'IN_PROGRESS' },
     select: { id: true },
