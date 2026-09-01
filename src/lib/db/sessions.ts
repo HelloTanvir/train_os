@@ -2,16 +2,7 @@ import 'server-only'
 import { z } from 'zod'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { db } from './client'
-
-/**
- * Epley over effective reps, written for Postgres.
- *
- * It restates `estimateOneRepMax` from lib/training, which is a duplication with a reason:
- * finding an all-time best across thousands of logged sets is a job for the database, and
- * shipping every set to Node to sort them is not. `sessions.test.ts` asserts the two agree,
- * so drift fails a test rather than quietly reporting the wrong personal record.
- */
-const E1RM_SQL = 'l."weight" * (1 + (l."reps" + l."rir") / 30.0)'
+import { E1RM_SQL } from './e1rm-sql'
 
 const previousSetRowSchema = z.object({
   exerciseId: z.string(),
@@ -88,6 +79,13 @@ export interface BestSet {
  * The best single set ever logged for each exercise, which is what a personal record is
  * measured against. Comparing against last session instead would call a set a record on the
  * way back up from a deload.
+ *
+ * Reps break the tie. Every set of an unloaded exercise — hanging leg raises, unweighted
+ * dips — scores zero on Epley, so without the tie-break Postgres returned whichever row it
+ * happened to reach first: a lifter who managed twenty reps in week one and eight in week two
+ * could have the eight-rep set recorded as their best, and then be shown a personal record
+ * for nine. `compareSetStrength` already ranks unloaded sets on effective reps; this is the
+ * same rule, in the same order, on the database side.
  */
 export async function getPersonalBests(
   userId: string,
@@ -104,7 +102,7 @@ export async function getPersonalBests(
       AND s."status" = 'COMPLETED'
       AND l."exerciseId" = ANY($2::text[])
       AND l."isWarmup" = false
-    ORDER BY l."exerciseId", ${E1RM_SQL} DESC
+    ORDER BY l."exerciseId", ${E1RM_SQL} DESC, (l."reps" + l."rir") DESC
   `,
     userId,
     [...exerciseIds],

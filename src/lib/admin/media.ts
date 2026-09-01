@@ -82,14 +82,34 @@ export async function uploadExerciseMedia(input: {
   return { url }
 }
 
+/**
+ * Removes one clip and records that the exercise's media is now the admin's.
+ *
+ * Marking it edited is the whole point: deleting an imported photograph without it left the
+ * seed free to put the same photograph straight back on the next run, so a deliberate removal
+ * silently undid itself.
+ */
 export async function deleteExerciseMedia(mediaId: string): Promise<void> {
   const media = await db().exerciseMedia.findUnique({
     where: { id: mediaId },
-    select: { storagePath: true, exercise: { select: { slug: true } } },
+    select: {
+      storagePath: true,
+      exerciseId: true,
+      exercise: { select: { slug: true, editedFields: true } },
+    },
   })
   if (!media) return
 
-  await db().exerciseMedia.delete({ where: { id: mediaId } })
+  await db().$transaction([
+    db().exerciseMedia.delete({ where: { id: mediaId } }),
+    db().exercise.update({
+      where: { id: media.exerciseId },
+      data: {
+        editedFields: [...new Set([...media.exercise.editedFields, 'media'])],
+        editedAt: new Date(),
+      },
+    }),
+  ])
 
   // Only files this app put in the bucket are ours to remove; imported media lives on a CDN.
   if (media.storagePath.includes(`/${MEDIA_BUCKET}/`)) {

@@ -1,5 +1,5 @@
 import 'server-only'
-import type { ExerciseFormInput, GuideFormInput } from '@/lib/validation/admin'
+import { slugIsEditable, type ExerciseFormInput, type GuideFormInput } from '@/lib/validation/admin'
 import { db } from './client'
 
 /**
@@ -56,13 +56,17 @@ export async function saveExercise(
 
   const existing = await db().exercise.findUniqueOrThrow({
     where: { id },
-    select: { editedFields: true },
+    select: { editedFields: true, source: true, slug: true },
   })
 
   await db().exercise.update({
     where: { id },
     data: {
       ...data,
+      // The slug is the seed's upsert key. Renaming a seeded row makes the next run insert a
+      // second copy beside it rather than update it, so the change is refused here as well as
+      // hidden in the form.
+      slug: slugIsEditable(existing.source) ? data.slug : existing.slug,
       editedFields: [...new Set([...existing.editedFields, ...newlyEdited])],
       editedByUserId: editorId,
       editedAt: new Date(),

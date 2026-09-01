@@ -40,7 +40,11 @@ export default async function AdminExercisePage({ params }: { params: Promise<{ 
         </p>
       </div>
 
-      <ExerciseForm exercise={exercise} editedFields={exercise.editedFields} />
+      <ExerciseForm
+        exercise={exercise}
+        editedFields={exercise.editedFields}
+        source={exercise.source}
+      />
 
       <GuideEditor
         exerciseId={exercise.id}

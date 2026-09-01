@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { estimateOneRepMax } from '@/lib/training/e1rm'
+import { estimateOneRepMax, isPersonalRecord } from '@/lib/training/e1rm'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { db } from './client'
 import { getPersonalBests, getPreviousPerformance } from './sessions'
@@ -196,5 +196,65 @@ describe.skipIf(!hasDatabase).sequential('the training log', () => {
 
     expect((await getPreviousPerformance(userId, [other.id])).size).toBe(0)
     expect((await getPersonalBests(userId, [other.id])).size).toBe(0)
+  })
+})
+
+describe.skipIf(!hasDatabase).sequential('personal bests on an unloaded lift', () => {
+  let bodyweightExerciseId = ''
+  let bodyweightUser = ''
+
+  beforeAll(async () => {
+    bodyweightUser = (await createTestUser('bodyweight')).id
+    const programId = await giveUserAProgram(bodyweightUser)
+    const day = await db().programDay.findFirstOrThrow({
+      where: { programId },
+      include: { slots: true },
+    })
+    const slot = day.slots[0]!
+    bodyweightExerciseId = slot.exerciseId
+
+    // Twenty reps first, then eight — the order that used to produce the wrong answer.
+    for (const reps of [20, 8]) {
+      const sessionId = await startSession(bodyweightUser, day.id, 1)
+      await recordSets(bodyweightUser, sessionId, [
+        {
+          clientId: crypto.randomUUID(),
+          exerciseId: bodyweightExerciseId,
+          programSlotId: slot.id,
+          setNumber: 1,
+          weight: 0,
+          reps,
+          rir: 0,
+          isWarmup: false,
+          completedAt: new Date(),
+        },
+      ])
+      await finishSession(bodyweightUser, sessionId, {
+        pump: 1,
+        soreness: 1,
+        jointPain: 0,
+        workload: 1,
+      })
+    }
+  }, 60_000)
+
+  /**
+   * Every set of an unloaded exercise scores zero on Epley, so without a tie-break Postgres
+   * returned whichever row it reached first. A lifter who managed twenty reps and then eight
+   * could have the eight recorded as their best, and be shown a personal record for nine.
+   */
+  it('takes the most reps as the best set', async () => {
+    const best = (await getPersonalBests(bodyweightUser, [bodyweightExerciseId])).get(
+      bodyweightExerciseId,
+    )
+    expect(best?.reps).toBe(20)
+  })
+
+  it('does not call a worse set a record', async () => {
+    const best = (await getPersonalBests(bodyweightUser, [bodyweightExerciseId])).get(
+      bodyweightExerciseId,
+    )
+    expect(isPersonalRecord({ weight: 0, reps: 9, rir: 0 }, best!)).toBe(false)
+    expect(isPersonalRecord({ weight: 0, reps: 21, rir: 0 }, best!)).toBe(true)
   })
 })

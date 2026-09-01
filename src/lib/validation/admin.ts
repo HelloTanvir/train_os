@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { ExerciseSource } from './domain'
 import {
   equipmentSchema,
   exerciseStatusSchema,
@@ -65,6 +66,18 @@ export const exerciseFormSchema = z
 
 export type ExerciseFormInput = z.infer<typeof exerciseFormSchema>
 
+/**
+ * Whether an exercise's slug may still be changed.
+ *
+ * The slug is the seed's upsert key. Renaming a CORE or IMPORTED row means the next seed run
+ * finds nothing at the old slug, takes its create branch, and inserts a second published,
+ * programmable copy of the same exercise beside the renamed one. A hand-added exercise has no
+ * such key to break, so it stays editable.
+ */
+export function slugIsEditable(source: ExerciseSource): boolean {
+  return source === 'MANUAL'
+}
+
 export const guideFormSchema = z.object({
   depth: guideDepthSchema,
   steps: z.array(z.string().trim().min(1)).default([]),
@@ -73,6 +86,16 @@ export const guideFormSchema = z.object({
 })
 
 export type GuideFormInput = z.infer<typeof guideFormSchema>
+
+/** The two toggles the admin table flips inline. Narrow on purpose — see the action. */
+export const exerciseFlagsSchema = z
+  .object({
+    status: exerciseStatusSchema.optional(),
+    isProgrammable: z.boolean().optional(),
+  })
+  .refine((flags) => Object.keys(flags).length > 0, { message: 'Nothing to change.' })
+
+export type ExerciseFlagsInput = z.infer<typeof exerciseFlagsSchema>
 
 export const peopleSearchSchema = z.object({
   q: z.string().trim().max(120).optional().catch(undefined),

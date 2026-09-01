@@ -117,23 +117,26 @@ export async function finishSessionAction(
   })
   if (!session) return { error: 'That session does not belong to you.' }
 
-  await finishSession(user.id, sessionId, parsed.data)
-
   const verdict = autoregulate(parsed.data)
+
+  const adjustments =
+    verdict.volumeHeld || verdict.setDelta === 0
+      ? []
+      : trainedMuscles(session.programDay.slots).map((muscle) => ({
+          programId: session.programDay.programId,
+          programDayId: session.programDayId,
+          weekIndex: session.weekIndex + 1,
+          muscle,
+          setDelta: verdict.setDelta,
+          reason: verdict.reasons.join(', ') || 'a clean session',
+        }))
+
+  // One transaction: the session, its feedback and what the feedback means for next week are
+  // one fact, and a request dying between them left the block silently unadjusted.
+  await finishSession(user.id, sessionId, parsed.data, adjustments)
 
   if (verdict.volumeHeld) {
     await swapAnchorsForJointPain(user.id, session.programDayId)
-  } else if (verdict.setDelta !== 0) {
-    const muscles = trainedMuscles(session.programDay.slots)
-    await writeAdjustments({
-      programId: session.programDay.programId,
-      programDayId: session.programDayId,
-      weekIndex: session.weekIndex + 1,
-      muscles,
-      setDelta: verdict.setDelta,
-      reason: verdict.reasons.join(', ') || 'a clean session',
-      sessionId,
-    })
   }
 
   refresh()
@@ -161,45 +164,6 @@ function trainedMuscles(
         .map((slot) => slot.exercise.primaryMuscle as BudgetedMuscle),
     ),
   ]
-}
-
-async function writeAdjustments(input: {
-  programId: string
-  programDayId: string
-  weekIndex: number
-  muscles: readonly BudgetedMuscle[]
-  setDelta: number
-  reason: string
-  sessionId: string
-}): Promise<void> {
-  const feedback = await db().sessionFeedback.findUnique({
-    where: { sessionId: input.sessionId },
-    select: { id: true },
-  })
-
-  await db().$transaction(
-    input.muscles.map((muscle) =>
-      db().volumeAdjustment.upsert({
-        where: {
-          programDayId_weekIndex_muscle: {
-            programDayId: input.programDayId,
-            weekIndex: input.weekIndex,
-            muscle,
-          },
-        },
-        create: {
-          programId: input.programId,
-          programDayId: input.programDayId,
-          weekIndex: input.weekIndex,
-          muscle,
-          setDelta: input.setDelta,
-          reason: input.reason,
-          sessionFeedbackId: feedback?.id ?? null,
-        },
-        update: { setDelta: input.setDelta, reason: input.reason },
-      }),
-    ),
-  )
 }
 
 async function swapAnchorsForJointPain(userId: string, programDayId: string): Promise<void> {

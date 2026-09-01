@@ -3,7 +3,9 @@ import { z } from 'zod'
 import type { TrendPoint } from '@/lib/insights/trends'
 import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
 import { SECONDARY_SET_FRACTION } from '@/lib/training/volume'
+import { Prisma } from '@/generated/prisma/client'
 import { db } from './client'
+import { E1RM_SQL } from './e1rm-sql'
 
 const trendRowSchema = z.object({
   exerciseId: z.string(),
@@ -30,7 +32,7 @@ export async function getTrendPoints(
       l."exerciseId",
       l."sessionId",
       s."startedAt",
-      MAX(l."weight" * (1 + (l."reps" + l."rir") / 30.0)) AS "e1rm",
+      MAX(${Prisma.raw(E1RM_SQL)}) AS "e1rm",
       AVG(l."rir") AS "averageRir"
     FROM "SetLog" l
     JOIN "Session" s ON s."id" = l."sessionId"

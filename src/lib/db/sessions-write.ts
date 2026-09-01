@@ -119,30 +119,58 @@ export async function deleteSet(
 }
 
 /**
- * Closes the session and records the feedback in the same transaction.
+ * Closes the session and records the feedback and its adjustments in one transaction.
  *
- * Together, because §7.9's adjustment is computed from the feedback and applied to the next
- * occurrence of this day: a finished session with no feedback would leave the next week
- * unadjusted with nothing to say why.
+ * All three together, because they are one fact. The adjustment used to be written in a
+ * separate round trip afterwards, so a request that died in between — a deploy, an exhausted
+ * pool, a serverless timeout — left a COMPLETED session with feedback stored and next week
+ * unchanged, and nothing to indicate the adjustment had been lost rather than computed as
+ * zero.
  */
+export interface AdjustmentWrite {
+  programId: string
+  programDayId: string
+  weekIndex: number
+  muscle: string
+  setDelta: number
+  reason: string
+}
+
 export async function finishSession(
   userId: string,
   sessionId: string,
   feedback: SessionFeedbackInput,
+  adjustments: readonly AdjustmentWrite[] = [],
 ): Promise<void> {
   await assertOwnedSession(userId, sessionId)
 
-  await db().$transaction([
-    db().session.update({
+  await db().$transaction(async (tx) => {
+    await tx.session.update({
       where: { id: sessionId },
       data: { status: 'COMPLETED', endedAt: new Date() },
-    }),
-    db().sessionFeedback.upsert({
+    })
+
+    const saved = await tx.sessionFeedback.upsert({
       where: { sessionId },
       create: { sessionId, ...feedback },
       update: feedback,
-    }),
-  ])
+      select: { id: true },
+    })
+
+    for (const adjustment of adjustments) {
+      await tx.volumeAdjustment.upsert({
+        where: {
+          programDayId_weekIndex_muscle: {
+            programDayId: adjustment.programDayId,
+            weekIndex: adjustment.weekIndex,
+            muscle: adjustment.muscle as never,
+          },
+        },
+        create: { ...adjustment, muscle: adjustment.muscle as never, sessionFeedbackId: saved.id },
+        update: { setDelta: adjustment.setDelta, reason: adjustment.reason },
+      })
+    }
+  })
 }
 
 export async function abandonSession(userId: string, sessionId: string): Promise<void> {

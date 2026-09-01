@@ -6,12 +6,13 @@ import { Card, CardLabel } from '@/components/ledger/card'
 import { FieldLabel, TextInput } from '@/components/ledger/field'
 import { saveExerciseAction, type AdminResult } from '@/lib/admin/actions'
 import { humanise } from '@/lib/format'
-import type { ExerciseFormInput } from '@/lib/validation/admin'
+import { slugIsEditable, type ExerciseFormInput } from '@/lib/validation/admin'
 import {
   equipmentSchema,
   exerciseStatusSchema,
   movementPatternSchema,
   muscleSchema,
+  type ExerciseSource,
 } from '@/lib/validation/domain'
 
 const INITIAL: AdminResult = { error: null }
@@ -27,9 +28,11 @@ const SELECT = 'bg-raise border-line text-bone w-full rounded-lg border px-3 py-
 export function ExerciseForm({
   exercise,
   editedFields,
+  source,
 }: {
   exercise: (ExerciseFormInput & { id?: string }) | null
   editedFields?: readonly string[]
+  source?: ExerciseSource
 }) {
   const [state, formAction, pending] = useActionState(saveExerciseAction, INITIAL)
 
@@ -51,8 +54,15 @@ export function ExerciseForm({
               name="slug"
               defaultValue={exercise?.slug ?? ''}
               placeholder="dumbbell-something-press"
+              readOnly={source !== undefined && !slugIsEditable(source)}
               required
             />
+            {source !== undefined && !slugIsEditable(source) && (
+              <p className="text-faint mt-1.5 text-[11px] leading-[1.5]">
+                Fixed: the seed matches this row by its slug, so renaming it would create a second
+                copy on the next run.
+              </p>
+            )}
           </div>
         </div>
       </Card>

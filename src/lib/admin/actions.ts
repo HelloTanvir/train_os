@@ -6,8 +6,10 @@ import { findAdminExercise } from '@/lib/db/admin-exercises'
 import { changedFields, saveExercise, saveGuide } from '@/lib/db/admin-exercises-write'
 import { ModerationRefused, deleteUser, setUserBlocked, setUserRole } from '@/lib/db/admin-people'
 import { db } from '@/lib/db/client'
+import { isUniqueViolation } from '@/lib/db/errors'
 import {
   deleteUserSchema,
+  exerciseFlagsSchema,
   exerciseFormSchema,
   guideFormSchema,
   roleChangeSchema,
@@ -62,8 +64,15 @@ export async function saveExerciseAction(
 
   try {
     await saveExercise(id, parsed.data, admin.id, edited)
-  } catch {
-    return { error: `Something else already uses the slug "${parsed.data.slug}".` }
+  } catch (error) {
+    // Only a genuine unique collision is a slug collision. Reporting every failure as one
+    // sent an admin hunting for a duplicate that did not exist while the real cause — a row
+    // deleted by someone else mid-edit, a dropped connection — went unreported.
+    if (isUniqueViolation(error)) {
+      return { error: `Something else already uses the slug "${parsed.data.slug}".` }
+    }
+    console.error(error)
+    return { error: 'That did not save. Reload the page and try again.' }
   }
 
   refreshAdmin()
@@ -83,31 +92,42 @@ export async function saveGuideAction(exerciseId: string, guide: unknown): Promi
   return OK
 }
 
-/** The publish and programmable toggles, which are the two the admin table uses most. */
+/**
+ * The publish and programmable toggles, which are the two the admin table uses most.
+ *
+ * The flags are parsed rather than spread. A server action takes whatever the caller sends,
+ * so spreading the argument straight into a Prisma update let any content admin write any
+ * column on any exercise — slug, source, primaryMuscle — through an endpoint that looks like
+ * a two-state toggle.
+ */
 export async function setExerciseFlagsAction(
   exerciseId: string,
-  flags: { status?: 'DRAFT' | 'PUBLISHED'; isProgrammable?: boolean },
+  flags: unknown,
 ): Promise<AdminResult> {
   const admin = await requireContentAdmin()
 
+  const parsed = exerciseFlagsSchema.safeParse(flags)
+  if (!parsed.success) return { error: 'That is not a change this control can make.' }
+
   const exercise = await db().exercise.findUnique({
     where: { id: exerciseId },
-    select: { movementPattern: true },
+    select: { movementPattern: true, editedFields: true },
   })
   if (!exercise) return { error: 'That exercise no longer exists.' }
 
-  if (flags.isProgrammable && exercise.movementPattern === null) {
+  if (parsed.data.isProgrammable && exercise.movementPattern === null) {
     return {
       error: 'The engine picks by movement pattern, so give it one before making it programmable.',
     }
   }
 
-  const touched = Object.keys(flags)
   await db().exercise.update({
     where: { id: exerciseId },
     data: {
-      ...flags,
-      editedFields: { push: touched },
+      ...parsed.data,
+      // Set union, not push: toggling a flag off and straight back on used to leave two
+      // identical entries and freeze the field against the seed for good.
+      editedFields: [...new Set([...exercise.editedFields, ...Object.keys(parsed.data)])],
       editedByUserId: admin.id,
       editedAt: new Date(),
     },
