@@ -316,7 +316,7 @@ regresses.
 
 ### 2026-09-01 — Measured, not assumed
 
-Mobile Lighthouse on the production build: performance 93, accessibility 100, best practices
+Mobile Lighthouse on the production build: performance 95, accessibility 100, best practices
 100, SEO 100. §11 asks for 90+ on the first two. LCP is 3.2s under Lighthouse's throttling and
 is the weakest number; it is the heading waiting on a self-hosted webfont with `display: swap`.
 

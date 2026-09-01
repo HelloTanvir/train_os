@@ -33,7 +33,7 @@ export function clientEnv(): z.infer<typeof clientEnvSchema> {
 
   if (!parsed.success) {
     throw new Error(
-      `Public environment is not configured. Copy .env.example to .env.local and fill it in.\n${z.prettifyError(parsed.error)}`,
+      `Public environment is not configured. Copy .env.example to .env and fill it in.\n${z.prettifyError(parsed.error)}`,
     )
   }
 

@@ -230,7 +230,7 @@ anywhere. CI runs a Postgres service and seeds it, so they run there. Test files
 parallelised: several read and write the same seeded database, and serialising a suite that
 takes seconds is cheaper than the flake.
 
-Measured on the production build, mobile Lighthouse: **performance 93, accessibility 100,
+Measured on the production build, mobile Lighthouse: **performance 95, accessibility 100,
 best practices 100, SEO 100.**
 
 ---

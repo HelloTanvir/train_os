@@ -18,7 +18,7 @@ export function serverEnv(): z.infer<typeof serverEnvSchema> {
   const parsed = serverEnvSchema.safeParse(process.env)
   if (!parsed.success) {
     throw new Error(
-      `Server environment is not configured. Copy .env.example to .env.local and fill it in.\n${z.prettifyError(parsed.error)}`,
+      `Server environment is not configured. Copy .env.example to .env and fill it in.\n${z.prettifyError(parsed.error)}`,
     )
   }
 
