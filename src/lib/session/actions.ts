@@ -142,8 +142,8 @@ export async function skipDayAction(
   programDayId: string,
   weekIndex: number,
 ): Promise<SessionActionResult> {
-  await requireUser()
-  await skipDay(programDayId, weekIndex)
+  const user = await requireUser()
+  await skipDay(user.id, programDayId, weekIndex)
   refresh()
   return OK
 }

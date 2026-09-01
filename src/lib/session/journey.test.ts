@@ -41,7 +41,7 @@ describe.skipIf(!hasDatabase).sequential('a block from start to adjustment', () 
 
   it('schedules the first day first', async () => {
     const program = await getActiveProgram(userId)
-    const progress = await getProgramProgress(program!.id)
+    const progress = await getProgramProgress(userId, program!.id)
 
     const next = nextScheduledSession({
       days: program!.days.map((day) => ({ programDayId: day.id, dayIndex: day.dayIndex })),
@@ -82,7 +82,7 @@ describe.skipIf(!hasDatabase).sequential('a block from start to adjustment', () 
 
     await finishSession(userId, sessionId, { pump: 0, soreness: 0, jointPain: 0, workload: 0 })
 
-    const progress = await getProgramProgress(program!.id)
+    const progress = await getProgramProgress(userId, program!.id)
     const next = nextScheduledSession({
       days: program!.days.map((entry) => ({ programDayId: entry.id, dayIndex: entry.dayIndex })),
       weeks: program!.weeks,
@@ -169,10 +169,10 @@ describe.skipIf(!hasDatabase).sequential('a block from start to adjustment', () 
     const program = await getActiveProgram(userId)
     const day = program!.days[1]!
 
-    await skipDay(day.id, 1)
-    await skipDay(day.id, 1)
+    await skipDay(userId, day.id, 1)
+    await skipDay(userId, day.id, 1)
 
-    const progress = await getProgramProgress(program!.id)
+    const progress = await getProgramProgress(userId, program!.id)
     expect(progress.skipped.filter((entry) => entry.programDayId === day.id)).toHaveLength(1)
 
     const next = nextScheduledSession({

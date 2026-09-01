@@ -176,7 +176,7 @@ export async function startDeloadAction(): Promise<ActionResult> {
   const deloadWeek = program.weeks
   if (program.currentWeek === deloadWeek) return { error: 'You are already on the deload week.' }
 
-  await setCurrentWeek(program.id, deloadWeek)
+  await setCurrentWeek(user.id, program.id, deloadWeek)
   refreshProgramViews()
   return OK
 }

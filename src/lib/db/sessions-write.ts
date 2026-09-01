@@ -136,8 +136,25 @@ export async function abandonSession(userId: string, sessionId: string): Promise
   })
 }
 
-/** §7.11's "drop it". Recorded so the next-day derivation stops offering it. */
-export async function skipDay(programDayId: string, weekIndex: number): Promise<void> {
+/**
+ * §7.11's "drop it". Recorded so the next-day derivation stops offering it.
+ *
+ * Scoped by user, and not incidentally: a server action is reachable by anyone who can
+ * construct the request, so without this check an authenticated user could drop days out of
+ * a stranger's program by passing its ids. Prisma bypasses RLS, so nothing else would have
+ * stopped it.
+ */
+export async function skipDay(
+  userId: string,
+  programDayId: string,
+  weekIndex: number,
+): Promise<void> {
+  const day = await db().programDay.findFirst({
+    where: { id: programDayId, program: { userId } },
+    select: { id: true },
+  })
+  if (!day) throw new Error('That day does not belong to you.')
+
   await db().skippedDay.upsert({
     where: { programDayId_weekIndex: { programDayId, weekIndex } },
     create: { programDayId, weekIndex },

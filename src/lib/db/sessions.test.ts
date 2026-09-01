@@ -3,7 +3,8 @@ import { estimateOneRepMax } from '@/lib/training/e1rm'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { db } from './client'
 import { getPersonalBests, getPreviousPerformance } from './sessions'
-import { finishSession, recordSets, startSession } from './sessions-write'
+import { finishSession, recordSets, skipDay, startSession } from './sessions-write'
+import { setCurrentWeek } from './programs-write'
 
 const hasDatabase = Boolean(process.env.DATABASE_URL)
 
@@ -94,6 +95,38 @@ describe.skipIf(!hasDatabase).sequential('the training log', () => {
     await expect(recordSets(stranger.id, sessionId, [setInput()])).rejects.toThrow(
       /does not belong to you/,
     )
+  })
+
+  /**
+   * A server action is reachable by anyone who can construct the request, and Prisma bypasses
+   * RLS, so authenticating the caller is not the same as authorising the row they named.
+   * Dropping a day out of a stranger's program used to be one POST away.
+   */
+  it('refuses to drop a day out of someone else’s program', async () => {
+    const stranger = await createTestUser('interloper')
+
+    await expect(skipDay(stranger.id, programDayId, 1)).rejects.toThrow(/does not belong to you/)
+    expect(await db().skippedDay.count({ where: { programDayId } })).toBe(0)
+  })
+
+  it('lets the owner drop their own day', async () => {
+    await skipDay(userId, programDayId, 2)
+    expect(await db().skippedDay.count({ where: { programDayId, weekIndex: 2 } })).toBe(1)
+  })
+
+  it('refuses to advance someone else’s block to the deload', async () => {
+    const stranger = await createTestUser('interloper2')
+    const program = await db().programDay.findUniqueOrThrow({
+      where: { id: programDayId },
+      select: { programId: true },
+    })
+
+    await expect(setCurrentWeek(stranger.id, program.programId, 6)).rejects.toThrow(
+      /does not belong to you/,
+    )
+    expect(
+      (await db().program.findUniqueOrThrow({ where: { id: program.programId } })).currentWeek,
+    ).toBe(1)
   })
 
   it('finishes the session with its feedback attached', async () => {

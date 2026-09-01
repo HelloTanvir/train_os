@@ -32,7 +32,7 @@ export default async function TodayPage() {
     return <NoProgram displayName={user.displayName} account={<AccountSheet {...user} />} />
 
   const [progress, lastSessionAt, openSession] = await Promise.all([
-    getProgramProgress(program.id),
+    getProgramProgress(user.id, program.id),
     getLastSessionDate(user.id),
     findInProgressSession(user.id),
   ])

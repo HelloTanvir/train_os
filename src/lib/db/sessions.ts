@@ -131,17 +131,20 @@ export async function getLastSessionDate(userId: string): Promise<Date | null> {
   return row?.startedAt ?? null
 }
 
-export async function getProgramProgress(programId: string): Promise<{
+export async function getProgramProgress(
+  userId: string,
+  programId: string,
+): Promise<{
   completed: { programDayId: string; weekIndex: number }[]
   skipped: { programDayId: string; weekIndex: number }[]
 }> {
   const [completed, skipped] = await Promise.all([
     db().session.findMany({
-      where: { programDay: { programId }, status: 'COMPLETED' },
+      where: { userId, programDay: { programId }, status: 'COMPLETED' },
       select: { programDayId: true, weekIndex: true },
     }),
     db().skippedDay.findMany({
-      where: { programDay: { programId } },
+      where: { programDay: { programId, program: { userId } } },
       select: { programDayId: true, weekIndex: true },
     }),
   ])

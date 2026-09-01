@@ -68,8 +68,21 @@ export async function saveProgram(userId: string, payload: ProgramPayload): Prom
   })
 }
 
-export async function setCurrentWeek(programId: string, week: number): Promise<void> {
-  await db().program.update({ where: { id: programId }, data: { currentWeek: week } })
+/**
+ * Scoped by user for the same reason skipDay is: the only current caller reads the program
+ * by user id first, but a function that will happily advance any program by id is a footgun
+ * left lying about for the next caller.
+ */
+export async function setCurrentWeek(
+  userId: string,
+  programId: string,
+  week: number,
+): Promise<void> {
+  const updated = await db().program.updateMany({
+    where: { id: programId, userId },
+    data: { currentWeek: week },
+  })
+  if (updated.count === 0) throw new Error('That program does not belong to you.')
 }
 
 /**
