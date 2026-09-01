@@ -19,6 +19,7 @@ export function SetGrid({
   sets,
   exerciseName,
   unit,
+  refusals,
   onChange,
   onComplete,
   onUndo,
@@ -27,6 +28,8 @@ export function SetGrid({
   sets: readonly LoggedSet[]
   exerciseName: string
   unit: Unit
+  /** Keyed `slotId:index`. Why the last tick on that row did not take. */
+  refusals: Record<string, string>
   onChange: (index: number, patch: Partial<LoggedSet>) => void
   onComplete: (index: number) => void
   onUndo: (index: number) => void
@@ -48,62 +51,70 @@ export function SetGrid({
         // not what was done last time, so repeating the prescription is still one tap.
         const suggestedWeight = slot.suggestedWeight ?? ghost?.weight
         const suggestedReps = slot.suggestedReps ?? ghost?.reps
+        const refusal = refusals[`${slot.slotId}:${index}`]
         return (
-          <div key={set.clientId} className={`${COLUMNS} py-1`}>
-            <div
-              className={`font-mono text-xs ${set.isPersonalRecord ? 'text-signal' : 'text-faint'}`}
-            >
-              {set.isPersonalRecord ? (
-                <span className="text-[8px] font-extrabold">PR</span>
-              ) : (
-                index + 1
-              )}
-            </div>
-
-            <NumberField
-              label={`${exerciseName} set ${index + 1} weight`}
-              value={set.weight}
-              placeholder={suggestedWeight === undefined ? '0' : String(suggestedWeight)}
-              inputMode="decimal"
-              done={set.done}
-              onChange={(weight) => onChange(index, { weight })}
-            />
-            <NumberField
-              label={`${exerciseName} set ${index + 1} reps`}
-              value={set.reps}
-              placeholder={suggestedReps === undefined ? '8' : String(suggestedReps)}
-              inputMode="numeric"
-              done={set.done}
-              onChange={(reps) => onChange(index, { reps })}
-            />
-            <NumberField
-              label={`${exerciseName} set ${index + 1} reps in reserve`}
-              value={set.rir}
-              placeholder={ghost ? String(ghost.rir) : '2'}
-              inputMode="numeric"
-              done={set.done}
-              onChange={(rir) => onChange(index, { rir })}
-            />
-
-            <div className="text-faint text-center font-mono text-[10px] leading-tight">
-              {ghost ? `${ghost.weight}×${ghost.reps}` : '—'}
-            </div>
-
-            <TickFeedback done={set.done}>
-              <button
-                type="button"
-                aria-label={set.done ? `Undo set ${index + 1}` : `Complete set ${index + 1}`}
-                aria-pressed={set.done}
-                onClick={() => (set.done ? onUndo(index) : onComplete(index))}
-                className={`h-9 w-full rounded-md border text-[13px] ${
-                  set.done
-                    ? 'bg-signal border-signal text-signal-ink'
-                    : 'bg-raise border-line text-faint'
-                }`}
+          <div key={set.clientId}>
+            <div className={`${COLUMNS} py-1`}>
+              <div
+                className={`font-mono text-xs ${set.isPersonalRecord ? 'text-signal' : 'text-faint'}`}
               >
-                {set.done ? '✓' : '○'}
-              </button>
-            </TickFeedback>
+                {set.isPersonalRecord ? (
+                  <span className="text-[8px] font-extrabold">PR</span>
+                ) : (
+                  index + 1
+                )}
+              </div>
+
+              <NumberField
+                label={`${exerciseName} set ${index + 1} weight`}
+                value={set.weight}
+                placeholder={suggestedWeight === undefined ? '0' : String(suggestedWeight)}
+                inputMode="decimal"
+                done={set.done}
+                onChange={(weight) => onChange(index, { weight })}
+              />
+              <NumberField
+                label={`${exerciseName} set ${index + 1} reps`}
+                value={set.reps}
+                placeholder={suggestedReps === undefined ? '8' : String(suggestedReps)}
+                inputMode="numeric"
+                done={set.done}
+                onChange={(reps) => onChange(index, { reps })}
+              />
+              <NumberField
+                label={`${exerciseName} set ${index + 1} reps in reserve`}
+                value={set.rir}
+                placeholder={ghost ? String(ghost.rir) : '2'}
+                inputMode="numeric"
+                done={set.done}
+                onChange={(rir) => onChange(index, { rir })}
+              />
+
+              <div className="text-faint text-center font-mono text-[10px] leading-tight">
+                {ghost ? `${ghost.weight}×${ghost.reps}` : '—'}
+              </div>
+
+              <TickFeedback done={set.done}>
+                <button
+                  type="button"
+                  aria-label={set.done ? `Undo set ${index + 1}` : `Complete set ${index + 1}`}
+                  aria-pressed={set.done}
+                  onClick={() => (set.done ? onUndo(index) : onComplete(index))}
+                  className={`h-9 w-full rounded-md border text-[13px] ${
+                    set.done
+                      ? 'bg-signal border-signal text-signal-ink'
+                      : 'bg-raise border-line text-faint'
+                  }`}
+                >
+                  {set.done ? '✓' : '○'}
+                </button>
+              </TickFeedback>
+            </div>
+            {refusal ? (
+              <p className="text-warn pb-1 text-[10.5px] leading-[1.4]" role="status">
+                {refusal}
+              </p>
+            ) : null}
           </div>
         )
       })}

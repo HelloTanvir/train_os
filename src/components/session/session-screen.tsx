@@ -89,6 +89,7 @@ export function SessionScreen({
 
   useRealtimeRows({ table: 'SetLog', filter: `sessionId=eq.${sessionId}`, onChange: onRemoteSet })
   const [rest, setRest] = useState<RestState | null>(null)
+  const [refusals, setRefusals] = useState<Record<string, string>>({})
   // Bumped on every rest so the timer remounts and starts again from full, even when the
   // rest that follows is identical to the one before it.
   const [restId, setRestId] = useState(0)
@@ -146,8 +147,14 @@ export function SessionScreen({
                 unit={unit}
                 onChange={(index, patch) => update(slot.slotId, index, patch)}
                 onComplete={(index) => {
-                  if (completeSet(slot.slotId, index)) startRest(slot)
+                  const result = completeSet(slot.slotId, index)
+                  setRefusals((current) => ({
+                    ...current,
+                    [`${slot.slotId}:${index}`]: result.ok ? '' : result.reason,
+                  }))
+                  if (result.ok) startRest(slot)
                 }}
+                refusals={refusals}
                 onUndo={(index) => undoSet(slot.slotId, index)}
               />
             </Card>

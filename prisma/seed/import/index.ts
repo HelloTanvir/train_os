@@ -125,7 +125,7 @@ function mapExercise(entry: SourceExercise, equipment: Equipment): ImportedExerc
   }
 
   const pattern = classifyMovementPattern(classifierInput)
-  const primaryMuscle = refinePrimaryMuscle(primaries[0], pattern)
+  const primaryMuscle = refinePrimaryMuscle(primaries[0], pattern, entry.name)
   if (!primaryMuscle) return null
 
   const secondaryMuscles = normaliseMuscles(entry.secondaryMuscles).filter(
@@ -145,7 +145,10 @@ function mapExercise(entry: SourceExercise, equipment: Equipment): ImportedExerc
     isUnilateral: inferUnilateral(entry.name),
     defaultRepLow: repRange.low,
     defaultRepHigh: repRange.high,
-    isProgrammable: isProgrammable(classifierInput, pattern),
+    isProgrammable: isProgrammable(
+      { ...classifierInput, primaryMuscles: [primaryMuscle] },
+      pattern,
+    ),
     instructions: entry.instructions.map((line) => line.trim()).filter((line) => line.length > 0),
     imageUrls: entry.images.map(sourceImageUrl),
   }

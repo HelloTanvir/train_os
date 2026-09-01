@@ -19,7 +19,7 @@ npm install                 # postinstall generates the Prisma client
 cp .env.example .env        # then fill it in — see below
 docker compose up -d        # local Postgres on 54329
 npm run db:deploy           # apply migrations
-npm run db:seed             # 911 exercises, 339 of them programmable
+npm run db:seed             # 911 exercises, 322 of them programmable
 npm run dev
 ```
 
@@ -190,7 +190,7 @@ stops a record being awarded on the way back up from a deload.
 
 ## The library
 
-911 exercises, 339 of them programmable.
+911 exercises, 322 of them programmable.
 
 **51 are canonical** — hand-authored here with our own slugs, full metadata and coaching
 content researched against Barbell Medicine, Stronger by Science, and peer-reviewed EMG and
@@ -221,7 +221,7 @@ a bug only discovered weeks later, by which point the edits are gone.
 npm run typecheck    # tsc --noEmit
 npm run lint         # eslint
 npm run format:check # prettier
-npm test             # vitest — 442 tests
+npm test             # vitest — 523 tests
 npm run test:e2e     # playwright, including axe against WCAG 2.1 AA
 ```
 

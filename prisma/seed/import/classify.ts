@@ -1,6 +1,5 @@
-import { PATTERN_MUSCLES } from '@/lib/program/patterns'
 import type { Equipment, MovementPattern, Muscle } from '@/lib/validation/domain'
-import { PROGRAMMABLE_EQUIPMENT } from '@/lib/validation/domain'
+import { BUDGETED_MUSCLES, PROGRAMMABLE_EQUIPMENT } from '@/lib/validation/domain'
 
 interface ClassifierInput {
   name: string
@@ -129,7 +128,8 @@ const NICHE = new RegExp(
     'stability ball',
     'exercise ball',
     '\\bball\\b',
-    'smith machine',
+    // 'Smith' alone: two of the dataset's Smith lifts omit the word 'machine'.
+    '\\bsmith\\b',
     'behind the neck',
     'jefferson',
     'zercher',
@@ -146,8 +146,12 @@ const NICHE = new RegExp(
     '\\bhop\\b',
     'plyo',
     'sprint',
-    'with (bands|chains)',
-    'band assisted',
+    // Anywhere in the name, not only the '- With Bands' suffix: 'Reverse Band Bench Press'
+    // and its siblings are labelled BARBELL, so the bands and rack pins they need are
+    // invisible to the engine's equipment filter and it would happily prescribe them to
+    // someone who owns neither.
+    '\\bbands?\\b',
+    '\\bchains?\\b',
     'partner',
     'isometric',
     'stretch',
@@ -155,6 +159,18 @@ const NICHE = new RegExp(
     'foam roll',
     'warm ?up',
     'rehab',
+    // Isometric and rotational drills that classify cleanly on their primary muscle but are
+    // not the movement the slot is asking for — a push-up that ends in a side plank is not
+    // three sets of chest work with two minutes' rest.
+    '\\bplank\\b',
+    'side bend',
+    'wood ?chop',
+    '\\btwist\\b',
+    'pallof',
+    // A straight-arm pulldown or a pullover is lat isolation, not a vertical or horizontal
+    // pull, and it should never be selected as a four-set anchor at 180 seconds' rest.
+    'straight[- ]?arm',
+    'pullover',
     // Named movements that classify cleanly and would still be a strange thing for a
     // program to prescribe unprompted.
     'towel',
@@ -186,6 +202,14 @@ export function isProgrammable(input: ClassifierInput, pattern: MovementPattern 
   if (NON_TRAINING_CATEGORIES.has(input.category)) return false
   if (SPECIALIST_CATEGORIES.has(input.category)) return false
   if (NICHE.test(input.name)) return false
+
+  // The volume ledger only counts the twelve budgeted muscles, so an exercise targeting
+  // anything else contributes nothing the engine can see. A conventional deadlift labelled
+  // BACK filled a hinge anchor for four sets and left hamstrings reading as short — the
+  // ledger was right, the selection was wrong.
+  const primary = input.primaryMuscles[0]
+  if (!primary || !BUDGETED_MUSCLES.includes(primary as never)) return false
+
   return true
 }
 
@@ -217,13 +241,22 @@ export function inferRepRange(mechanic: 'isolation' | 'compound' | null): {
  * The dataset has one "shoulders" muscle where we have three delt heads, so an imported
  * lateral raise arrives labelled front delt. Where the pattern says otherwise, the pattern
  * wins — it is the more specific information.
+ *
+ * Only where the source had nothing more specific to say, though. A 'Dumbbell Lying Rear
+ * Lateral Raise' matches the lateral-raise name rule and used to have its rear delts
+ * overwritten with side delts, so the ledger credited three sets to a muscle the movement
+ * barely trains while the one it does train went uncounted.
  */
 export function refinePrimaryMuscle(
   primary: Muscle | undefined,
   pattern: MovementPattern | null,
+  name = '',
 ): Muscle | null {
-  if (pattern && (pattern === 'LATERAL_RAISE' || pattern === 'REAR_DELT')) {
-    return PATTERN_MUSCLES[pattern].primary
+  if (pattern === 'REAR_DELT') return 'REAR_DELT'
+
+  if (pattern === 'LATERAL_RAISE') {
+    return /rear|bent[- ]?over|reverse|lying/i.test(name) ? 'REAR_DELT' : 'SIDE_DELT'
   }
+
   return primary ?? null
 }

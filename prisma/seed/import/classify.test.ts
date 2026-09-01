@@ -135,3 +135,92 @@ describe('isProgrammable', () => {
     expect(isProgrammable(input({ name: 'Behind The Neck Press' }), 'VERTICAL_PRESS')).toBe(false)
   })
 })
+
+describe('what a program must never be handed', () => {
+  const programmable = (name: string, muscles: Muscle[], overrides = {}) =>
+    isProgrammable(
+      {
+        name,
+        category: 'strength',
+        mechanic: 'compound' as const,
+        equipment: 'BARBELL' as Equipment,
+        primaryMuscles: muscles,
+        ...overrides,
+      },
+      classify(name, muscles, overrides),
+    )
+
+  /**
+   * The dataset labels 'Reverse Band Bench Press' as BARBELL, so the bands and rack pins it
+   * needs are invisible to the engine's equipment filter — it would prescribe them to someone
+   * who owns neither. The old rule only matched the '- With Bands' suffix.
+   */
+  it.each([
+    'Reverse Band Bench Press',
+    'Reverse Band Box Squat',
+    'Bench Press - With Bands',
+    'Deadlift with Chains',
+    'Band Assisted Pull-Up',
+  ])('refuses %s', (name) => {
+    expect(programmable(name, ['CHEST'])).toBe(false)
+  })
+
+  it.each(['Smith Machine Bench Press', 'Smith Single-Leg Split Squat', 'Smith Incline Press'])(
+    'refuses %s',
+    (name) => {
+      expect(programmable(name, ['CHEST'])).toBe(false)
+    },
+  )
+
+  /** Isometric and rotational drills classify cleanly and are not what the slot asked for. */
+  it.each(['Push Up to Side Plank', 'Barbell Side Bend', 'Standing Cable Wood Chop'])(
+    'refuses %s',
+    (name) => {
+      expect(programmable(name, ['CHEST'])).toBe(false)
+    },
+  )
+
+  /** Lat isolation is not a four-set anchor at three minutes' rest. */
+  it.each(['Straight-Arm Pulldown', 'Dumbbell Pullover'])('refuses %s', (name) => {
+    expect(programmable(name, ['BACK'])).toBe(false)
+  })
+
+  /**
+   * The volume ledger counts twelve muscles. Anything else contributes nothing the engine can
+   * see, so a hinge anchor labelled TRAPS or LOWER_BACK would fill the slot and leave the
+   * muscle it was meant to train reading as short.
+   */
+  it.each<[string, Muscle]>([
+    ['Barbell Shrug', 'TRAPS'],
+    ['Hyperextensions', 'LOWER_BACK'],
+    ['Wrist Roller', 'FOREARMS'],
+  ])('refuses %s, whose target the ledger does not count', (name, muscle) => {
+    expect(programmable(name, [muscle])).toBe(false)
+  })
+
+  it('still accepts an ordinary barbell compound', () => {
+    expect(programmable('Barbell Bench Press', ['CHEST'])).toBe(true)
+  })
+})
+
+describe('refinePrimaryMuscle and the rear delt', () => {
+  /**
+   * 'Dumbbell Lying Rear Lateral Raise' matches the lateral-raise name rule, and the pattern
+   * used to overwrite its rear delts with side delts — crediting three sets to a muscle the
+   * movement barely trains while the one it does train went uncounted.
+   */
+  it.each([
+    'Dumbbell Lying Rear Lateral Raise',
+    'Bent-Over Lateral Raise',
+    'Reverse Lateral Raise',
+    'Lying One-Arm Lateral Raise',
+  ])('keeps %s on the rear delt', (name) => {
+    expect(refinePrimaryMuscle('FRONT_DELT', 'LATERAL_RAISE', name)).toBe('REAR_DELT')
+  })
+
+  it('still corrects a plain side lateral to the side delt', () => {
+    expect(refinePrimaryMuscle('FRONT_DELT', 'LATERAL_RAISE', 'Side Lateral Raise')).toBe(
+      'SIDE_DELT',
+    )
+  })
+})

@@ -42,6 +42,9 @@ export interface SlotLog {
   sets: LoggedSet[]
 }
 
+/** Why a tick did not take, so the interface can say so instead of appearing broken. */
+export type CompleteResult = { ok: true } | { ok: false; reason: string }
+
 /**
  * Builds a slot's rows.
  *
@@ -181,11 +184,11 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
    * friction with no information in it.
    */
   const completeSet = useCallback(
-    (slotId: string, index: number): boolean => {
+    (slotId: string, index: number): CompleteResult => {
       const slot = slotsById.get(slotId)
       const slotLog = log.find((entry) => entry.slotId === slotId)
       const current = slotLog?.sets[index]
-      if (!slot || !current) return false
+      if (!slot || !current) return { ok: false, reason: 'That set is no longer here.' }
 
       const ghost = slot.previous[index]
       // Falls back to what the app is prescribing today, which is what the placeholder shows,
@@ -194,7 +197,18 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
       const reps = Number(current.reps || slot.suggestedReps || ghost?.reps || 0)
       const rir = Number(current.rir === '' ? (ghost?.rir ?? 2) : current.rir)
 
-      if (!Number.isFinite(weight) || !Number.isFinite(reps) || reps < 1) return false
+      // Says why. A first exposure has no history to fall back on, so a tick with the reps
+      // field empty used to do nothing at all — no tick, no timer, no message — and the
+      // obvious conclusion was that the app was broken.
+      if (!Number.isFinite(reps) || reps < 1) {
+        return {
+          ok: false,
+          reason: 'Reps first — there is nothing from last time to fall back on.',
+        }
+      }
+      if (!Number.isFinite(weight) || weight < 0) {
+        return { ok: false, reason: 'That weight is not a number.' }
+      }
 
       const performed: WorkingSet = { weight, reps, rir }
       const beatsBest = slot.personalBest ? isPersonalRecord(performed, slot.personalBest) : false
@@ -214,7 +228,12 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
       // Validated here rather than only on the server, because a set that fails validation
       // must not be ticked: the interface would say it was logged, and the value would sit in
       // the queue being rejected on every drain.
-      if (!entry.success) return false
+      if (!entry.success) {
+        return {
+          ok: false,
+          reason: entry.error.issues[0]?.message ?? 'Those numbers are outside what Ledger takes.',
+        }
+      }
 
       update(slotId, index, {
         weight: String(weight),
@@ -226,7 +245,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
 
       void enqueueSet(sessionId, entry.data).then(() => drain())
 
-      return true
+      return { ok: true }
     },
     [drain, log, sessionId, slotsById, update],
   )
