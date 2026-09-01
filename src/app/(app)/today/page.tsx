@@ -135,6 +135,7 @@ export default async function TodayPage() {
           programDayId={day.id}
           weekIndex={next.weekIndex}
           isResuming={Boolean(openSession)}
+          userId={user.id}
         />
       </div>
     </>

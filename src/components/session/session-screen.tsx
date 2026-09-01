@@ -1,13 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
 import { FinishSheet } from '@/components/session/finish-sheet'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
 import { SetGrid } from '@/components/session/set-grid'
 import { useSessionLog, type SlotInput } from '@/lib/session/use-session-log'
+import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 
@@ -44,7 +46,28 @@ export function SessionScreen({
   slots: SessionSlotView[]
   muscles: BudgetedMuscle[]
 }) {
-  const { log, syncState, update, completeSet, undoSet, stats } = useSessionLog(sessionId, slots)
+  const router = useRouter()
+  const { log, knownClientIds, syncState, update, completeSet, undoSet, stats } = useSessionLog(
+    sessionId,
+    slots,
+  )
+
+  /**
+   * A set logged on another device.
+   *
+   * Only an unfamiliar clientId triggers a refresh: Postgres reports this device's own
+   * writes too, and reloading the page every time the queue drains would fight the person
+   * using it.
+   */
+  const onRemoteSet = useCallback(
+    (row: Record<string, unknown>) => {
+      const clientId = typeof row['clientId'] === 'string' ? row['clientId'] : null
+      if (clientId && !knownClientIds.has(clientId)) router.refresh()
+    },
+    [knownClientIds, router],
+  )
+
+  useRealtimeRows({ table: 'SetLog', filter: `sessionId=eq.${sessionId}`, onChange: onRemoteSet })
   const [rest, setRest] = useState<RestState | null>(null)
   // Bumped on every rest so the timer remounts and starts again from full, even when the
   // rest that follows is identical to the one before it.

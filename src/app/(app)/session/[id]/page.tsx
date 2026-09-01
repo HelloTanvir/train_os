@@ -53,9 +53,22 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   if (session.status !== 'IN_PROGRESS') redirect('/today')
 
   const exerciseIds = session.programDay.slots.map((slot) => slot.exercise.id)
-  const [previous, bests] = await Promise.all([
+  const [previous, bests, logged] = await Promise.all([
     getPreviousPerformance(user.id, exerciseIds),
     getPersonalBests(user.id, exerciseIds),
+    // Sets already on the server, so a session picked up on a second device is not blank.
+    db().setLog.findMany({
+      where: { sessionId: session.id },
+      orderBy: { setNumber: 'asc' },
+      select: {
+        clientId: true,
+        programSlotId: true,
+        setNumber: true,
+        weight: true,
+        reps: true,
+        rir: true,
+      },
+    }),
   ])
 
   const slots: SessionSlotView[] = session.programDay.slots.map((slot) => ({
@@ -70,6 +83,9 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
     supersetGroup: slot.supersetGroup,
     previous: previous.get(slot.exercise.id) ?? [],
     personalBest: bests.get(slot.exercise.id) ?? null,
+    logged: logged
+      .filter((entry) => entry.programSlotId === slot.id)
+      .map(({ programSlotId: _slot, ...entry }) => entry),
     firstCue: firstCue(slot.exercise.guide?.cues),
   }))
 
@@ -84,6 +100,10 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
 
   return (
     <SessionScreen
+      // Remounting on the server-set count is how a set logged on another device lands here:
+      // the realtime handler refreshes, this number changes, and the grid rebuilds from the
+      // server rows while the local draft keeps anything half-typed.
+      key={logged.length}
       sessionId={session.id}
       dayName={session.programDay.name}
       weekIndex={session.weekIndex}

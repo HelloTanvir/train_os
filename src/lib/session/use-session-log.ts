@@ -29,6 +29,14 @@ export interface SlotInput {
   targetSets: number
   previous: { setNumber: number; weight: number; reps: number; rir: number }[]
   personalBest: WorkingSet | null
+  /** Sets already on the server for this session, from this device or another one. */
+  logged: {
+    clientId: string
+    setNumber: number
+    weight: number
+    reps: number
+    rir: number
+  }[]
 }
 
 export interface SlotLog {
@@ -41,13 +49,39 @@ export type SyncState = 'synced' | 'pending' | 'offline'
 /** How long to wait before retrying a drain that failed. */
 const RETRY_MS = 8000
 
-function blankSets(slot: SlotInput, existing: readonly LoggedSet[] = []): LoggedSet[] {
-  return Array.from({ length: slot.targetSets }, (_, index) => {
-    const restored = existing[index]
-    if (restored) return restored
+/**
+ * Builds a slot's rows.
+ *
+ * A set already on the server wins over a local draft entry for the same position, because
+ * a completed set is a fact and a draft is a half-typed intention. Anything the server does
+ * not have falls back to the draft, which is what keeps a part-typed weight across a reload.
+ */
+function buildSets(slot: SlotInput, draft: readonly LoggedSet[] = []): LoggedSet[] {
+  const byPosition = new Map(slot.logged.map((entry) => [entry.setNumber, entry]))
+  const rows = Math.max(slot.targetSets, ...slot.logged.map((entry) => entry.setNumber), 0)
+
+  return Array.from({ length: rows }, (_, index) => {
+    const setNumber = index + 1
+    const stored = byPosition.get(setNumber)
+
+    if (stored) {
+      return {
+        clientId: stored.clientId,
+        setNumber,
+        weight: String(stored.weight),
+        reps: String(stored.reps),
+        rir: String(stored.rir),
+        done: true,
+        isPersonalRecord: false,
+      }
+    }
+
+    const restored = draft[index]
+    if (restored && !restored.done) return restored
+
     return {
-      clientId: crypto.randomUUID(),
-      setNumber: index + 1,
+      clientId: restored?.clientId ?? crypto.randomUUID(),
+      setNumber,
       weight: '',
       reps: '',
       rir: '',
@@ -67,7 +101,7 @@ function blankSets(slot: SlotInput, existing: readonly LoggedSet[] = []): Logged
  */
 export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
   const [log, setLog] = useState<SlotLog[]>(() =>
-    slots.map((slot) => ({ slotId: slot.slotId, sets: blankSets(slot) })),
+    slots.map((slot) => ({ slotId: slot.slotId, sets: buildSets(slot) })),
   )
   const [syncState, setSyncState] = useState<SyncState>('synced')
   const [restoring, setRestoring] = useState(true)
@@ -87,7 +121,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
             const saved = draft.slots.find((entry) => entry.slotId === slotLog.slotId)
             const slot = slotsById.get(slotLog.slotId)
             if (!saved || !slot) return slotLog
-            return { slotId: slotLog.slotId, sets: blankSets(slot, saved.sets) }
+            return { slotId: slotLog.slotId, sets: buildSets(slot, saved.sets) }
           }),
         )
       })
@@ -240,8 +274,14 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
     0,
   )
 
+  const knownClientIds = useMemo(
+    () => new Set(log.flatMap((slotLog) => slotLog.sets.map((set) => set.clientId))),
+    [log],
+  )
+
   return {
     log,
+    knownClientIds,
     restoring,
     syncState,
     update,
