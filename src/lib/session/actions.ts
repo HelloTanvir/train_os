@@ -1,0 +1,217 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { requireUser } from '@/lib/auth/guards'
+import { db } from '@/lib/db/client'
+import { getActiveProgram, getProgrammableCatalogue } from '@/lib/db/programs'
+import {
+  abandonSession,
+  deleteSet,
+  finishSession,
+  recordSets,
+  skipDay,
+  startSession,
+} from '@/lib/db/sessions-write'
+import { findLowerFatigueVariant } from '@/lib/program/adjust'
+import { autoregulate } from '@/lib/program/autoregulation'
+import type { BudgetedMuscle } from '@/lib/validation/domain'
+import { BUDGETED_MUSCLES } from '@/lib/validation/domain'
+import {
+  sessionFeedbackSchema,
+  setLogBatchSchema,
+  type SessionFeedbackInput,
+  type SetLogInput,
+} from '@/lib/validation/session'
+import { swapDayAnchors } from './anchor-swap'
+
+export interface SessionActionResult {
+  error: string | null
+}
+
+const OK: SessionActionResult = { error: null }
+
+function refresh(): void {
+  revalidatePath('/today')
+  revalidatePath('/program')
+  revalidatePath('/insights')
+}
+
+export async function startSessionAction(programDayId: string, weekIndex: number): Promise<void> {
+  const user = await requireUser()
+  const sessionId = await startSession(user.id, programDayId, weekIndex)
+  redirect(`/session/${sessionId}`)
+}
+
+/**
+ * The sync endpoint for logged sets.
+ *
+ * Called optimistically after the UI has already updated, and again by the offline queue
+ * when the phone finds signal. Both paths go through the same idempotent write, so a set
+ * that arrives twice lands once.
+ */
+export async function syncSetsAction(payload: {
+  sessionId: string
+  sets: SetLogInput[]
+}): Promise<SessionActionResult> {
+  const user = await requireUser()
+  const parsed = setLogBatchSchema.safeParse(payload)
+  if (!parsed.success) return { error: 'Those sets do not look right.' }
+
+  try {
+    await recordSets(user.id, parsed.data.sessionId, parsed.data.sets)
+    return OK
+  } catch {
+    // The client keeps the queue and tries again; there is nothing useful to show mid-set.
+    return { error: 'Could not save those sets yet.' }
+  }
+}
+
+export async function deleteSetAction(
+  sessionId: string,
+  clientId: string,
+): Promise<SessionActionResult> {
+  const user = await requireUser()
+  await deleteSet(user.id, sessionId, clientId)
+  return OK
+}
+
+export async function abandonSessionAction(sessionId: string): Promise<void> {
+  const user = await requireUser()
+  await abandonSession(user.id, sessionId)
+  refresh()
+  redirect('/today')
+}
+
+/**
+ * Ends the session, records the four taps, and turns them into next week's volume.
+ *
+ * The adjustment is written against the *next* occurrence of this day, per muscle, because
+ * that is what §7.9's output is. Joint pain is handled separately and first: volume holds
+ * and the day's anchors are replaced with gentler variants, which is what the verdict sheet
+ * told the user was about to happen.
+ */
+export async function finishSessionAction(
+  sessionId: string,
+  feedback: SessionFeedbackInput,
+): Promise<SessionActionResult> {
+  const user = await requireUser()
+
+  const parsed = sessionFeedbackSchema.safeParse(feedback)
+  if (!parsed.success) return { error: 'Answer all four before finishing.' }
+
+  const session = await db().session.findFirst({
+    where: { id: sessionId, userId: user.id },
+    select: {
+      programDayId: true,
+      weekIndex: true,
+      programDay: {
+        select: {
+          programId: true,
+          slots: { select: { role: true, exercise: { select: { primaryMuscle: true } } } },
+        },
+      },
+    },
+  })
+  if (!session) return { error: 'That session does not belong to you.' }
+
+  await finishSession(user.id, sessionId, parsed.data)
+
+  const verdict = autoregulate(parsed.data)
+
+  if (verdict.volumeHeld) {
+    await swapAnchorsForJointPain(user.id, session.programDayId)
+  } else if (verdict.setDelta !== 0) {
+    const muscles = trainedMuscles(session.programDay.slots)
+    await writeAdjustments({
+      programId: session.programDay.programId,
+      programDayId: session.programDayId,
+      weekIndex: session.weekIndex + 1,
+      muscles,
+      setDelta: verdict.setDelta,
+      reason: verdict.reasons.join(', ') || 'a clean session',
+      sessionId,
+    })
+  }
+
+  refresh()
+  return OK
+}
+
+export async function skipDayAction(
+  programDayId: string,
+  weekIndex: number,
+): Promise<SessionActionResult> {
+  await requireUser()
+  await skipDay(programDayId, weekIndex)
+  refresh()
+  return OK
+}
+
+function trainedMuscles(
+  slots: readonly { role: string; exercise: { primaryMuscle: string } }[],
+): BudgetedMuscle[] {
+  const budgeted = new Set<string>(BUDGETED_MUSCLES)
+  return [
+    ...new Set(
+      slots
+        .filter((slot) => budgeted.has(slot.exercise.primaryMuscle))
+        .map((slot) => slot.exercise.primaryMuscle as BudgetedMuscle),
+    ),
+  ]
+}
+
+async function writeAdjustments(input: {
+  programId: string
+  programDayId: string
+  weekIndex: number
+  muscles: readonly BudgetedMuscle[]
+  setDelta: number
+  reason: string
+  sessionId: string
+}): Promise<void> {
+  const feedback = await db().sessionFeedback.findUnique({
+    where: { sessionId: input.sessionId },
+    select: { id: true },
+  })
+
+  await db().$transaction(
+    input.muscles.map((muscle) =>
+      db().volumeAdjustment.upsert({
+        where: {
+          programDayId_weekIndex_muscle: {
+            programDayId: input.programDayId,
+            weekIndex: input.weekIndex,
+            muscle,
+          },
+        },
+        create: {
+          programId: input.programId,
+          programDayId: input.programDayId,
+          weekIndex: input.weekIndex,
+          muscle,
+          setDelta: input.setDelta,
+          reason: input.reason,
+          sessionFeedbackId: feedback?.id ?? null,
+        },
+        update: { setDelta: input.setDelta, reason: input.reason },
+      }),
+    ),
+  )
+}
+
+async function swapAnchorsForJointPain(userId: string, programDayId: string): Promise<void> {
+  const [program, catalogue] = await Promise.all([
+    getActiveProgram(userId),
+    getProgrammableCatalogue(),
+  ])
+  if (!program) return
+
+  await swapDayAnchors({
+    userId,
+    program,
+    programDayId,
+    catalogue,
+    findVariant: findLowerFatigueVariant,
+  })
+}

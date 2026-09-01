@@ -1,0 +1,160 @@
+'use client'
+
+import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ledger/button'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+import { autoregulate, describeVerdict } from '@/lib/program/autoregulation'
+import { weekPrescription } from '@/lib/program/progression'
+import { finishSessionAction } from '@/lib/session/actions'
+import type { BudgetedMuscle } from '@/lib/validation/domain'
+import type { SessionFeedbackInput } from '@/lib/validation/session'
+
+type Answers = Partial<SessionFeedbackInput>
+
+const QUESTIONS = [
+  { key: 'pump', prompt: 'Pump in the worked muscles', options: ['Low', 'Moderate', 'Insane'] },
+  {
+    key: 'soreness',
+    prompt: 'Soreness coming in',
+    options: ['Never got sore', 'Healed a while back', 'Still sore today'],
+  },
+  { key: 'jointPain', prompt: 'Joint pain', options: ['None', 'A little', 'Real pain'] },
+  { key: 'workload', prompt: 'Effort', options: ['Easy', 'Pretty good', 'Too much'] },
+] as const satisfies readonly {
+  key: keyof SessionFeedbackInput
+  prompt: string
+  options: readonly string[]
+}[]
+
+/**
+ * Four taps, then the consequence, then the commit.
+ *
+ * The verdict is shown before it is applied because the adjustment is the app doing
+ * something to next week on the user's behalf — and the same pure function computes what is
+ * shown here and what the server writes, so the sentence is not a summary of the change, it
+ * is the change.
+ */
+export function FinishSheet({
+  open,
+  onOpenChange,
+  sessionId,
+  dayName,
+  muscles,
+  weekIndex,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  sessionId: string
+  dayName: string
+  muscles: BudgetedMuscle[]
+  weekIndex: number
+}) {
+  const router = useRouter()
+  const [answers, setAnswers] = useState<Answers>({})
+  const [showVerdict, setShowVerdict] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [pending, startTransition] = useTransition()
+
+  const complete = QUESTIONS.every((question) => answers[question.key] !== undefined)
+  const feedback = answers as SessionFeedbackInput
+  const verdict = complete ? autoregulate(feedback) : null
+  const nextWeek = weekPrescription(weekIndex + 1)
+
+  const answer = (key: keyof SessionFeedbackInput, value: number) => {
+    setAnswers((current) => ({ ...current, [key]: value }))
+    setShowVerdict(false)
+  }
+
+  const submit = () => {
+    if (!complete) return
+    if (!showVerdict) {
+      setShowVerdict(true)
+      return
+    }
+
+    startTransition(async () => {
+      const result = await finishSessionAction(sessionId, feedback)
+      if (result.error) {
+        setError(result.error)
+        return
+      }
+      onOpenChange(false)
+      router.push('/today')
+      router.refresh()
+    })
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="bottom"
+        className="bg-ink border-line max-h-[88%] overflow-y-auto rounded-t-2xl"
+      >
+        <SheetHeader>
+          <SheetTitle className="text-lg font-extrabold">How did that go?</SheetTitle>
+          <SheetDescription className="text-dim text-xs leading-[1.55]">
+            Four taps. This decides next week&rsquo;s set count for the muscles you just trained.
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="px-4 pb-8">
+          {QUESTIONS.map((question) => (
+            <fieldset key={question.key} className="mb-3.5">
+              <legend className="mb-1.5 text-[12.5px] font-semibold">{question.prompt}</legend>
+              <div className="grid grid-cols-3 gap-1.5">
+                {question.options.map((option, value) => {
+                  const selected = answers[question.key] === value
+                  return (
+                    <label key={option}>
+                      <input
+                        type="radio"
+                        name={question.key}
+                        value={value}
+                        checked={selected}
+                        onChange={() => answer(question.key, value)}
+                        className="peer sr-only"
+                      />
+                      <span className="bg-raise border-line text-dim peer-checked:border-signal peer-checked:text-signal peer-focus-visible:outline-signal block cursor-pointer rounded-lg border px-1 py-2.5 text-center text-[10.5px] leading-[1.3] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
+                        {option}
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
+            </fieldset>
+          ))}
+
+          {showVerdict && verdict && (
+            <div className="border-signal mb-3 rounded-[9px] border bg-[color-mix(in_srgb,var(--signal)_6%,transparent)] p-3.5">
+              <h3 className="text-signal mb-1.5 text-[11.5px] font-extrabold tracking-[0.08em] uppercase">
+                Next {dayName}
+              </h3>
+              <p className="text-[12.5px] leading-[1.55]">
+                {describeVerdict(verdict, muscles, dayName)}
+              </p>
+              <p className="text-dim mt-1.5 text-[11px] leading-[1.5]">
+                Based on: {verdict.reasons.join(', ') || 'a clean session'}. Week {weekIndex + 1}{' '}
+                also moves you to {nextWeek.label.toLowerCase()}.
+              </p>
+            </div>
+          )}
+
+          <p className="text-warn mb-2 min-h-[16px] text-[11.5px]" role="status" aria-live="polite">
+            {error}
+          </p>
+
+          <Button onClick={submit} disabled={!complete || pending}>
+            {pending ? 'Saving' : showVerdict ? 'Apply to next week' : 'See the adjustment'}
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}

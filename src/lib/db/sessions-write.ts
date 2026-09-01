@@ -1,0 +1,146 @@
+import 'server-only'
+import { isUniqueViolation } from './errors'
+import type { SessionFeedbackInput, SetLogInput } from '@/lib/validation/session'
+import { db } from './client'
+
+/**
+ * Opens a session, or hands back the one already open.
+ *
+ * A user with a session in progress who taps Start again wants to get back into it, not to
+ * lose it — and the partial unique index would refuse the second one anyway. Racing tabs
+ * land on the same row rather than on an error.
+ */
+export async function startSession(
+  userId: string,
+  programDayId: string,
+  weekIndex: number,
+): Promise<string> {
+  const open = await db().session.findFirst({
+    where: { userId, status: 'IN_PROGRESS' },
+    select: { id: true },
+  })
+  if (open) return open.id
+
+  try {
+    const created = await db().session.create({
+      data: { userId, programDayId, weekIndex, status: 'IN_PROGRESS' },
+      select: { id: true },
+    })
+    return created.id
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error
+
+    const existing = await db().session.findFirst({
+      where: { userId, status: 'IN_PROGRESS' },
+      select: { id: true },
+    })
+    if (!existing) throw error
+    return existing.id
+  }
+}
+
+/** Confirms the session belongs to this user before anything is written into it. */
+async function assertOwnedSession(userId: string, sessionId: string): Promise<void> {
+  const session = await db().session.findFirst({
+    where: { id: sessionId, userId },
+    select: { id: true },
+  })
+  if (!session) throw new Error('That session does not belong to you.')
+}
+
+/**
+ * Writes a batch of sets, idempotently.
+ *
+ * Upsert rather than insert, because the same clientId arriving twice means one of two
+ * things: an offline queue replaying, or the user correcting a typo. Both should end with
+ * the row holding the latest values, and neither should produce a second row.
+ */
+export async function recordSets(
+  userId: string,
+  sessionId: string,
+  sets: readonly SetLogInput[],
+): Promise<number> {
+  await assertOwnedSession(userId, sessionId)
+
+  const writes = sets.map((set) =>
+    db().setLog.upsert({
+      where: { sessionId_clientId: { sessionId, clientId: set.clientId } },
+      create: {
+        sessionId,
+        clientId: set.clientId,
+        exerciseId: set.exerciseId,
+        programSlotId: set.programSlotId,
+        setNumber: set.setNumber,
+        weight: set.weight,
+        reps: set.reps,
+        rir: set.rir,
+        isWarmup: set.isWarmup,
+        completedAt: set.completedAt,
+      },
+      update: {
+        setNumber: set.setNumber,
+        weight: set.weight,
+        reps: set.reps,
+        rir: set.rir,
+        isWarmup: set.isWarmup,
+        completedAt: set.completedAt,
+      },
+    }),
+  )
+
+  await db().$transaction(writes)
+  return writes.length
+}
+
+export async function deleteSet(
+  userId: string,
+  sessionId: string,
+  clientId: string,
+): Promise<void> {
+  await assertOwnedSession(userId, sessionId)
+  await db().setLog.deleteMany({ where: { sessionId, clientId } })
+}
+
+/**
+ * Closes the session and records the feedback in the same transaction.
+ *
+ * Together, because §7.9's adjustment is computed from the feedback and applied to the next
+ * occurrence of this day: a finished session with no feedback would leave the next week
+ * unadjusted with nothing to say why.
+ */
+export async function finishSession(
+  userId: string,
+  sessionId: string,
+  feedback: SessionFeedbackInput,
+): Promise<void> {
+  await assertOwnedSession(userId, sessionId)
+
+  await db().$transaction([
+    db().session.update({
+      where: { id: sessionId },
+      data: { status: 'COMPLETED', endedAt: new Date() },
+    }),
+    db().sessionFeedback.upsert({
+      where: { sessionId },
+      create: { sessionId, ...feedback },
+      update: feedback,
+    }),
+  ])
+}
+
+export async function abandonSession(userId: string, sessionId: string): Promise<void> {
+  await assertOwnedSession(userId, sessionId)
+  await db().session.update({
+    where: { id: sessionId },
+    data: { status: 'ABANDONED', endedAt: new Date() },
+  })
+}
+
+/** §7.11's "drop it". Recorded so the next-day derivation stops offering it. */
+export async function skipDay(programDayId: string, weekIndex: number): Promise<void> {
+  await db().skippedDay.upsert({
+    where: { programDayId_weekIndex: { programDayId, weekIndex } },
+    create: { programDayId, weekIndex },
+    update: {},
+  })
+}

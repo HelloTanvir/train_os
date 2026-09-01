@@ -1,0 +1,38 @@
+import { z } from 'zod'
+
+/**
+ * One logged set, as it arrives from the device.
+ *
+ * `clientId` is generated on the device before the write is attempted, which is what makes
+ * replaying an offline queue idempotent: the unique constraint on (sessionId, clientId)
+ * refuses the duplicate, so the client does not have to remember what it already sent.
+ */
+export const setLogInputSchema = z.object({
+  clientId: z.uuid(),
+  exerciseId: z.string().min(1),
+  programSlotId: z.string().min(1).nullable(),
+  setNumber: z.int().min(1).max(50),
+  weight: z.number().min(0).max(2000),
+  reps: z.int().min(1).max(200),
+  rir: z.int().min(0).max(10),
+  isWarmup: z.boolean(),
+  /** When the set was actually finished, which may be well before it reaches the server. */
+  completedAt: z.coerce.date(),
+})
+
+export type SetLogInput = z.infer<typeof setLogInputSchema>
+
+export const setLogBatchSchema = z.object({
+  sessionId: z.string().min(1),
+  sets: z.array(setLogInputSchema).min(1).max(200),
+})
+
+/** §7.9's four taps. Each is 0, 1 or 2 and the database enforces it too. */
+export const sessionFeedbackSchema = z.object({
+  pump: z.int().min(0).max(2),
+  soreness: z.int().min(0).max(2),
+  jointPain: z.int().min(0).max(2),
+  workload: z.int().min(0).max(2),
+})
+
+export type SessionFeedbackInput = z.infer<typeof sessionFeedbackSchema>

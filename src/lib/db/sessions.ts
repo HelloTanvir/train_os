@@ -1,0 +1,150 @@
+import 'server-only'
+import { z } from 'zod'
+import { db } from './client'
+
+/**
+ * Epley over effective reps, written for Postgres.
+ *
+ * It restates `estimateOneRepMax` from lib/training, which is a duplication with a reason:
+ * finding an all-time best across thousands of logged sets is a job for the database, and
+ * shipping every set to Node to sort them is not. `sessions.test.ts` asserts the two agree,
+ * so drift fails a test rather than quietly reporting the wrong personal record.
+ */
+const E1RM_SQL = 'l."weight" * (1 + (l."reps" + l."rir") / 30.0)'
+
+const previousSetRowSchema = z.object({
+  exerciseId: z.string(),
+  setNumber: z.number().int(),
+  weight: z.number(),
+  reps: z.number().int(),
+  rir: z.number().int(),
+})
+
+export interface PreviousSet {
+  setNumber: number
+  weight: number
+  reps: number
+  rir: number
+}
+
+/**
+ * What the user did last time, per exercise, for the ghost values in the log.
+ *
+ * One round trip using DISTINCT ON: find each exercise's most recent completed session, then
+ * return that session's working sets. Fetching "the last few hundred rows" and grouping in
+ * memory would be simpler and would silently truncate for anyone with a long history.
+ */
+export async function getPreviousPerformance(
+  userId: string,
+  exerciseIds: readonly string[],
+): Promise<Map<string, PreviousSet[]>> {
+  if (exerciseIds.length === 0) return new Map()
+
+  const rows = await db().$queryRaw`
+    WITH latest AS (
+      SELECT DISTINCT ON (l."exerciseId") l."exerciseId", l."sessionId"
+      FROM "SetLog" l
+      JOIN "Session" s ON s."id" = l."sessionId"
+      WHERE s."userId" = ${userId}
+        AND s."status" = 'COMPLETED'
+        AND l."exerciseId" = ANY(${[...exerciseIds]}::text[])
+        AND l."isWarmup" = false
+      ORDER BY l."exerciseId", l."completedAt" DESC
+    )
+    SELECT l."exerciseId", l."setNumber", l."weight", l."reps", l."rir"
+    FROM "SetLog" l
+    JOIN latest ON latest."sessionId" = l."sessionId" AND latest."exerciseId" = l."exerciseId"
+    WHERE l."isWarmup" = false
+    ORDER BY l."exerciseId", l."setNumber"
+  `
+
+  const parsed = z.array(previousSetRowSchema).parse(rows)
+  const byExercise = new Map<string, PreviousSet[]>()
+
+  for (const row of parsed) {
+    const sets = byExercise.get(row.exerciseId) ?? []
+    sets.push({ setNumber: row.setNumber, weight: row.weight, reps: row.reps, rir: row.rir })
+    byExercise.set(row.exerciseId, sets)
+  }
+
+  return byExercise
+}
+
+const bestSetRowSchema = z.object({
+  exerciseId: z.string(),
+  weight: z.number(),
+  reps: z.number().int(),
+  rir: z.number().int(),
+})
+
+export interface BestSet {
+  weight: number
+  reps: number
+  rir: number
+}
+
+/**
+ * The best single set ever logged for each exercise, which is what a personal record is
+ * measured against. Comparing against last session instead would call a set a record on the
+ * way back up from a deload.
+ */
+export async function getPersonalBests(
+  userId: string,
+  exerciseIds: readonly string[],
+): Promise<Map<string, BestSet>> {
+  if (exerciseIds.length === 0) return new Map()
+
+  const rows = await db().$queryRawUnsafe(
+    `
+    SELECT DISTINCT ON (l."exerciseId") l."exerciseId", l."weight", l."reps", l."rir"
+    FROM "SetLog" l
+    JOIN "Session" s ON s."id" = l."sessionId"
+    WHERE s."userId" = $1
+      AND s."status" = 'COMPLETED'
+      AND l."exerciseId" = ANY($2::text[])
+      AND l."isWarmup" = false
+    ORDER BY l."exerciseId", ${E1RM_SQL} DESC
+  `,
+    userId,
+    [...exerciseIds],
+  )
+
+  const parsed = z.array(bestSetRowSchema).parse(rows)
+  return new Map(
+    parsed.map((row) => [row.exerciseId, { weight: row.weight, reps: row.reps, rir: row.rir }]),
+  )
+}
+
+export async function findInProgressSession(userId: string): Promise<{ id: string } | null> {
+  return db().session.findFirst({
+    where: { userId, status: 'IN_PROGRESS' },
+    select: { id: true },
+  })
+}
+
+export async function getLastSessionDate(userId: string): Promise<Date | null> {
+  const row = await db().session.findFirst({
+    where: { userId, status: 'COMPLETED' },
+    orderBy: { startedAt: 'desc' },
+    select: { startedAt: true },
+  })
+  return row?.startedAt ?? null
+}
+
+export async function getProgramProgress(programId: string): Promise<{
+  completed: { programDayId: string; weekIndex: number }[]
+  skipped: { programDayId: string; weekIndex: number }[]
+}> {
+  const [completed, skipped] = await Promise.all([
+    db().session.findMany({
+      where: { programDay: { programId }, status: 'COMPLETED' },
+      select: { programDayId: true, weekIndex: true },
+    }),
+    db().skippedDay.findMany({
+      where: { programDay: { programId } },
+      select: { programDayId: true, weekIndex: true },
+    }),
+  ])
+
+  return { completed, skipped }
+}

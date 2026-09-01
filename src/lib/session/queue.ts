@@ -1,0 +1,111 @@
+import { del, get, set } from 'idb-keyval'
+import { setLogInputSchema, type SetLogInput } from '@/lib/validation/session'
+import { z } from 'zod'
+
+/**
+ * The offline write-through store for an active session.
+ *
+ * The gym has bad signal and logging a set has to feel instant, so every set is written
+ * here first and to the server second. IndexedDB rather than localStorage because this
+ * survives a tab crash mid-session and holds structured data without a serialise step in
+ * the hot path.
+ *
+ * Everything is namespaced by session id, so finishing one session cannot strand another's
+ * queue, and everything is validated on the way out — a store on the user's own device is
+ * still an input this code did not write.
+ */
+const queueKey = (sessionId: string) => `ledger:queue:${sessionId}`
+const draftKey = (sessionId: string) => `ledger:draft:${sessionId}`
+
+const queueSchema = z.array(setLogInputSchema)
+
+async function readRaw<T>(key: string, schema: z.ZodType<T>): Promise<T | null> {
+  try {
+    const stored = await get(key)
+    if (stored === undefined) return null
+    const parsed = schema.safeParse(stored)
+    return parsed.success ? parsed.data : null
+  } catch {
+    // Private browsing, a cleared store, a browser with IndexedDB disabled. The session
+    // still works; it just loses the offline guarantee, which is better than not loading.
+    return null
+  }
+}
+
+export async function readQueue(sessionId: string): Promise<SetLogInput[]> {
+  return (await readRaw(queueKey(sessionId), queueSchema)) ?? []
+}
+
+/** Adds or replaces a set in the queue, keyed by its clientId. */
+export async function enqueueSet(sessionId: string, entry: SetLogInput): Promise<void> {
+  const queue = await readQueue(sessionId)
+  const next = [...queue.filter((item) => item.clientId !== entry.clientId), entry]
+  try {
+    await set(queueKey(sessionId), next)
+  } catch {
+    // Out of quota or storage blocked. The set is already in React state and will be sent
+    // on the next drain; only the crash-survival guarantee is lost.
+  }
+}
+
+export async function removeQueued(sessionId: string, clientIds: readonly string[]): Promise<void> {
+  const sent = new Set(clientIds)
+  const remaining = (await readQueue(sessionId)).filter((item) => !sent.has(item.clientId))
+
+  try {
+    if (remaining.length === 0) await del(queueKey(sessionId))
+    else await set(queueKey(sessionId), remaining)
+  } catch {
+    // Same as above: worst case a set is sent twice, and the write is idempotent.
+  }
+}
+
+/**
+ * The whole grid as the user last left it, including part-typed numbers.
+ *
+ * Kept separately from the queue because it holds sets that are not finished — a weight
+ * entered but not ticked is worth restoring after a reload and is not worth sending.
+ */
+export const sessionDraftSchema = z.object({
+  sessionId: z.string(),
+  updatedAt: z.number(),
+  slots: z.array(
+    z.object({
+      slotId: z.string(),
+      sets: z.array(
+        z.object({
+          clientId: z.string(),
+          setNumber: z.number().int(),
+          weight: z.string(),
+          reps: z.string(),
+          rir: z.string(),
+          done: z.boolean(),
+          isPersonalRecord: z.boolean(),
+        }),
+      ),
+    }),
+  ),
+})
+
+export type SessionDraft = z.infer<typeof sessionDraftSchema>
+
+export async function readDraft(sessionId: string): Promise<SessionDraft | null> {
+  const draft = await readRaw(draftKey(sessionId), sessionDraftSchema)
+  return draft?.sessionId === sessionId ? draft : null
+}
+
+export async function writeDraft(draft: SessionDraft): Promise<void> {
+  try {
+    await set(draftKey(draft.sessionId), draft)
+  } catch {
+    // See enqueueSet. State in memory is unaffected.
+  }
+}
+
+export async function clearSession(sessionId: string): Promise<void> {
+  try {
+    await Promise.all([del(queueKey(sessionId)), del(draftKey(sessionId))])
+  } catch {
+    // Nothing to do about it, and nothing depends on it having worked.
+  }
+}

@@ -1,0 +1,160 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { Button } from '@/components/ledger/button'
+import { Card } from '@/components/ledger/card'
+import { FinishSheet } from '@/components/session/finish-sheet'
+import { RestTimer, type RestState } from '@/components/session/rest-timer'
+import { SetGrid } from '@/components/session/set-grid'
+import { useSessionLog, type SlotInput } from '@/lib/session/use-session-log'
+import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
+import type { BudgetedMuscle } from '@/lib/validation/domain'
+
+export interface SessionSlotView extends SlotInput {
+  name: string
+  slug: string
+  repRangeLow: number
+  repRangeHigh: number
+  restSeconds: number
+  supersetGroup: string | null
+  firstCue: string | null
+}
+
+/**
+ * The live session.
+ *
+ * A tick updates React state, writes to IndexedDB and starts the rest timer immediately; the
+ * network happens afterwards and its failure is a small line of text, not a blocked
+ * interface. That ordering is the point of the whole screen — this is the interaction the
+ * app exists for, performed standing up, one-handed, often with no signal at all.
+ */
+export function SessionScreen({
+  sessionId,
+  dayName,
+  weekIndex,
+  rirLabel,
+  slots,
+  muscles,
+}: {
+  sessionId: string
+  dayName: string
+  weekIndex: number
+  rirLabel: string
+  slots: SessionSlotView[]
+  muscles: BudgetedMuscle[]
+}) {
+  const { log, syncState, update, completeSet, undoSet, stats } = useSessionLog(sessionId, slots)
+  const [rest, setRest] = useState<RestState | null>(null)
+  // Bumped on every rest so the timer remounts and starts again from full, even when the
+  // rest that follows is identical to the one before it.
+  const [restId, setRestId] = useState(0)
+  const [finishing, setFinishing] = useState(false)
+
+  const startRest = (slot: SessionSlotView) => {
+    const paired = slot.supersetGroup !== null
+    setRestId((current) => current + 1)
+    setRest({
+      seconds: paired ? SUPERSET_TRANSITION_SECONDS : slot.restSeconds,
+      label: paired ? 'Short rest — switch to the paired lift' : `Rest — ${slot.name}`,
+    })
+  }
+
+  return (
+    <>
+      <div className="border-line bg-ink sticky top-0 z-10 -mx-5 flex items-start justify-between gap-2.5 border-b px-5 pt-4 pb-2.5">
+        <div>
+          <p className="text-dim text-[10px] font-semibold tracking-[0.16em] uppercase">
+            In session · target {rirLabel}
+          </p>
+          <h1 className="mt-0.5 text-2xl font-extrabold tracking-[-0.02em]">{dayName}</h1>
+        </div>
+        <SyncBadge state={syncState} />
+      </div>
+
+      <div className="mt-4 pb-24">
+        {slots.map((slot) => {
+          const slotLog = log.find((entry) => entry.slotId === slot.slotId)
+          if (!slotLog) return null
+
+          return (
+            <Card key={slot.slotId} className={slot.supersetGroup ? 'border-l-ok border-l-2' : ''}>
+              <div className="mb-1 flex items-baseline justify-between gap-2.5">
+                <Link
+                  href={`/library/${slot.slug}`}
+                  className="text-left text-[14.5px] font-semibold"
+                >
+                  {slot.name}
+                </Link>
+                <span className="text-dim font-mono text-[10.5px] whitespace-nowrap">
+                  {slot.targetSets}×{slot.repRangeLow}-{slot.repRangeHigh}
+                </span>
+              </div>
+
+              {slot.firstCue && (
+                <p className="text-faint mb-2 text-[11px] leading-[1.45]">{slot.firstCue}</p>
+              )}
+
+              <SetGrid
+                slot={slot}
+                sets={slotLog.sets}
+                exerciseName={slot.name}
+                onChange={(index, patch) => update(slot.slotId, index, patch)}
+                onComplete={(index) => {
+                  if (completeSet(slot.slotId, index)) startRest(slot)
+                }}
+                onUndo={(index) => undoSet(slot.slotId, index)}
+              />
+            </Card>
+          )
+        })}
+
+        <Card className="flex justify-between">
+          <div>
+            <p className="text-dim text-[9.5px] font-semibold tracking-[0.14em] uppercase">Sets</p>
+            <b className="font-mono text-lg tabular-nums">
+              {stats.completed}/{stats.totalSets}
+            </b>
+          </div>
+          <div className="text-right">
+            <p className="text-dim text-[9.5px] font-semibold tracking-[0.14em] uppercase">
+              Volume
+            </p>
+            <b className="font-mono text-lg tabular-nums">
+              {Math.round(stats.volume).toLocaleString()} kg
+            </b>
+          </div>
+        </Card>
+
+        <Button variant="ghost" onClick={() => setFinishing(true)}>
+          Finish &amp; rate the session
+        </Button>
+      </div>
+
+      <RestTimer key={restId} rest={rest} onDismiss={() => setRest(null)} />
+
+      <FinishSheet
+        open={finishing}
+        onOpenChange={setFinishing}
+        sessionId={sessionId}
+        dayName={dayName}
+        muscles={muscles}
+        weekIndex={weekIndex}
+      />
+    </>
+  )
+}
+
+function SyncBadge({ state }: { state: 'synced' | 'pending' | 'offline' }) {
+  const copy = { synced: 'Saved', pending: 'Saving', offline: 'Offline · saved on this phone' }
+  const tone = { synced: 'text-faint', pending: 'text-dim', offline: 'text-warn' }
+
+  return (
+    <p
+      className={`flex-none text-[9.5px] tracking-[0.08em] uppercase ${tone[state]}`}
+      role="status"
+    >
+      {copy[state]}
+    </p>
+  )
+}
