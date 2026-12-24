@@ -1,8 +1,45 @@
 import 'server-only'
-import type { StoredProgram } from '@/lib/db/programs'
+import { getActiveProgram, getProgrammableCatalogue, type StoredProgram } from '@/lib/db/programs'
 import { saveProgram } from '@/lib/db/programs-write'
-import type { CatalogueExercise } from '@/lib/program/catalogue'
+import { planAnchorSwaps, type AnchorSwap } from '@/lib/program/adjust'
 import type { Split } from '@/lib/validation/domain'
+
+/** The session's place in its block. Position, not day id: a mid-block swap changes the ids. */
+export interface SessionPosition {
+  rootProgramId: string
+  dayIndex: number
+  weekIndex: number
+}
+
+export interface JointPainSwap {
+  program: StoredProgram
+  dayIndex: number
+  anchors: AnchorSwap[]
+}
+
+/**
+ * What reporting joint pain in this session would do to the day's anchors.
+ *
+ * Read by the session page to say what will happen and by the finish action to do it. Null
+ * when there is no later session to change: the block is on its last week, or the session was
+ * left over from an earlier block and says nothing about the same position in this one.
+ */
+export async function findJointPainSwap(
+  userId: string,
+  { rootProgramId, dayIndex, weekIndex }: SessionPosition,
+): Promise<JointPainSwap | null> {
+  const [program, catalogue] = await Promise.all([
+    getActiveProgram(userId),
+    getProgrammableCatalogue(),
+  ])
+  if (!program || program.rootProgramId !== rootProgramId || weekIndex >= program.weeks) return null
+
+  const day = program.days.find((entry) => entry.dayIndex === dayIndex)
+  if (!day) return null
+
+  const equipment = new Set(program.constraints.availableEquipment)
+  return { program, dayIndex, anchors: planAnchorSwaps(day.slots, catalogue, equipment) }
+}
 
 /**
  * Replaces one day's anchors with gentler variants, because a joint hurts.
@@ -15,34 +52,24 @@ import type { Split } from '@/lib/validation/domain'
  * If nothing gentler exists for a slot, that slot keeps its lift. Swapping for the sake of
  * swapping would be worse than leaving it, and the user still has the manual route.
  */
-export async function swapDayAnchors(input: {
-  userId: string
-  program: StoredProgram
-  /** Position, not id: the session may have been opened under an earlier program of this block. */
-  dayIndex: number
-  catalogue: readonly CatalogueExercise[]
-  findVariant: (
-    current: CatalogueExercise,
-    catalogue: readonly CatalogueExercise[],
-    availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
-  ) => CatalogueExercise | null
-}): Promise<boolean> {
-  const { program, catalogue } = input
-  const equipment = new Set(program.constraints.availableEquipment)
-
-  let swapped = 0
+export async function swapDayAnchors(
+  userId: string,
+  { program, dayIndex, anchors }: JointPainSwap,
+): Promise<boolean> {
+  const replacements = new Map(
+    anchors.flatMap(({ order, to }) => (to ? [[order, to.id] as const] : [])),
+  )
+  const swapped = replacements.size
+  if (swapped === 0) return false
 
   const days = program.days.map((day) => ({
     dayIndex: day.dayIndex,
     name: day.name,
     slots: day.slots.map((slot) => {
-      const shouldSwap = day.dayIndex === input.dayIndex && slot.role === 'ANCHOR'
-      const replacement = shouldSwap ? input.findVariant(slot.exercise, catalogue, equipment) : null
-
-      if (replacement) swapped += 1
+      const replacementId = day.dayIndex === dayIndex ? replacements.get(slot.order) : undefined
 
       return {
-        exerciseId: replacement?.id ?? slot.exercise.id,
+        exerciseId: replacementId ?? slot.exercise.id,
         order: slot.order,
         role: slot.role,
         targetSets: slot.targetSets,
@@ -54,10 +81,8 @@ export async function swapDayAnchors(input: {
     }),
   }))
 
-  if (swapped === 0) return false
-
   const report = program.report
-  await saveProgram(input.userId, {
+  await saveProgram(userId, {
     split: program.split as Split,
     splitName: report?.splitName ?? program.name,
     weeks: program.weeks,

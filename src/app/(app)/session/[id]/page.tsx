@@ -7,6 +7,7 @@ import { getPersonalBests, getPreviousPerformance, getVolumeAdjustments } from '
 import { effectiveDay } from '@/lib/program/effective'
 import { progressExercise, weekPrescription } from '@/lib/program/progression'
 import { humanise } from '@/lib/format'
+import { findJointPainSwap } from '@/lib/session/anchor-swap'
 import { exerciseGuideContentSchema } from '@/lib/validation/guide'
 import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
 
@@ -84,10 +85,12 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   // The grid is built from that rather than from the frozen plan, or the deload week would
   // hand the user exactly as many rows as the hardest week of the block.
   const { dayIndex, program } = session.programDay
-  const adjustments = await getVolumeAdjustments(user.id, program.rootProgramId ?? program.id, {
-    dayIndex,
-    weekIndex: session.weekIndex,
-  })
+  const rootProgramId = program.rootProgramId ?? program.id
+  const position = { dayIndex, weekIndex: session.weekIndex }
+  const [adjustments, jointPainSwap] = await Promise.all([
+    getVolumeAdjustments(user.id, rootProgramId, position),
+    findJointPainSwap(user.id, { rootProgramId, ...position }),
+  ])
   const week = effectiveDay(session.programDay, session.weekIndex, adjustments)
 
   const targetRir = weekPrescription(session.weekIndex).rirLow
@@ -177,6 +180,10 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       rirLabel={weekPrescription(session.weekIndex).label}
       slots={slots}
       muscles={muscles}
+      anchorSwaps={(jointPainSwap?.anchors ?? []).map(({ from, to }) => ({
+        from: from.name,
+        to: to?.name ?? null,
+      }))}
       unit={user.unitPreference}
     />
   )

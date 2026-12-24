@@ -10,7 +10,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { autoregulate, describeVerdict } from '@/lib/program/autoregulation'
+import { autoregulate, describeVerdict, type NamedAnchorSwap } from '@/lib/program/autoregulation'
 import { weekPrescription } from '@/lib/program/progression'
 import { finishSessionAction } from '@/lib/session/actions'
 import { clearSession } from '@/lib/session/queue'
@@ -48,6 +48,7 @@ export function FinishSheet({
   sessionId,
   dayName,
   muscles,
+  anchorSwaps,
   weekIndex,
   totalWeeks,
   flushQueue,
@@ -57,6 +58,8 @@ export function FinishSheet({
   sessionId: string
   dayName: string
   muscles: BudgetedMuscle[]
+  /** What joint pain would do to each anchor. Empty when the block has no later session. */
+  anchorSwaps: NamedAnchorSwap[]
   weekIndex: number
   totalWeeks: number
   /** Sends anything still queued. Resolves false if it could not. */
@@ -161,10 +164,10 @@ export function FinishSheet({
               className="border-signal mb-3 rounded-[9px] border bg-[color-mix(in_srgb,var(--signal)_6%,transparent)] p-3.5"
             >
               <h3 className="text-signal mb-1.5 text-[11.5px] font-extrabold tracking-[0.08em] uppercase">
-                Next {dayName}
+                {nextWeek ? `Next ${dayName}` : dayName}
               </h3>
               <p className="text-[12.5px] leading-[1.55]">
-                {describeVerdict(verdict, muscles, dayName)}
+                {describeVerdict(verdict, muscles, dayName, anchorSwaps)}
               </p>
               <p className="text-dim mt-1.5 text-[11px] leading-[1.5]">
                 Based on: {verdict.reasons.join(', ') || 'a clean session'}.
