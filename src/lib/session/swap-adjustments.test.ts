@@ -8,6 +8,7 @@ import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
 import type { SessionFeedbackInput } from '@/lib/validation/session'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { finishSessionAction } from './actions'
+import { findJointPainSwap } from './anchor-swap'
 
 // The real actions against the real database; only the request around them is stubbed.
 const caller = vi.hoisted(() => ({ id: '' }))
@@ -25,9 +26,9 @@ async function activeProgram(): Promise<StoredProgram> {
   return program
 }
 
-async function openSession(dayIndex: number): Promise<string> {
+async function openSession(dayIndex: number, weekIndex = 1): Promise<string> {
   const program = await activeProgram()
-  return startSession(caller.id, program.days[dayIndex]!.id, 1)
+  return startSession(caller.id, program.days[dayIndex]!.id, weekIndex)
 }
 
 async function finish(sessionId: string, feedback: SessionFeedbackInput): Promise<void> {
@@ -46,6 +47,13 @@ async function weekTwoSets(dayIndex: number) {
     planned: day.slots.reduce((total, slot) => total + slot.targetSets, 0),
     effective: effectiveSetCount(effectiveDay(day, 2, await adjustmentsFor(dayIndex))),
   }
+}
+
+/** The anchors the finish sheet says the day will have after a joint-pain report. */
+async function promisedAnchorIds(dayIndex: number): Promise<string[]> {
+  const { rootProgramId } = await activeProgram()
+  const swap = await findJointPainSwap(caller.id, { rootProgramId, dayIndex, weekIndex: 1 })
+  return swap!.anchors.map(({ from, to }) => (to ?? from).id)
 }
 
 function anchorIds(program: StoredProgram, dayIndex: number): string[] {
@@ -141,6 +149,38 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
     await finish(sessionId, PAIN)
 
     expect((await activeProgram()).id).toBe(swapped.id)
+  })
+
+  it('does to every day exactly what the finish sheet said it would', async () => {
+    for (const { dayIndex } of (await activeProgram()).days) {
+      const promised = await promisedAnchorIds(dayIndex)
+      await finish(await openSession(dayIndex), PAIN)
+      expect(anchorIds(await activeProgram(), dayIndex)).toEqual(promised)
+    }
+  })
+
+  it('finds no swap for the back extension, and leaves the block alone', async () => {
+    const before = await activeProgram()
+    const swap = await findJointPainSwap(caller.id, {
+      rootProgramId: before.rootProgramId,
+      dayIndex: 3,
+      weekIndex: 1,
+    })
+    expect(swap?.anchors.map(({ to }) => to)).toEqual([null])
+
+    await finish(await openSession(3), PAIN)
+
+    expect((await activeProgram()).id).toBe(before.id)
+  })
+
+  it('swaps nothing in the last week, when the day does not come round again', async () => {
+    const before = await activeProgram()
+    const position = { rootProgramId: before.rootProgramId, dayIndex: 1, weekIndex: before.weeks }
+    expect(await findJointPainSwap(caller.id, position)).toBeNull()
+
+    await finish(await openSession(1, before.weeks), PAIN)
+
+    expect((await activeProgram()).id).toBe(before.id)
   })
 
   it('starts a new block clean, and leaves it alone when an old session reports pain', async () => {

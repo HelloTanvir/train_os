@@ -116,3 +116,31 @@ export function findLowerFatigueVariant(
 
   return gentler[0] ?? null
 }
+
+/** What joint pain does to one anchor. `to` is null when nothing gentler exists. */
+export interface AnchorSwap {
+  /** The slot's position in the day. */
+  order: number
+  from: CatalogueExercise
+  to: CatalogueExercise | null
+}
+
+/**
+ * Every anchor on a day, with the gentler lift that would replace it.
+ *
+ * The finish sheet shows this and the server applies it, so the sheet cannot promise a swap
+ * the server then finds it has no lift for.
+ */
+export function planAnchorSwaps(
+  slots: readonly { order: number; role: SlotRole; exercise: CatalogueExercise }[],
+  catalogue: readonly CatalogueExercise[],
+  availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
+): AnchorSwap[] {
+  return slots
+    .filter((slot) => slot.role === 'ANCHOR')
+    .map((slot) => ({
+      order: slot.order,
+      from: slot.exercise,
+      to: findLowerFatigueVariant(slot.exercise, catalogue, availableEquipment),
+    }))
+}

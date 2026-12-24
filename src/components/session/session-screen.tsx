@@ -11,6 +11,7 @@ import { SetGrid } from '@/components/session/set-grid'
 import { useSessionLog, type SlotInput } from '@/lib/session/use-session-log'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
+import type { NamedAnchorSwap } from '@/lib/program/autoregulation'
 import type { BudgetedMuscle, Unit } from '@/lib/validation/domain'
 
 export interface SessionSlotView extends SlotInput {
@@ -46,6 +47,7 @@ export function SessionScreen({
   rirLabel,
   slots,
   muscles,
+  anchorSwaps,
   unit,
   totalWeeks,
 }: {
@@ -56,6 +58,7 @@ export function SessionScreen({
   rirLabel: string
   slots: SessionSlotView[]
   muscles: BudgetedMuscle[]
+  anchorSwaps: NamedAnchorSwap[]
   unit: Unit
 }) {
   const router = useRouter()
@@ -191,6 +194,7 @@ export function SessionScreen({
         sessionId={sessionId}
         dayName={dayName}
         muscles={muscles}
+        anchorSwaps={anchorSwaps}
         weekIndex={weekIndex}
         totalWeeks={totalWeeks}
         flushQueue={drain}

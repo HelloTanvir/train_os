@@ -154,7 +154,8 @@ reaches the top of the rep range at the target effort, the load goes up and the 
 
 **Autoregulation.** Four taps after a session become a set-count change for the muscles trained
 that day, clamped to ±2. Joint pain _overrides_ rather than outweighs: volume holds and the
-day's anchors are swapped for lower-fatigue variants. A rule that merely weighs pain heavily
+day's anchors are swapped for lower-fatigue variants, and one with no gentler variant stays and
+the finish sheet says so. A rule that merely weighs pain heavily
 will eventually find a combination of answers that outvotes it.
 
 **Missed sessions.** One is noise, and the banner says so. Three in a row offers to drop what is

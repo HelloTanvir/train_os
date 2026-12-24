@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
-import { getActiveProgram, getProgrammableCatalogue } from '@/lib/db/programs'
+import { getActiveProgram } from '@/lib/db/programs'
 import { getProgramProgress } from '@/lib/db/sessions'
 import {
   abandonSession,
@@ -14,7 +14,6 @@ import {
   skipDay,
   startSession,
 } from '@/lib/db/sessions-write'
-import { findLowerFatigueVariant } from '@/lib/program/adjust'
 import { autoregulate } from '@/lib/program/autoregulation'
 import { isWeekStarted, scheduleFor, trainingWeek } from '@/lib/program/schedule'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
@@ -25,7 +24,7 @@ import {
   type SessionFeedbackInput,
   type SetLogInput,
 } from '@/lib/validation/session'
-import { swapDayAnchors } from './anchor-swap'
+import { findJointPainSwap, swapDayAnchors } from './anchor-swap'
 
 export interface SessionActionResult {
   error: string | null
@@ -92,8 +91,8 @@ export async function abandonSessionAction(sessionId: string): Promise<void> {
  *
  * The adjustment is written against the *next* occurrence of this day, per muscle, because
  * that is what §7.9's output is. Joint pain is handled separately and first: volume holds
- * and the day's anchors are replaced with gentler variants, which is what the verdict sheet
- * told the user was about to happen.
+ * and the day's anchors are replaced with gentler variants where one exists, which is what the
+ * verdict sheet told the user was about to happen.
  */
 export async function finishSessionAction(
   sessionId: string,
@@ -107,6 +106,7 @@ export async function finishSessionAction(
   const session = await db().session.findFirst({
     where: { id: sessionId, userId: user.id },
     select: {
+      weekIndex: true,
       programDay: {
         select: {
           dayIndex: true,
@@ -135,7 +135,12 @@ export async function finishSessionAction(
 
   if (verdict.volumeHeld) {
     const { dayIndex, program } = session.programDay
-    await swapAnchorsForJointPain(user.id, program.rootProgramId ?? program.id, dayIndex)
+    const swap = await findJointPainSwap(user.id, {
+      rootProgramId: program.rootProgramId ?? program.id,
+      dayIndex,
+      weekIndex: session.weekIndex,
+    })
+    if (swap) await swapDayAnchors(user.id, swap)
   }
 
   refresh()
@@ -209,25 +214,4 @@ function trainedMuscles(
         .map((slot) => slot.exercise.primaryMuscle as BudgetedMuscle),
     ),
   ]
-}
-
-async function swapAnchorsForJointPain(
-  userId: string,
-  rootProgramId: string,
-  dayIndex: number,
-): Promise<void> {
-  const [program, catalogue] = await Promise.all([
-    getActiveProgram(userId),
-    getProgrammableCatalogue(),
-  ])
-  // A session left over from an earlier block says nothing about the same position in this one.
-  if (!program || program.rootProgramId !== rootProgramId) return
-
-  await swapDayAnchors({
-    userId,
-    program,
-    dayIndex,
-    catalogue,
-    findVariant: findLowerFatigueVariant,
-  })
 }
