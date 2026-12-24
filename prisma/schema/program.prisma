@@ -7,6 +7,8 @@
 /// history that no longer exists.
 ///
 /// `currentWeek` and `status` are the exceptions, and they are lifecycle, not structure.
+/// `currentWeek` is the earliest week the schedule may offer, which a deload jumps forward. The
+/// week the user is actually in is derived from logged sessions by `trainingWeek`.
 model Program {
   id     String @id @default(uuid())
   userId String

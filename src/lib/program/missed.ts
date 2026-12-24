@@ -29,8 +29,10 @@ export const LONG_ABSENCE_DAYS = 14
 export function adviseOnMissedSessions(input: {
   consecutiveMissed: number
   daysSinceLastSession: number
+  /** Whether any day of the week the next session belongs to is already trained or dropped. */
+  isWeekStarted: boolean
 }): MissedSessionAdvice {
-  const { consecutiveMissed, daysSinceLastSession } = input
+  const { consecutiveMissed, daysSinceLastSession, isWeekStarted } = input
 
   if (daysSinceLastSession > LONG_ABSENCE_DAYS) {
     const weeksAway = Math.floor(daysSinceLastSession / 7)
@@ -42,6 +44,19 @@ export function adviseOnMissedSessions(input: {
       choices: ['REBUILD'],
       defaultChoice: 'REBUILD',
       loadReductionPercent: loadReductionFor(daysSinceLastSession),
+    }
+  }
+
+  // An untouched week is already a clean start. Offering to restart it would drop every day in
+  // it, and the gap that triggers this advice would still be there to offer the week after.
+  if (consecutiveMissed >= 3 && !isWeekStarted) {
+    return {
+      kind: 'RESTART_WEEK',
+      title: `${consecutiveMissed} sessions missed in a row`,
+      explanation:
+        'Your next session opens a new week, so there is nothing to tidy up. Start it from the first day and keep the order intact.',
+      choices: ['SHIFT'],
+      defaultChoice: 'SHIFT',
     }
   }
 

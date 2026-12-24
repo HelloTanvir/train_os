@@ -18,7 +18,13 @@ import { humanise } from '@/lib/format'
 import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
 import { adviseOnMissedSessions } from '@/lib/program/missed'
 import { weekPrescription } from '@/lib/program/progression'
-import { daysBetween, missedSessionCount, nextScheduledSession } from '@/lib/program/schedule'
+import {
+  daysBetween,
+  isWeekStarted,
+  missedSessionCount,
+  nextScheduledSession,
+  scheduleFor,
+} from '@/lib/program/schedule'
 import type { SlotRole } from '@/lib/validation/domain'
 
 export const metadata: Metadata = { title: 'Today · Ledger' }
@@ -42,13 +48,8 @@ export default async function TodayPage() {
     findInProgressSession(user.id),
   ])
 
-  const next = nextScheduledSession({
-    days: program.days.map((day) => ({ programDayId: day.id, dayIndex: day.dayIndex })),
-    weeks: program.weeks,
-    currentWeek: program.currentWeek,
-    completed: progress.completed,
-    skipped: progress.skipped,
-  })
+  const schedule = scheduleFor(program, progress)
+  const next = nextScheduledSession(schedule)
 
   if (!next) return <BlockFinished account={<AccountSheet {...user} />} />
 
@@ -65,6 +66,7 @@ export default async function TodayPage() {
         })
       : 0,
     daysSinceLastSession: daysSince,
+    isWeekStarted: isWeekStarted(schedule, next.weekIndex),
   })
 
   // What this week asks for, not what the frozen block says: autoregulation first, then the

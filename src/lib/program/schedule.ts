@@ -24,6 +24,7 @@ export interface ScheduledSession {
 export interface ScheduleInput {
   days: readonly ScheduleDay[]
   weeks: number
+  /** The earliest week that may be offered, from `Program.currentWeek`. A deload raises it. */
   currentWeek: number
   /** Sessions actually finished. */
   completed: readonly DayOccurrence[]
@@ -56,6 +57,40 @@ export function nextScheduledSession(input: ScheduleInput): ScheduledSession | n
   }
 
   return null
+}
+
+/** The schedule's view of a stored program and what has been done in it. */
+export function scheduleFor(
+  program: {
+    days: readonly { id: string; dayIndex: number }[]
+    weeks: number
+    currentWeek: number
+  },
+  progress: Pick<ScheduleInput, 'completed' | 'skipped'>,
+): ScheduleInput {
+  return {
+    days: program.days.map((day) => ({ programDayId: day.id, dayIndex: day.dayIndex })),
+    weeks: program.weeks,
+    currentWeek: program.currentWeek,
+    completed: progress.completed,
+    skipped: progress.skipped,
+  }
+}
+
+/**
+ * The week the user is in: the one their next session belongs to, or the last once the block
+ * is finished.
+ *
+ * Derived for the same reason the next session is. `Program.currentWeek` only records how far
+ * a block has been jumped ahead, so reading it as "the week we are in" shows week 1 for ever.
+ */
+export function trainingWeek(input: ScheduleInput): number {
+  return nextScheduledSession(input)?.weekIndex ?? input.weeks
+}
+
+/** Whether any day of that week has been trained or dropped. */
+export function isWeekStarted(input: ScheduleInput, weekIndex: number): boolean {
+  return [...input.completed, ...input.skipped].some((entry) => entry.weekIndex === weekIndex)
 }
 
 function occurrenceKeys(occurrences: readonly DayOccurrence[]): string[] {
