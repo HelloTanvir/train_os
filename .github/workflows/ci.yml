@@ -16,6 +16,10 @@ jobs:
   static:
     name: typecheck · lint · format
     runs-on: ubuntu-latest
+    # `npm ci` runs `prisma generate`, whose config refuses to load without DIRECT_URL.
+    # Nothing in this job connects to it.
+    env:
+      DIRECT_URL: postgresql://ledger:ledger@127.0.0.1:5432/ledger
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -49,6 +53,10 @@ jobs:
     env:
       DATABASE_URL: postgresql://ledger:ledger@127.0.0.1:5432/ledger
       DIRECT_URL: postgresql://ledger:ledger@127.0.0.1:5432/ledger
+      # Placeholders, not secrets. The database client validates the whole server env
+      # before connecting, so these have to be present; no test calls Supabase.
+      SUPABASE_SERVICE_ROLE_KEY: placeholder-service-role-key
+      SUPER_ADMIN_EMAIL: owner@example.com
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
