@@ -178,6 +178,8 @@ times a week, frequently with no signal at all. The ordering is the feature.
 Empty fields fall back to last session's numbers, so repeating what you did is one tap and
 nothing typed. A `clientId` generated on the device makes replaying the queue idempotent —
 the database refuses the duplicate, so the client never has to remember what it already sent.
+Undo goes through the same queue: the latest intention for each `clientId` replaces the one
+before it, and an undo made with no signal is retried until the server has it.
 Personal records compare against the all-time best rather than last session, which is what
 stops a record being awarded on the way back up from a deload.
 

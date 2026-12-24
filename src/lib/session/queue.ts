@@ -50,21 +50,37 @@ async function readRaw<T>(key: string, schema: z.ZodType<T>): Promise<T | null> 
   }
 }
 
+/** An undone set, waiting to be taken off the server. */
+const queuedDeletionSchema = z.object({ clientId: z.string().min(1), deleted: z.literal(true) })
+
 /**
- * Everything in the queue that is still a valid set.
+ * Either half of what can happen to a set. A set is stored exactly as it was before deletions
+ * were queued, so a queue already sitting on someone's phone still reads.
+ */
+const queueEntrySchema = z.union([queuedDeletionSchema, setLogInputSchema])
+
+export type QueuedDeletion = z.infer<typeof queuedDeletionSchema>
+export type QueueEntry = z.infer<typeof queueEntrySchema>
+
+export function isDeletion(entry: QueueEntry): entry is QueuedDeletion {
+  return 'deleted' in entry
+}
+
+/**
+ * Everything in the queue that is still a valid entry.
  *
  * Validated entry by entry, not as a whole array. Parsing the array in one go meant a single
  * unusable row — a hand-typed RIR of 12, a fat-fingered weight — made the entire queue read
  * as empty, which the drain then reported as "Saved" while every unsent set in it was thrown
  * away. Dropping one bad row loses one set; dropping the array loses the session.
  */
-export async function readQueue(sessionId: string): Promise<SetLogInput[]> {
+export async function readQueue(sessionId: string): Promise<QueueEntry[]> {
   const stored = await readRaw(queueKey(sessionId), z.array(z.unknown()))
   if (!stored) return []
 
-  const valid: SetLogInput[] = []
+  const valid: QueueEntry[] = []
   for (const candidate of stored) {
-    const parsed = setLogInputSchema.safeParse(candidate)
+    const parsed = queueEntrySchema.safeParse(candidate)
     if (parsed.success) valid.push(parsed.data)
   }
 
@@ -73,6 +89,22 @@ export async function readQueue(sessionId: string): Promise<SetLogInput[]> {
 
 /** Adds or replaces a set in the queue, keyed by its clientId. */
 export async function enqueueSet(sessionId: string, entry: SetLogInput): Promise<void> {
+  return enqueue(sessionId, entry)
+}
+
+/**
+ * Queues the removal of a set, replacing any unsent version of it.
+ *
+ * Queued even when the set looks unsent. A write can reach the server and lose its response,
+ * and simply dropping it from the queue would leave that row there for good. Deleting a row
+ * that never arrived costs nothing.
+ */
+export async function enqueueDeletion(sessionId: string, clientId: string): Promise<void> {
+  return enqueue(sessionId, { clientId, deleted: true })
+}
+
+/** One entry per clientId, so the queue only ever holds the user's latest intention. */
+async function enqueue(sessionId: string, entry: QueueEntry): Promise<void> {
   return serialised(async () => {
     const queue = await readQueue(sessionId)
     const next = [...queue.filter((item) => item.clientId !== entry.clientId), entry]
@@ -85,21 +117,24 @@ export async function enqueueSet(sessionId: string, entry: SetLogInput): Promise
   })
 }
 
-/** Takes a set back out of the queue — used when the user un-ticks it before it is sent. */
-export async function dequeueSet(sessionId: string, clientId: string): Promise<void> {
-  return removeQueued(sessionId, [clientId])
-}
-
-export async function removeQueued(sessionId: string, clientIds: readonly string[]): Promise<void> {
+/**
+ * Clears entries that have reached the server.
+ *
+ * Compared whole rather than by clientId. The user can undo or correct a set while its earlier
+ * version is still on the wire, and clearing by id would discard the change along with it.
+ */
+export async function removeQueued(sessionId: string, sent: readonly QueueEntry[]): Promise<void> {
   return serialised(async () => {
-    const sent = new Set(clientIds)
-    const remaining = (await readQueue(sessionId)).filter((item) => !sent.has(item.clientId))
+    const delivered = new Set(sent.map((entry) => JSON.stringify(entry)))
+    const remaining = (await readQueue(sessionId)).filter(
+      (entry) => !delivered.has(JSON.stringify(entry)),
+    )
 
     try {
       if (remaining.length === 0) await del(queueKey(sessionId))
       else await set(queueKey(sessionId), remaining)
     } catch {
-      // Same as above: worst case a set is sent twice, and the write is idempotent.
+      // Same as above: worst case an entry is sent twice, and both kinds are idempotent.
     }
   })
 }

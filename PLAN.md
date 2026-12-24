@@ -473,3 +473,16 @@ The review agents wrote throwaway probe files into the working tree while it was
 on, and a `git add -A` swept four of them into commits — putting code that fails typecheck into
 commits that claim to be green. They were stripped with `git filter-branch`, and `__*` / `zz*`
 is now ignored by git, tsconfig, ESLint, Prettier and Vitest alike.
+
+### 2026-12-24 — Undo did not work without signal
+
+The review pass made undo delete the row from the server, but as a single request that nothing
+retried. Offline it failed silently: the badge said "Saved", the set came back ticked on the next
+reload, and finishing the session let it become a personal best. Deletions now go through the
+offline queue, one entry per `clientId`, so an undo is retried like a set is.
+
+Two neighbouring faults went with it. Clearing the queue by `clientId` discarded a correction made
+while the first version was still sending, and would have discarded undos the same way; entries are
+now compared whole. And a slot with any set on the server ignored its draft on reload, hiding a set
+logged but not yet sent. `use-session-log.test.ts` runs the real hook through reloads against the
+real database, with only the network faked.

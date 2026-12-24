@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SetLogInput } from '@/lib/validation/session'
-import { syncSetsAction } from './actions'
-import { readQueue, removeQueued } from './queue'
+import { deleteSetAction, syncSetsAction } from './actions'
+import { isDeletion, readQueue, removeQueued } from './queue'
 
 export type SyncState = 'synced' | 'pending' | 'offline'
 
@@ -31,26 +31,43 @@ export function useSetSync(sessionId: string) {
     draining.current = true
 
     try {
-      const queued: SetLogInput[] = await readQueue(sessionId)
+      const queued = await readQueue(sessionId)
       if (queued.length === 0) {
         setState('synced')
         return true
       }
 
       setState('pending')
-      const result = await syncSetsAction({ sessionId, sets: queued })
 
-      if (result.error) {
-        setState('offline')
-        return false
+      const sets: SetLogInput[] = []
+      for (const entry of queued) {
+        if (!isDeletion(entry)) {
+          sets.push(entry)
+          continue
+        }
+
+        const result = await deleteSetAction(sessionId, entry.clientId)
+        if (result.error) {
+          setState('offline')
+          return false
+        }
+        await removeQueued(sessionId, [entry])
       }
 
-      await removeQueued(
-        sessionId,
-        queued.map((entry) => entry.clientId),
-      )
-      setState('synced')
-      return true
+      if (sets.length > 0) {
+        const result = await syncSetsAction({ sessionId, sets })
+        if (result.error) {
+          setState('offline')
+          return false
+        }
+        await removeQueued(sessionId, sets)
+      }
+
+      // Something logged or undone while this was sending is still waiting for the next drain,
+      // and finishing the session relies on this answer.
+      const empty = (await readQueue(sessionId)).length === 0
+      setState(empty ? 'synced' : 'pending')
+      return empty
     } catch {
       setState('offline')
       return false
