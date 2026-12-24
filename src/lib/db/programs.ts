@@ -79,6 +79,7 @@ export interface StoredProgram {
   name: string
   split: string
   weeks: number
+  /** The earliest week on offer, not the week the user is in. For that, use `trainingWeek`. */
   currentWeek: number
   createdAt: Date
   constraints: Constraints

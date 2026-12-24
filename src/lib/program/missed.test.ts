@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { adviseOnMissedSessions } from './missed'
 
-const advise = (consecutiveMissed: number, daysSinceLastSession: number) =>
-  adviseOnMissedSessions({ consecutiveMissed, daysSinceLastSession })
+const advise = (consecutiveMissed: number, daysSinceLastSession: number, isWeekStarted = true) =>
+  adviseOnMissedSessions({ consecutiveMissed, daysSinceLastSession, isWeekStarted })
 
 describe('nothing missed', () => {
   it('says so and offers nothing', () => {
@@ -32,6 +32,15 @@ describe('three in a row', () => {
   })
 })
 
+describe('three in a row, with the next week untouched', () => {
+  const advice = advise(3, 8, false)
+
+  it('does not offer to drop a week nobody has started', () => {
+    expect(advice.choices).toEqual(['SHIFT'])
+    expect(advice.defaultChoice).toBe('SHIFT')
+  })
+})
+
 describe('more than two weeks away', () => {
   const advice = advise(6, 21)
 
@@ -58,11 +67,12 @@ describe('more than two weeks away', () => {
 
 describe('what it never says', () => {
   it.each([
-    [1, 3],
-    [3, 8],
-    [6, 21],
-  ])('never suggests doubling up to catch up (%i missed, %i days)', (missed, days) => {
-    const advice = advise(missed, days)
+    [1, 3, true],
+    [3, 8, true],
+    [3, 8, false],
+    [6, 21, true],
+  ])('never suggests doubling up to catch up (%i missed, %i days, started %s)', (...given) => {
+    const advice = advise(...given)
     const text = `${advice.title} ${advice.explanation}`.toLowerCase()
     expect(text).not.toMatch(/catch up|double up|make up for/)
   })

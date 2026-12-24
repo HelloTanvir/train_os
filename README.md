@@ -157,9 +157,10 @@ that day, clamped to ±2. Joint pain _overrides_ rather than outweighs: volume h
 day's anchors are swapped for lower-fatigue variants. A rule that merely weighs pain heavily
 will eventually find a combination of answers that outvotes it.
 
-**Missed sessions.** One is noise, and the banner says so. Three in a row offers a restart. More
-than two weeks away rebuilds with reduced starting loads and explains why. Nothing ever
-suggests doubling up to catch up — there is a test that greps the copy for it.
+**Missed sessions.** One is noise, and the banner says so. Three in a row offers to drop what is
+left of a week already under way; a week not yet started is left whole. More than two weeks away
+rebuilds with reduced starting loads and explains why. Nothing ever suggests doubling up to
+catch up — there is a test that greps the copy for it.
 
 ---
 
