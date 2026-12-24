@@ -7,8 +7,10 @@ import { E1rmChart, toSeries } from '@/components/insights/e1rm-chart'
 import { requireUser } from '@/lib/auth/guards'
 import { getActualVolume, getTrendPoints } from '@/lib/db/insights'
 import { getActiveProgram } from '@/lib/db/programs'
+import { getProgramProgress } from '@/lib/db/sessions'
 import { formatSets, humanise } from '@/lib/format'
 import { buildInsights, type InsightTone } from '@/lib/insights/insights'
+import { scheduleFor, trainingWeek } from '@/lib/program/schedule'
 
 export const metadata: Metadata = { title: 'Insights · Ledger' }
 
@@ -52,13 +54,15 @@ export default async function InsightsPage() {
     ).values(),
   ]
 
-  const [trends, actual] = await Promise.all([
+  const [trends, actual, progress] = await Promise.all([
     getTrendPoints(
       user.id,
       tracked.map((exercise) => exercise.id),
     ),
     getActualVolume(user.id, DAYS_IN_WEEK),
+    getProgramProgress(user.id, program.rootProgramId),
   ])
+  const currentWeek = trainingWeek(scheduleFor(program, progress))
 
   const exercises = tracked.map((exercise) => ({
     exerciseId: exercise.id,
@@ -69,14 +73,14 @@ export default async function InsightsPage() {
   const insights = buildInsights({
     exercises,
     report: program.report,
-    currentWeek: program.currentWeek,
+    currentWeek,
     totalWeeks: program.weeks,
   })
 
   return (
     <>
       <AppHeader
-        eyebrow={`Week ${program.currentWeek} of ${program.weeks}`}
+        eyebrow={`Week ${currentWeek} of ${program.weeks}`}
         title="Insights"
         action={<AccountSheet {...user} />}
       />

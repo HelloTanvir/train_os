@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { daysBetween, missedSessionCount, nextScheduledSession } from './schedule'
+import {
+  daysBetween,
+  isWeekStarted,
+  missedSessionCount,
+  nextScheduledSession,
+  trainingWeek,
+  type ScheduleInput,
+} from './schedule'
 
 const days = [
   { programDayId: 'upperA', dayIndex: 0 },
@@ -60,6 +67,49 @@ describe('nextScheduledSession', () => {
   it('never offers a week the block has already moved past', () => {
     const result = schedule({ currentWeek: 3, completed: [] })
     expect(result?.weekIndex).toBe(3)
+  })
+})
+
+describe('trainingWeek', () => {
+  const input = (overrides: Partial<ScheduleInput> = {}): ScheduleInput => ({
+    days,
+    weeks: 6,
+    currentWeek: 1,
+    completed: [],
+    skipped: [],
+    ...overrides,
+  })
+  const wholeWeek = (weekIndex: number) => days.map(({ dayIndex }) => ({ dayIndex, weekIndex }))
+
+  it('stays put while the week has a day outstanding', () => {
+    expect(trainingWeek(input({ completed: wholeWeek(1).slice(0, 3) }))).toBe(1)
+  })
+
+  it('advances when the last day is trained', () => {
+    expect(trainingWeek(input({ completed: wholeWeek(1) }))).toBe(2)
+  })
+
+  it('advances when the last day is dropped rather than trained', () => {
+    const week = wholeWeek(1)
+    expect(trainingWeek(input({ completed: week.slice(0, 3), skipped: week.slice(3) }))).toBe(2)
+  })
+
+  it('advances past a week that was dropped entirely', () => {
+    expect(trainingWeek(input({ skipped: wholeWeek(1) }))).toBe(2)
+  })
+
+  it('jumps to the deload with earlier weeks unfinished', () => {
+    expect(trainingWeek(input({ currentWeek: 6, completed: wholeWeek(1) }))).toBe(6)
+  })
+
+  it('stays on the last week once the block is finished', () => {
+    expect(trainingWeek(input({ currentWeek: 6, completed: wholeWeek(6) }))).toBe(6)
+  })
+
+  it('counts a week as started once a day is trained or dropped', () => {
+    expect(isWeekStarted(input({ completed: wholeWeek(1) }), 2)).toBe(false)
+    expect(isWeekStarted(input({ completed: [{ dayIndex: 0, weekIndex: 2 }] }), 2)).toBe(true)
+    expect(isWeekStarted(input({ skipped: [{ dayIndex: 0, weekIndex: 2 }] }), 2)).toBe(true)
   })
 })
 

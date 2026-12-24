@@ -14,6 +14,7 @@ import {
   setCurrentWeek,
   type ProgramPayload,
 } from '@/lib/db/programs-write'
+import { getProgramProgress } from '@/lib/db/sessions'
 import type { Split } from '@/lib/validation/domain'
 import type { ProgramReport } from '@/lib/validation/program-report'
 import { constraintsSchema, type Constraints } from './constraints'
@@ -22,6 +23,7 @@ import { buildVolumeLedger } from './ledger'
 import { weeklyTargets } from './budget'
 import { estimateSessionMinutes } from './time'
 import { countRotated, swapAccessories } from './rotate'
+import { scheduleFor, trainingWeek } from './schedule'
 
 export interface ActionResult {
   error: string | null
@@ -196,7 +198,9 @@ export async function startDeloadAction(): Promise<ActionResult> {
   if (!program) return { error: 'There is no active block to deload.' }
 
   const deloadWeek = program.weeks
-  if (program.currentWeek === deloadWeek) return { error: 'You are already on the deload week.' }
+  const progress = await getProgramProgress(user.id, program.rootProgramId)
+  const week = trainingWeek(scheduleFor(program, progress))
+  if (week === deloadWeek) return { error: 'You are already on the deload week.' }
 
   await setCurrentWeek(user.id, program.id, deloadWeek)
   refreshProgramViews()

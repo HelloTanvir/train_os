@@ -16,6 +16,7 @@ import {
 } from '@/lib/db/sessions-write'
 import { findLowerFatigueVariant } from '@/lib/program/adjust'
 import { autoregulate } from '@/lib/program/autoregulation'
+import { isWeekStarted, scheduleFor, trainingWeek } from '@/lib/program/schedule'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { BUDGETED_MUSCLES } from '@/lib/validation/domain'
 import {
@@ -155,6 +156,10 @@ export async function finishSessionAction(
  * The sessions already completed are not touched. They record work the user did, and a
  * decision about what to do next is not a claim that the last few days did not happen; the
  * alternative would remove real sets from the e1RM chart and the personal bests.
+ *
+ * A week with nothing trained or dropped in it is refused: it is already clean, and dropping
+ * it would skip a whole week of the block. That also makes a second tap harmless, because the
+ * first one lands the user on exactly such a week.
  */
 export async function restartWeekAction(): Promise<SessionActionResult> {
   const user = await requireUser()
@@ -162,17 +167,23 @@ export async function restartWeekAction(): Promise<SessionActionResult> {
   if (!program) return { error: 'There is no active block to restart.' }
 
   const progress = await getProgramProgress(user.id, program.rootProgramId)
+  const schedule = scheduleFor(program, progress)
+  const week = trainingWeek(schedule)
+  if (!isWeekStarted(schedule, week)) {
+    return { error: 'This week has not started yet, so it is already clean.' }
+  }
+
   const settled = new Set(
     [...progress.completed, ...progress.skipped]
-      .filter((entry) => entry.weekIndex === program.currentWeek)
+      .filter((entry) => entry.weekIndex === week)
       .map((entry) => entry.dayIndex),
   )
 
   const outstanding = program.days.filter((day) => !settled.has(day.dayIndex))
-  if (outstanding.length === 0) return { error: 'This week is already finished.' }
+  if (outstanding.length === 0) return { error: 'This block is already finished.' }
 
   await db().skippedDay.createMany({
-    data: outstanding.map((day) => ({ programDayId: day.id, weekIndex: program.currentWeek })),
+    data: outstanding.map((day) => ({ programDayId: day.id, weekIndex: week })),
     skipDuplicates: true,
   })
 

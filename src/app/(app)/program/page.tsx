@@ -10,7 +10,7 @@ import { WeekView } from '@/components/program/week-view'
 import { requireUser } from '@/lib/auth/guards'
 import { getActiveProgram, getMuscleBudgets, getProgrammableCatalogue } from '@/lib/db/programs'
 import { weekPrescription } from '@/lib/program/progression'
-import { nextScheduledSession } from '@/lib/program/schedule'
+import { nextScheduledSession, scheduleFor, trainingWeek } from '@/lib/program/schedule'
 import { getProgramProgress } from '@/lib/db/sessions'
 import { DEFAULT_CONSTRAINTS } from '@/lib/program/defaults'
 
@@ -41,27 +41,24 @@ export default async function ProgramPage() {
     )
   }
 
-  const week = weekPrescription(program.currentWeek)
   const report = program.report
 
   // Which day is next, so the week list can mark it. Without it every row rendered
   // identically and the page could not answer the question it exists to answer.
   const progress = await getProgramProgress(user.id, program.rootProgramId)
-  const next = nextScheduledSession({
-    days: program.days.map((day) => ({ programDayId: day.id, dayIndex: day.dayIndex })),
-    weeks: program.weeks,
-    currentWeek: program.currentWeek,
-    ...progress,
-  })
+  const schedule = scheduleFor(program, progress)
+  const next = nextScheduledSession(schedule)
+  const currentWeek = trainingWeek(schedule)
+  const week = weekPrescription(currentWeek)
 
   return (
     <>
       <AppHeader
-        eyebrow={`Week ${program.currentWeek} of ${program.weeks} · ${week.label}`}
+        eyebrow={`Week ${currentWeek} of ${program.weeks} · ${week.label}`}
         title="Program"
         action={
           <>
-            <ChangeProgramSheet currentWeek={program.currentWeek} totalWeeks={program.weeks} />
+            <ChangeProgramSheet currentWeek={currentWeek} totalWeeks={program.weeks} />
             <AccountSheet {...user} />
           </>
         }
@@ -70,7 +67,7 @@ export default async function ProgramPage() {
       <div className="mt-4">
         <Card>
           <CardLabel>{program.name}</CardLabel>
-          <WeekStrip currentWeek={program.currentWeek} />
+          <WeekStrip currentWeek={currentWeek} />
           <p className="text-faint text-[11px] leading-[1.5]">
             Load stays, effort climbs. Week {program.weeks} halves the volume, then the next block
             rotates accessories.
