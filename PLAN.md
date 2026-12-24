@@ -495,3 +495,17 @@ queue read as "Saved", and finishing closed the session with nothing in it. `que
 whatever storage refuses in memory, so the drain sends it, and the badge says "Not saved · keep
 this open" when a send fails with no copy on the phone. Such a set is still lost if the page is
 closed before it sends; nothing on the device can prevent that.
+
+### 2026-12-24 — Joint-pain swaps step down one level
+
+A swap took the cheapest lift there was, so a bench press became a flye at 4×5–8. The squat was
+worse for a different reason: a bodyweight squat and a hack squat cost the same, and slug order
+broke the tie. A swap now takes the nearest cheaper level that has a lift trained in the slot's
+reps, and breaks ties by loadable before bodyweight, curated before imported, then closest rep
+range. Some anchors that used to become a flye now stay, with the advice to skip them.
+
+Stepping one level means a second swap is possible, which a retried finish would have taken. The
+swap now only touches an anchor the reporting session actually trained.
+
+What it does not do is know which joint hurts. The feedback does not ask and the library has no
+joint data, so with only a barbell and bodyweight a bench press still becomes a weighted dip.

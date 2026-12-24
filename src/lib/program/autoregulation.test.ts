@@ -91,7 +91,7 @@ describe('describeVerdict', () => {
     it('promises no swap when nothing gentler exists', () => {
       const text = pain([{ from: 'Back extension', to: null }])
       expect(text).toBe(
-        'Volume holds next Upper A. Back extension stays, because your equipment has no gentler lift for the same muscle. Joint pain is a stop sign, so skip it if it still hurts.',
+        'Volume holds next Upper A. Back extension stays, because your equipment has no gentler lift for the same muscle at these reps. Joint pain is a stop sign, so skip it if it still hurts.',
       )
     })
 

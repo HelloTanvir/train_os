@@ -89,7 +89,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const position = { dayIndex, weekIndex: session.weekIndex }
   const [adjustments, jointPainSwap] = await Promise.all([
     getVolumeAdjustments(user.id, rootProgramId, position),
-    findJointPainSwap(user.id, { rootProgramId, ...position }),
+    findJointPainSwap(user.id, { rootProgramId, ...position, exerciseIds }),
   ])
   const week = effectiveDay(session.programDay, session.weekIndex, adjustments)
 

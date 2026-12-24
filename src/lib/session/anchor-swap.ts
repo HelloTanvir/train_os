@@ -1,5 +1,5 @@
 import 'server-only'
-import { getActiveProgram, getProgrammableCatalogue, type StoredProgram } from '@/lib/db/programs'
+import { getActiveProgram, getSwapCandidates, type StoredProgram } from '@/lib/db/programs'
 import { saveProgram } from '@/lib/db/programs-write'
 import { planAnchorSwaps, type AnchorSwap } from '@/lib/program/adjust'
 import type { Split } from '@/lib/validation/domain'
@@ -9,6 +9,8 @@ export interface SessionPosition {
   rootProgramId: string
   dayIndex: number
   weekIndex: number
+  /** What the session trained, so a lift replaced since is not blamed for its pain. */
+  exerciseIds: readonly string[]
 }
 
 export interface JointPainSwap {
@@ -23,22 +25,23 @@ export interface JointPainSwap {
  * Read by the session page to say what will happen and by the finish action to do it. Null
  * when there is no later session to change: the block is on its last week, or the session was
  * left over from an earlier block and says nothing about the same position in this one.
+ *
+ * An anchor the session did not train is left out. Finishing can be retried after the swap has
+ * landed, and without this each retry would step the replacement down again.
  */
 export async function findJointPainSwap(
   userId: string,
-  { rootProgramId, dayIndex, weekIndex }: SessionPosition,
+  { rootProgramId, dayIndex, weekIndex, exerciseIds }: SessionPosition,
 ): Promise<JointPainSwap | null> {
-  const [program, catalogue] = await Promise.all([
-    getActiveProgram(userId),
-    getProgrammableCatalogue(),
-  ])
+  const [program, catalogue] = await Promise.all([getActiveProgram(userId), getSwapCandidates()])
   if (!program || program.rootProgramId !== rootProgramId || weekIndex >= program.weeks) return null
 
   const day = program.days.find((entry) => entry.dayIndex === dayIndex)
   if (!day) return null
 
   const equipment = new Set(program.constraints.availableEquipment)
-  return { program, dayIndex, anchors: planAnchorSwaps(day.slots, catalogue, equipment) }
+  const trained = day.slots.filter((slot) => exerciseIds.includes(slot.exercise.id))
+  return { program, dayIndex, anchors: planAnchorSwaps(trained, catalogue, equipment) }
 }
 
 /**
