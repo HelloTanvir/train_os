@@ -3,7 +3,7 @@ import { composeWeek, MAX_SETS_PER_SLOT, MIN_SETS_PER_SLOT } from './compose'
 import { applyVolumeAdjustments, findLowerFatigueVariant } from './adjust'
 import { SPLIT_BY_DAYS } from './templates'
 import { fullCatalogue, selectionOptions } from '@test/fixtures/catalogue'
-import { PROGRAMMABLE_EQUIPMENT } from '@/lib/validation/domain'
+import { PROGRAMMABLE_EQUIPMENT, type Equipment } from '@/lib/validation/domain'
 
 const pushDay = () => {
   const { days } = composeWeek(SPLIT_BY_DAYS[6].days, fullCatalogue(), selectionOptions())
@@ -97,35 +97,81 @@ function total(
     .reduce((sum, slot) => sum + slot.targetSets, 0)
 }
 
+const catalogue = fullCatalogue()
+const everything = new Set(PROGRAMMABLE_EQUIPMENT)
+type Candidate = (typeof catalogue)[number]
+
+function lift(slug: string): Candidate {
+  const found = catalogue.find((exercise) => exercise.slug === slug)
+  if (!found) throw new Error(`No exercise ${slug}`)
+  return found
+}
+
+/** What replaces a lift in an anchor slot. */
+function variantOf(
+  exercise: Candidate,
+  { from = catalogue, equipment = everything as ReadonlySet<Equipment> } = {},
+) {
+  return findLowerFatigueVariant({ exercise, repRangeLow: 5, repRangeHigh: 8 }, from, equipment)
+}
+
 describe('findLowerFatigueVariant', () => {
-  const catalogue = fullCatalogue()
-  const equipment = new Set(PROGRAMMABLE_EQUIPMENT)
+  it('steps down one level at a time', () => {
+    const first = variantOf(lift('barbell-bench-press'))
+    expect(first?.slug).toBe('dumbbell-bench-press')
+    expect(variantOf(first!)?.slug).toBe('machine-chest-press')
+  })
 
-  it('finds something gentler in the same pattern', () => {
-    const squat = catalogue.find((exercise) => exercise.slug === 'barbell-back-squat')
-    const gentler = findLowerFatigueVariant(squat!, catalogue, equipment)
-
-    expect(gentler).not.toBeNull()
-    expect(gentler?.movementPattern).toBe('SQUAT')
-    expect(gentler!.fatigueCost).toBeLessThan(squat!.fatigueCost)
+  it('skips a level the equipment cannot fill', () => {
+    const equipment = new Set<Equipment>(['BARBELL', 'MACHINE'])
+    expect(variantOf(lift('barbell-bench-press'), { equipment })?.slug).toBe('machine-chest-press')
   })
 
   it('returns nothing rather than swapping for the sake of it', () => {
-    const alreadyCheapest = catalogue.find((exercise) => exercise.slug === 'leg-extension')
-    expect(findLowerFatigueVariant(alreadyCheapest!, catalogue, equipment)).toBeNull()
+    expect(variantOf(lift('leg-extension'))).toBeNull()
   })
 
   it('respects the equipment the user actually has', () => {
-    const squat = catalogue.find((exercise) => exercise.slug === 'barbell-back-squat')
-    const gentler = findLowerFatigueVariant(squat!, catalogue, new Set(['BARBELL']))
-    expect(gentler).toBeNull()
+    const equipment = new Set<Equipment>(['BARBELL'])
+    expect(variantOf(lift('barbell-back-squat'), { equipment })).toBeNull()
+  })
+
+  it('keeps the lift when all that is left is a flye the slot would load for five reps', () => {
+    expect(lift('low-to-high-cable-fly').fatigueCost).toBeLessThan(
+      lift('incline-dumbbell-press').fatigueCost,
+    )
+    expect(variantOf(lift('incline-dumbbell-press'))).toBeNull()
+  })
+
+  it('takes a bodyweight lift only when nothing loadable is as gentle', () => {
+    const bodyweight = {
+      ...lift('hack-squat'),
+      id: 'air',
+      slug: 'air-squat',
+      equipment: 'BODYWEIGHT' as const,
+    }
+    const from = [...catalogue, bodyweight]
+    expect(variantOf(lift('barbell-back-squat'), { from })?.slug).toBe('hack-squat')
+
+    const equipment = new Set<Equipment>(['BARBELL', 'BODYWEIGHT'])
+    expect(variantOf(lift('barbell-back-squat'), { from, equipment })?.slug).toBe('air-squat')
+  })
+
+  it('prefers a curated lift to an imported one, however well its reps fit', () => {
+    const imported = {
+      ...lift('hack-squat'),
+      id: 'imported',
+      slug: 'a-squat',
+      source: 'IMPORTED' as const,
+      defaultRepLow: 5,
+      defaultRepHigh: 8,
+    }
+    const from = [...catalogue, imported]
+    expect(variantOf(lift('barbell-back-squat'), { from })?.slug).toBe('hack-squat')
   })
 })
 
 describe('findLowerFatigueVariant and the muscle it targets', () => {
-  const catalogue = fullCatalogue()
-  const equipment = new Set(PROGRAMMABLE_EQUIPMENT)
-
   /**
    * HINGE alone spans a Romanian deadlift (hamstrings), a conventional deadlift (back) and a
    * back extension (glutes). Matching on pattern only turned a sore-kneed lifter's four
@@ -134,7 +180,7 @@ describe('findLowerFatigueVariant and the muscle it targets', () => {
    */
   it('never swaps a lift for one that trains a different muscle', () => {
     for (const exercise of catalogue) {
-      const gentler = findLowerFatigueVariant(exercise, catalogue, equipment)
+      const gentler = variantOf(exercise)
       if (!gentler) continue
       expect({ slug: exercise.slug, muscle: gentler.primaryMuscle }).toEqual({
         slug: exercise.slug,
@@ -144,8 +190,7 @@ describe('findLowerFatigueVariant and the muscle it targets', () => {
   })
 
   it('leaves the Romanian deadlift on the hamstrings', () => {
-    const rdl = catalogue.find((exercise) => exercise.slug === 'romanian-deadlift')
-    const gentler = findLowerFatigueVariant(rdl!, catalogue, equipment)
+    const gentler = variantOf(lift('romanian-deadlift'))
 
     expect(gentler?.primaryMuscle).toBe('HAMSTRINGS')
     expect(gentler?.slug).not.toBe('back-extension')

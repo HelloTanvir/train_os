@@ -8,7 +8,7 @@ import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
 import type { SessionFeedbackInput } from '@/lib/validation/session'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { finishSessionAction } from './actions'
-import { findJointPainSwap } from './anchor-swap'
+import { findJointPainSwap, type SessionPosition } from './anchor-swap'
 
 // The real actions against the real database; only the request around them is stubbed.
 const caller = vi.hoisted(() => ({ id: '' }))
@@ -49,10 +49,16 @@ async function weekTwoSets(dayIndex: number) {
   }
 }
 
+/** A session on the active program's day, as the swap looks it up. */
+async function position(dayIndex: number, weekIndex = 1): Promise<SessionPosition> {
+  const { rootProgramId, days } = await activeProgram()
+  const exerciseIds = days[dayIndex]!.slots.map((slot) => slot.exercise.id)
+  return { rootProgramId, dayIndex, weekIndex, exerciseIds }
+}
+
 /** The anchors the finish sheet says the day will have after a joint-pain report. */
 async function promisedAnchorIds(dayIndex: number): Promise<string[]> {
-  const { rootProgramId } = await activeProgram()
-  const swap = await findJointPainSwap(caller.id, { rootProgramId, dayIndex, weekIndex: 1 })
+  const swap = await findJointPainSwap(caller.id, await position(dayIndex))
   return swap!.anchors.map(({ from, to }) => (to ?? from).id)
 }
 
@@ -60,6 +66,11 @@ function anchorIds(program: StoredProgram, dayIndex: number): string[] {
   return program.days[dayIndex]!.slots.filter((slot) => slot.role === 'ANCHOR').map(
     (slot) => slot.exercise.id,
   )
+}
+
+async function anchorSlugs(dayIndex: number): Promise<string[]> {
+  const day = (await activeProgram()).days[dayIndex]!
+  return day.slots.filter((slot) => slot.role === 'ANCHOR').map((slot) => slot.exercise.slug)
 }
 
 describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () => {
@@ -142,13 +153,30 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
   })
 
   it('does not swap twice when a joint-pain finish is retried', async () => {
-    const sessionId = await openSession(1)
+    // Upper A: its barbell row still has a gentler lift to fall to after the first swap.
+    const sessionId = await openSession(0)
     await finish(sessionId, PAIN)
     const swapped = await activeProgram()
 
     await finish(sessionId, PAIN)
 
     expect((await activeProgram()).id).toBe(swapped.id)
+  })
+
+  it('steps down again when the replacement hurts too', async () => {
+    expect(await anchorSlugs(0)).toEqual(['dumbbell-bench-press', 'barbell-row'])
+
+    await finish(await openSession(0), PAIN)
+    expect(await anchorSlugs(0)).toEqual(['machine-chest-press', 'single-arm-dumbbell-row'])
+
+    await finish(await openSession(0, 2), PAIN)
+    expect(await anchorSlugs(0)).toEqual(['machine-chest-press', 'chest-supported-row'])
+  })
+
+  it('steps a barbell squat down to a hack squat, not a bodyweight one', async () => {
+    expect(await anchorSlugs(1)).toEqual(['barbell-back-squat'])
+    await finish(await openSession(1), PAIN)
+    expect(await anchorSlugs(1)).toEqual(['hack-squat'])
   })
 
   it('does to every day exactly what the finish sheet said it would', async () => {
@@ -161,11 +189,7 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
 
   it('finds no swap for the back extension, and leaves the block alone', async () => {
     const before = await activeProgram()
-    const swap = await findJointPainSwap(caller.id, {
-      rootProgramId: before.rootProgramId,
-      dayIndex: 3,
-      weekIndex: 1,
-    })
+    const swap = await findJointPainSwap(caller.id, await position(3))
     expect(swap?.anchors.map(({ to }) => to)).toEqual([null])
 
     await finish(await openSession(3), PAIN)
@@ -175,8 +199,7 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
 
   it('swaps nothing in the last week, when the day does not come round again', async () => {
     const before = await activeProgram()
-    const position = { rootProgramId: before.rootProgramId, dayIndex: 1, weekIndex: before.weeks }
-    expect(await findJointPainSwap(caller.id, position)).toBeNull()
+    expect(await findJointPainSwap(caller.id, await position(1, before.weeks))).toBeNull()
 
     await finish(await openSession(1, before.weeks), PAIN)
 

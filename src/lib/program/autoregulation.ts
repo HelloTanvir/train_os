@@ -127,7 +127,7 @@ function describeJointPain(dayName: string, anchorSwaps: readonly NamedAnchorSwa
 
   const one = kept.length === 1
   sentences.push(
-    `${kept.join(' and ')} ${one ? 'stays' : 'stay'}, because your equipment has no gentler lift for the same muscle.`,
+    `${kept.join(' and ')} ${one ? 'stays' : 'stay'}, because your equipment has no gentler lift for the same muscle at these reps.`,
     `Joint pain is a stop sign, so skip ${one ? 'it' : 'them'} if it still hurts.`,
   )
   return sentences.join(' ')

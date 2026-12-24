@@ -1,11 +1,30 @@
 import 'server-only'
 import { DEFAULT_MUSCLE_BUDGETS, type MuscleBudget } from '@/lib/program/budget'
-import type { CatalogueExercise } from '@/lib/program/catalogue'
+import type { CatalogueExercise, SwapCandidate } from '@/lib/program/catalogue'
 import type { Constraints } from '@/lib/program/constraints'
 import { constraintsSchema } from '@/lib/program/constraints'
 import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
 import { parseProgramReport, type ProgramReport } from '@/lib/validation/program-report'
 import { db } from './client'
+
+const PROGRAMMABLE = {
+  status: 'PUBLISHED',
+  isProgrammable: true,
+  movementPattern: { not: null },
+} as const
+
+const CATALOGUE_SELECT = {
+  id: true,
+  slug: true,
+  name: true,
+  movementPattern: true,
+  primaryMuscle: true,
+  secondaryMuscles: true,
+  equipment: true,
+  fatigueCost: true,
+  isUnilateral: true,
+  isStretchBiased: true,
+} as const
 
 /**
  * Everything the engine may select from: published, programmable, and nothing else.
@@ -15,20 +34,21 @@ import { db } from './client'
  */
 export async function getProgrammableCatalogue(): Promise<CatalogueExercise[]> {
   const rows = await db().exercise.findMany({
-    where: { status: 'PUBLISHED', isProgrammable: true, movementPattern: { not: null } },
+    where: PROGRAMMABLE,
     orderBy: [{ source: 'asc' }, { slug: 'asc' }],
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      movementPattern: true,
-      primaryMuscle: true,
-      secondaryMuscles: true,
-      equipment: true,
-      fatigueCost: true,
-      isUnilateral: true,
-      isStretchBiased: true,
-    },
+    select: CATALOGUE_SELECT,
+  })
+
+  return rows.flatMap((row) =>
+    row.movementPattern ? [{ ...row, movementPattern: row.movementPattern }] : [],
+  )
+}
+
+/** The same exercises, with what a joint-pain swap needs to choose between them. */
+export async function getSwapCandidates(): Promise<SwapCandidate[]> {
+  const rows = await db().exercise.findMany({
+    where: PROGRAMMABLE,
+    select: { ...CATALOGUE_SELECT, defaultRepLow: true, defaultRepHigh: true, source: true },
   })
 
   return rows.flatMap((row) =>

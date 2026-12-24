@@ -1,5 +1,5 @@
 import { loadCoreExercises } from '../../prisma/seed/content/load'
-import type { CatalogueExercise } from '@/lib/program/catalogue'
+import type { SwapCandidate } from '@/lib/program/catalogue'
 import type { SelectionOptions } from '@/lib/program/select'
 import type { Equipment } from '@/lib/validation/domain'
 import { PROGRAMMABLE_EQUIPMENT } from '@/lib/validation/domain'
@@ -12,7 +12,7 @@ import { PROGRAMMABLE_EQUIPMENT } from '@/lib/validation/domain'
  * engine's quality floor does not depend on a third-party dataset. Edge cases are produced
  * by narrowing this catalogue, not by inventing a different one.
  */
-const CORE = (await loadCoreExercises()).map((exercise): CatalogueExercise => ({
+const CORE = (await loadCoreExercises()).map((exercise): SwapCandidate => ({
   id: exercise.slug,
   slug: exercise.slug,
   name: exercise.name,
@@ -23,13 +23,16 @@ const CORE = (await loadCoreExercises()).map((exercise): CatalogueExercise => ({
   fatigueCost: exercise.fatigueCost,
   isUnilateral: exercise.isUnilateral,
   isStretchBiased: exercise.isStretchBiased,
+  defaultRepLow: exercise.defaultRepRange.low,
+  defaultRepHigh: exercise.defaultRepRange.high,
+  source: 'CORE',
 }))
 
-export function fullCatalogue(): CatalogueExercise[] {
+export function fullCatalogue(): SwapCandidate[] {
   return CORE.map((exercise) => ({ ...exercise }))
 }
 
-export function catalogueWithout(equipment: readonly Equipment[]): CatalogueExercise[] {
+export function catalogueWithout(equipment: readonly Equipment[]): SwapCandidate[] {
   const excluded = new Set(equipment)
   return fullCatalogue().filter((exercise) => !excluded.has(exercise.equipment))
 }

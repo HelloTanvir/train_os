@@ -111,7 +111,9 @@ export async function finishSessionAction(
         select: {
           dayIndex: true,
           program: { select: { id: true, rootProgramId: true } },
-          slots: { select: { role: true, exercise: { select: { primaryMuscle: true } } } },
+          slots: {
+            select: { role: true, exercise: { select: { id: true, primaryMuscle: true } } },
+          },
         },
       },
     },
@@ -134,11 +136,12 @@ export async function finishSessionAction(
   await finishSession(user.id, sessionId, parsed.data, adjustments)
 
   if (verdict.volumeHeld) {
-    const { dayIndex, program } = session.programDay
+    const { dayIndex, program, slots } = session.programDay
     const swap = await findJointPainSwap(user.id, {
       rootProgramId: program.rootProgramId ?? program.id,
       dayIndex,
       weekIndex: session.weekIndex,
+      exerciseIds: slots.map((slot) => slot.exercise.id),
     })
     if (swap) await swapDayAnchors(user.id, swap)
   }

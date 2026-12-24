@@ -154,9 +154,11 @@ reaches the top of the rep range at the target effort, the load goes up and the 
 
 **Autoregulation.** Four taps after a session become a set-count change for the muscles trained
 that day, clamped to ±2. Joint pain _overrides_ rather than outweighs: volume holds and the
-day's anchors are swapped for lower-fatigue variants, and one with no gentler variant stays and
-the finish sheet says so. A rule that merely weighs pain heavily
-will eventually find a combination of answers that outvotes it.
+day's anchors step down one level of fatigue cost, to a lift for the same muscle that suits the
+slot's reps. Pain reported again steps down again; an anchor with nothing gentler stays, and the
+finish sheet says so. The library records fatigue, not joint stress, so a gentler lift is a less
+tiring one and not a promise about the joint. A rule that merely weighs pain heavily will
+eventually find a combination of answers that outvotes it.
 
 **Missed sessions.** One is noise, and the banner says so. Three in a row offers to drop what is
 left of a week already under way; a week not yet started is left whole. More than two weeks away

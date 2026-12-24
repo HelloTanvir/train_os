@@ -1,5 +1,5 @@
 import type { BudgetedMuscle } from '@/lib/validation/domain'
-import type { CatalogueExercise } from './catalogue'
+import type { CatalogueExercise, SwapCandidate } from './catalogue'
 import type { SlotRole } from '@/lib/validation/domain'
 import {
   MAX_DIRECT_SETS_PER_MUSCLE_PER_SESSION,
@@ -84,6 +84,13 @@ function directSets(
     .reduce((total, slot) => total + slot.targetSets, 0)
 }
 
+/** What choosing a replacement for a slot depends on. */
+export interface SwappableSlot {
+  repRangeLow: number
+  repRangeHigh: number
+  exercise: CatalogueExercise
+}
+
 /**
  * A gentler exercise for the same slot, for when §7.9 reports real joint pain.
  *
@@ -95,14 +102,23 @@ function directSets(
  * four glute sets — while the carried-over ledger went on reporting hamstrings at target. A
  * swap for joint pain is meant to change how a muscle is trained, not which one.
  *
+ * It steps down to the nearest cheaper level that has a lift, not to the cheapest, so a bench
+ * press becomes a dumbbell press and only a second report makes it a machine press. The lift
+ * must be one that is trained in the slot's rep range: the slot keeps its 5–8, and a flye is
+ * not something to load for five.
+ *
+ * Fatigue is not joint stress, and the library records only the first. This finds a lift that
+ * asks less of the user overall; it cannot promise one that spares the joint that hurt.
+ *
  * Returns null when there is nothing gentler, which is honest: the alternative is swapping
  * for the sake of swapping and calling it a fix.
  */
 export function findLowerFatigueVariant(
-  current: CatalogueExercise,
-  catalogue: readonly CatalogueExercise[],
+  slot: SwappableSlot,
+  catalogue: readonly SwapCandidate[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
-): CatalogueExercise | null {
+): SwapCandidate | null {
+  const current = slot.exercise
   const gentler = catalogue
     .filter(
       (candidate) =>
@@ -110,11 +126,30 @@ export function findLowerFatigueVariant(
         candidate.movementPattern === current.movementPattern &&
         candidate.primaryMuscle === current.primaryMuscle &&
         candidate.fatigueCost < current.fatigueCost &&
+        candidate.defaultRepLow <= slot.repRangeHigh &&
+        candidate.defaultRepHigh >= slot.repRangeLow &&
         availableEquipment.has(candidate.equipment),
     )
-    .sort((a, b) => a.fatigueCost - b.fatigueCost || (a.slug < b.slug ? -1 : 1))
+    .sort(
+      (a, b) =>
+        b.fatigueCost - a.fatigueCost ||
+        // Cost ties are common, and slug order alone put a bodyweight squat ahead of a hack
+        // squat: a lift that cannot be loaded for the slot goes last, then an uncurated one.
+        Number(a.equipment === 'BODYWEIGHT') - Number(b.equipment === 'BODYWEIGHT') ||
+        Number(a.source === 'IMPORTED') - Number(b.source === 'IMPORTED') ||
+        repRangeGap(a, slot) - repRangeGap(b, slot) ||
+        (a.slug < b.slug ? -1 : 1),
+    )
 
   return gentler[0] ?? null
+}
+
+/** How far a lift's usual rep range sits from the one the slot prescribes. */
+function repRangeGap(candidate: SwapCandidate, slot: SwappableSlot): number {
+  return (
+    Math.abs(candidate.defaultRepLow - slot.repRangeLow) +
+    Math.abs(candidate.defaultRepHigh - slot.repRangeHigh)
+  )
 }
 
 /** What joint pain does to one anchor. `to` is null when nothing gentler exists. */
@@ -132,8 +167,8 @@ export interface AnchorSwap {
  * the server then finds it has no lift for.
  */
 export function planAnchorSwaps(
-  slots: readonly { order: number; role: SlotRole; exercise: CatalogueExercise }[],
-  catalogue: readonly CatalogueExercise[],
+  slots: readonly (SwappableSlot & { order: number; role: SlotRole })[],
+  catalogue: readonly SwapCandidate[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
 ): AnchorSwap[] {
   return slots
@@ -141,6 +176,6 @@ export function planAnchorSwaps(
     .map((slot) => ({
       order: slot.order,
       from: slot.exercise,
-      to: findLowerFatigueVariant(slot.exercise, catalogue, availableEquipment),
+      to: findLowerFatigueVariant(slot, catalogue, availableEquipment),
     }))
 }
