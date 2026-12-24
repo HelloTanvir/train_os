@@ -1,5 +1,6 @@
 import 'server-only'
 import { z } from 'zod'
+import type { DayOccurrence } from '@/lib/program/schedule'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { db } from './client'
 import { E1RM_SQL } from './e1rm-sql'
@@ -130,6 +131,11 @@ export async function getLastSessionDate(userId: string): Promise<Date | null> {
   return row?.startedAt ?? null
 }
 
+/** Every program in one block's lineage, scoped to its owner. */
+export function programLineage(userId: string, rootProgramId: string) {
+  return { OR: [{ id: rootProgramId }, { rootProgramId }], userId }
+}
+
 /**
  * What has already been done in this block, keyed by the day's position in the week.
  *
@@ -146,10 +152,7 @@ export async function getProgramProgress(
   completed: { dayIndex: number; weekIndex: number }[]
   skipped: { dayIndex: number; weekIndex: number }[]
 }> {
-  const lineage = {
-    OR: [{ id: rootProgramId }, { rootProgramId }],
-    userId,
-  }
+  const lineage = programLineage(userId, rootProgramId)
 
   const [completed, skipped] = await Promise.all([
     db().session.findMany({
@@ -186,13 +189,22 @@ export async function getProgramProgress(
  * occurrence, and each session produces a fresh one, so the plan is the baseline every time.
  * Letting deltas stand would compound: a run of easy sessions would ratchet volume up two
  * sets a week with nothing pulling it back, which is how a program stops being recoverable.
+ *
+ * Keyed by the day's position across the lineage, for the reason getProgramProgress is: a
+ * mid-block swap gives every day a new id, and an id-keyed read forgot every set change the
+ * user had already earned. Oldest first, so the newest row wins if a muscle has two.
  */
 export async function getVolumeAdjustments(
-  programDayId: string,
-  weekIndex: number,
+  userId: string,
+  rootProgramId: string,
+  { dayIndex, weekIndex }: DayOccurrence,
 ): Promise<Map<BudgetedMuscle, number>> {
   const rows = await db().volumeAdjustment.findMany({
-    where: { programDayId, weekIndex },
+    where: {
+      weekIndex,
+      programDay: { dayIndex, program: programLineage(userId, rootProgramId) },
+    },
+    orderBy: { createdAt: 'asc' },
     select: { muscle: true, setDelta: true },
   })
 

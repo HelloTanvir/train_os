@@ -18,7 +18,8 @@ import type { Split } from '@/lib/validation/domain'
 export async function swapDayAnchors(input: {
   userId: string
   program: StoredProgram
-  programDayId: string
+  /** Position, not id: the session may have been opened under an earlier program of this block. */
+  dayIndex: number
   catalogue: readonly CatalogueExercise[]
   findVariant: (
     current: CatalogueExercise,
@@ -35,7 +36,7 @@ export async function swapDayAnchors(input: {
     dayIndex: day.dayIndex,
     name: day.name,
     slots: day.slots.map((slot) => {
-      const shouldSwap = day.id === input.programDayId && slot.role === 'ANCHOR'
+      const shouldSwap = day.dayIndex === input.dayIndex && slot.role === 'ANCHOR'
       const replacement = shouldSwap ? input.findVariant(slot.exercise, catalogue, equipment) : null
 
       if (replacement) swapped += 1

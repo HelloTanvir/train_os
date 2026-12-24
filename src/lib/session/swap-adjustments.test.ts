@@ -1,0 +1,169 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '@/lib/db/client'
+import { getActiveProgram, type StoredProgram } from '@/lib/db/programs'
+import { getVolumeAdjustments } from '@/lib/db/sessions'
+import { startSession } from '@/lib/db/sessions-write'
+import { swapAccessoriesAction } from '@/lib/program/actions'
+import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
+import type { SessionFeedbackInput } from '@/lib/validation/session'
+import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
+import { finishSessionAction } from './actions'
+
+// The real actions against the real database; only the request around them is stubbed.
+const caller = vi.hoisted(() => ({ id: '' }))
+vi.mock('@/lib/auth/guards', () => ({ requireUser: async () => caller }))
+vi.mock('next/cache', () => ({ revalidatePath: () => undefined }))
+
+const hasDatabase = Boolean(process.env.DATABASE_URL)
+
+const EASY: SessionFeedbackInput = { pump: 0, soreness: 0, jointPain: 0, workload: 0 }
+const PAIN: SessionFeedbackInput = { ...EASY, jointPain: 2 }
+
+async function activeProgram(): Promise<StoredProgram> {
+  const program = await getActiveProgram(caller.id)
+  if (!program) throw new Error('Expected an active program.')
+  return program
+}
+
+async function openSession(dayIndex: number): Promise<string> {
+  const program = await activeProgram()
+  return startSession(caller.id, program.days[dayIndex]!.id, 1)
+}
+
+async function finish(sessionId: string, feedback: SessionFeedbackInput): Promise<void> {
+  expect(await finishSessionAction(sessionId, feedback)).toEqual({ error: null })
+}
+
+async function adjustmentsFor(dayIndex: number) {
+  const { rootProgramId } = await activeProgram()
+  return getVolumeAdjustments(caller.id, rootProgramId, { dayIndex, weekIndex: 2 })
+}
+
+/** What Today would ask for in week two, against what the frozen plan says. */
+async function weekTwoSets(dayIndex: number) {
+  const day = (await activeProgram()).days[dayIndex]!
+  return {
+    planned: day.slots.reduce((total, slot) => total + slot.targetSets, 0),
+    effective: effectiveSetCount(effectiveDay(day, 2, await adjustmentsFor(dayIndex))),
+  }
+}
+
+function anchorIds(program: StoredProgram, dayIndex: number): string[] {
+  return program.days[dayIndex]!.slots.filter((slot) => slot.role === 'ANCHOR').map(
+    (slot) => slot.exercise.id,
+  )
+}
+
+describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () => {
+  beforeEach(async () => {
+    await deleteTestUsers()
+    caller.id = (await createTestUser('swapper')).id
+    await giveUserAProgram(caller.id)
+  }, 60_000)
+
+  afterAll(async () => {
+    await deleteTestUsers()
+  })
+
+  it('keeps them when the accessories are swapped', async () => {
+    await finish(await openSession(0), EASY)
+    const before = await activeProgram()
+    const earned = await adjustmentsFor(0)
+    expect(earned.size).toBeGreaterThan(0)
+
+    expect(await swapAccessoriesAction()).toEqual({ error: null })
+
+    expect((await activeProgram()).id).not.toBe(before.id)
+    expect(await adjustmentsFor(0)).toEqual(earned)
+    const sets = await weekTwoSets(0)
+    expect(sets.effective).toBeGreaterThan(sets.planned)
+  })
+
+  it('keeps the other days’ changes when joint pain swaps an anchor, and holds the sore day', async () => {
+    await finish(await openSession(0), EASY)
+    const before = await activeProgram()
+    const earned = await adjustmentsFor(0)
+    const planBefore = await db().programSlot.findMany({
+      where: { programDay: { programId: before.id } },
+      orderBy: { id: 'asc' },
+    })
+
+    await finish(await openSession(1), PAIN)
+
+    const after = await activeProgram()
+    expect(anchorIds(after, 1)).not.toEqual(anchorIds(before, 1))
+    expect(await adjustmentsFor(0)).toEqual(earned)
+    expect((await weekTwoSets(0)).effective).toBeGreaterThan((await weekTwoSets(0)).planned)
+    expect((await adjustmentsFor(1)).size).toBe(0)
+
+    // The program that was replaced is still exactly the one those sessions were done under.
+    const planAfter = await db().programSlot.findMany({
+      where: { programDay: { programId: before.id } },
+      orderBy: { id: 'asc' },
+    })
+    expect(planAfter).toEqual(planBefore)
+  })
+
+  it('counts a session that was open while the accessories were swapped', async () => {
+    const sessionId = await openSession(0)
+    await swapAccessoriesAction()
+    await finish(sessionId, EASY)
+
+    const sets = await weekTwoSets(0)
+    expect(sets.effective).toBeGreaterThan(sets.planned)
+  })
+
+  it('swaps the anchor for pain in a session opened before an accessory swap', async () => {
+    const sessionId = await openSession(1)
+    await swapAccessoriesAction()
+    const before = await activeProgram()
+
+    await finish(sessionId, PAIN)
+
+    expect(anchorIds(await activeProgram(), 1)).not.toEqual(anchorIds(before, 1))
+  })
+
+  it('lets joint pain withdraw sets the same session had already added', async () => {
+    const sessionId = await openSession(0)
+    await finish(sessionId, EASY)
+    expect((await adjustmentsFor(0)).size).toBeGreaterThan(0)
+
+    await finish(sessionId, PAIN)
+
+    expect((await adjustmentsFor(0)).size).toBe(0)
+  })
+
+  it('does not swap twice when a joint-pain finish is retried', async () => {
+    const sessionId = await openSession(1)
+    await finish(sessionId, PAIN)
+    const swapped = await activeProgram()
+
+    await finish(sessionId, PAIN)
+
+    expect((await activeProgram()).id).toBe(swapped.id)
+  })
+
+  it('starts a new block clean, and leaves it alone when an old session reports pain', async () => {
+    await finish(await openSession(0), EASY)
+    const sessionId = await openSession(1)
+    await giveUserAProgram(caller.id)
+    const fresh = await activeProgram()
+
+    await finish(sessionId, PAIN)
+
+    expect((await activeProgram()).id).toBe(fresh.id)
+    expect((await adjustmentsFor(0)).size).toBe(0)
+  })
+
+  it('never reads another user’s changes', async () => {
+    await finish(await openSession(0), EASY)
+    const { rootProgramId } = await activeProgram()
+    const stranger = await createTestUser('swap-stranger')
+
+    const read = await getVolumeAdjustments(stranger.id, rootProgramId, {
+      dayIndex: 0,
+      weekIndex: 2,
+    })
+    expect(read.size).toBe(0)
+  })
+})

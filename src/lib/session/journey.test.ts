@@ -130,12 +130,13 @@ describe.skipIf(!hasDatabase).sequential('a block from start to adjustment', () 
 
   it('adjusts the week it was written for and no other', async () => {
     const program = await getActiveProgram(userId)
-    const day = program!.days[0]!
+    const adjustmentsFor = (weekIndex: number) =>
+      getVolumeAdjustments(userId, program!.rootProgramId, { dayIndex: 0, weekIndex })
 
-    expect((await getVolumeAdjustments(day.id, 2)).size).toBeGreaterThan(0)
+    expect((await adjustmentsFor(2)).size).toBeGreaterThan(0)
     // §7.9 adjusts the next occurrence. Each session writes a fresh one, so the frozen plan
     // is the baseline every week rather than something deltas ratchet away from.
-    expect((await getVolumeAdjustments(day.id, 3)).size).toBe(0)
+    expect((await adjustmentsFor(3)).size).toBe(0)
   })
 
   it('applies those adjustments without touching the frozen plan', async () => {

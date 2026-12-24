@@ -70,7 +70,7 @@ export default async function TodayPage() {
   // What this week asks for, not what the frozen block says: autoregulation first, then the
   // deload. Rendering targetSets directly meant the deload week prescribed exactly as much
   // work as the hardest week of the block.
-  const adjustments = await getVolumeAdjustments(day.id, next.weekIndex)
+  const adjustments = await getVolumeAdjustments(user.id, program.rootProgramId, next)
   const today = effectiveDay(day, next.weekIndex, adjustments)
   const totalSets = effectiveSetCount(today)
   const paired = day.slots.find((slot) => slot.supersetGroup)
