@@ -1,7 +1,9 @@
 import 'server-only'
 import { isUniqueViolation } from './errors'
 import type { SessionFeedbackInput, SetLogInput } from '@/lib/validation/session'
+import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { db } from './client'
+import { programLineage } from './sessions'
 
 /**
  * Opens a session, or hands back the one already open.
@@ -118,6 +120,13 @@ export async function deleteSet(
   await db().setLog.deleteMany({ where: { sessionId, clientId } })
 }
 
+/** What one session's feedback changes for one muscle, at the day's next occurrence. */
+export interface AdjustmentWrite {
+  muscle: BudgetedMuscle
+  setDelta: number
+  reason: string
+}
+
 /**
  * Closes the session and records the feedback and its adjustments in one transaction.
  *
@@ -126,23 +135,31 @@ export async function deleteSet(
  * pool, a serverless timeout — left a COMPLETED session with feedback stored and next week
  * unchanged, and nothing to indicate the adjustment had been lost rather than computed as
  * zero.
+ *
+ * The new adjustments replace whatever the same day and week already had, anywhere in the
+ * block's lineage. Finishing again with joint pain writes none, and leaving the earlier ones
+ * standing would add sets to a day the user has just said hurts.
  */
-export interface AdjustmentWrite {
-  programId: string
-  programDayId: string
-  weekIndex: number
-  muscle: string
-  setDelta: number
-  reason: string
-}
-
 export async function finishSession(
   userId: string,
   sessionId: string,
   feedback: SessionFeedbackInput,
   adjustments: readonly AdjustmentWrite[] = [],
 ): Promise<void> {
-  await assertOwnedSession(userId, sessionId)
+  const session = await db().session.findFirst({
+    where: { id: sessionId, userId },
+    select: {
+      programDayId: true,
+      weekIndex: true,
+      programDay: {
+        select: { dayIndex: true, program: { select: { id: true, rootProgramId: true } } },
+      },
+    },
+  })
+  if (!session) throw new Error('That session does not belong to you.')
+
+  const { dayIndex, program } = session.programDay
+  const nextWeek = session.weekIndex + 1
 
   await db().$transaction(async (tx) => {
     await tx.session.update({
@@ -157,19 +174,25 @@ export async function finishSession(
       select: { id: true },
     })
 
-    for (const adjustment of adjustments) {
-      await tx.volumeAdjustment.upsert({
-        where: {
-          programDayId_weekIndex_muscle: {
-            programDayId: adjustment.programDayId,
-            weekIndex: adjustment.weekIndex,
-            muscle: adjustment.muscle as never,
-          },
+    await tx.volumeAdjustment.deleteMany({
+      where: {
+        weekIndex: nextWeek,
+        programDay: {
+          dayIndex,
+          program: programLineage(userId, program.rootProgramId ?? program.id),
         },
-        create: { ...adjustment, muscle: adjustment.muscle as never, sessionFeedbackId: saved.id },
-        update: { setDelta: adjustment.setDelta, reason: adjustment.reason },
-      })
-    }
+      },
+    })
+
+    await tx.volumeAdjustment.createMany({
+      data: adjustments.map((adjustment) => ({
+        ...adjustment,
+        programId: program.id,
+        programDayId: session.programDayId,
+        weekIndex: nextWeek,
+        sessionFeedbackId: saved.id,
+      })),
+    })
   })
 }
 

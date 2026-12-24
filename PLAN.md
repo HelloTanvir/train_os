@@ -399,6 +399,22 @@ into commits that claim to be green. They were stripped from history with `git f
 and `__*` / `zz*` is now ignored by git, tsconfig, ESLint, Prettier and Vitest alike, so a
 throwaway script cannot fail the build again.
 
+### 2026-12-24 — Adjustments are read by position in the block, not by day id
+
+A mid-block swap writes a new frozen program with new day ids. Adjustments were read by
+`programDayId`, so every set change earned before a joint-pain or accessory swap was still in
+the table and never applied. `getVolumeAdjustments` now matches the block's lineage, `dayIndex`
+and week, which is how `getProgramProgress` already worked. The rows are not copied forward: a
+copy would miss a session that was open during the swap and finished after it.
+
+Finishing a session replaces whatever its day and week already had anywhere in the lineage, so
+finishing again with joint pain withdraws sets added a moment earlier. The anchor swap finds its
+day by position too, and only when the active program belongs to the same block.
+
+The cost: `@@unique([programDayId, weekIndex, muscle])` cannot see across a lineage, so one
+adjustment per position is kept by `finishSession` rather than by a constraint. Re-keying the
+table on (rootProgramId, dayIndex, weekIndex, muscle) would close that, with a backfill.
+
 ---
 
 ## Review pass

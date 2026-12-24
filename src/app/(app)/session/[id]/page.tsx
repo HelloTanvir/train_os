@@ -22,11 +22,11 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       id: true,
       status: true,
       weekIndex: true,
-      programDayId: true,
       programDay: {
         select: {
           name: true,
-          program: { select: { weeks: true } },
+          dayIndex: true,
+          program: { select: { id: true, rootProgramId: true, weeks: true } },
           slots: {
             orderBy: { order: 'asc' },
             select: {
@@ -83,7 +83,11 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   // How many sets this week actually asks for: autoregulation applied, then the deload.
   // The grid is built from that rather than from the frozen plan, or the deload week would
   // hand the user exactly as many rows as the hardest week of the block.
-  const adjustments = await getVolumeAdjustments(session.programDayId, session.weekIndex)
+  const { dayIndex, program } = session.programDay
+  const adjustments = await getVolumeAdjustments(user.id, program.rootProgramId ?? program.id, {
+    dayIndex,
+    weekIndex: session.weekIndex,
+  })
   const week = effectiveDay(session.programDay, session.weekIndex, adjustments)
 
   const targetRir = weekPrescription(session.weekIndex).rirLow

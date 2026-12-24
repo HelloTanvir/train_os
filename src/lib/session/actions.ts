@@ -106,11 +106,10 @@ export async function finishSessionAction(
   const session = await db().session.findFirst({
     where: { id: sessionId, userId: user.id },
     select: {
-      programDayId: true,
-      weekIndex: true,
       programDay: {
         select: {
-          programId: true,
+          dayIndex: true,
+          program: { select: { id: true, rootProgramId: true } },
           slots: { select: { role: true, exercise: { select: { primaryMuscle: true } } } },
         },
       },
@@ -124,9 +123,6 @@ export async function finishSessionAction(
     verdict.volumeHeld || verdict.setDelta === 0
       ? []
       : trainedMuscles(session.programDay.slots).map((muscle) => ({
-          programId: session.programDay.programId,
-          programDayId: session.programDayId,
-          weekIndex: session.weekIndex + 1,
           muscle,
           setDelta: verdict.setDelta,
           reason: verdict.reasons.join(', ') || 'a clean session',
@@ -137,7 +133,8 @@ export async function finishSessionAction(
   await finishSession(user.id, sessionId, parsed.data, adjustments)
 
   if (verdict.volumeHeld) {
-    await swapAnchorsForJointPain(user.id, session.programDayId)
+    const { dayIndex, program } = session.programDay
+    await swapAnchorsForJointPain(user.id, program.rootProgramId ?? program.id, dayIndex)
   }
 
   refresh()
@@ -203,17 +200,22 @@ function trainedMuscles(
   ]
 }
 
-async function swapAnchorsForJointPain(userId: string, programDayId: string): Promise<void> {
+async function swapAnchorsForJointPain(
+  userId: string,
+  rootProgramId: string,
+  dayIndex: number,
+): Promise<void> {
   const [program, catalogue] = await Promise.all([
     getActiveProgram(userId),
     getProgrammableCatalogue(),
   ])
-  if (!program) return
+  // A session left over from an earlier block says nothing about the same position in this one.
+  if (!program || program.rootProgramId !== rootProgramId) return
 
   await swapDayAnchors({
     userId,
     program,
-    programDayId,
+    dayIndex,
     catalogue,
     findVariant: findLowerFatigueVariant,
   })
