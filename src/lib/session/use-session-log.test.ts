@@ -359,6 +359,7 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
 
     it('still sends sets and undos to the server', async () => {
       await screen.tick(0, 100)
+      await saved(screen)
       await screen.tick(1, 105)
       await saved(screen)
       expect(await serverWeights()).toEqual([100, 105])
