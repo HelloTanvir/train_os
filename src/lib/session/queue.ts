@@ -37,17 +37,12 @@ function serialised<T>(work: () => Promise<T>): Promise<T> {
   return next
 }
 
+/** Rejects when storage cannot be read, which is not the same as there being nothing in it. */
 async function readRaw<T>(key: string, schema: z.ZodType<T>): Promise<T | null> {
-  try {
-    const stored = await get(key)
-    if (stored === undefined) return null
-    const parsed = schema.safeParse(stored)
-    return parsed.success ? parsed.data : null
-  } catch {
-    // Private browsing, a cleared store, a browser with IndexedDB disabled. The session
-    // still works; it just loses the offline guarantee, which is better than not loading.
-    return null
-  }
+  const stored = await get(key)
+  if (stored === undefined) return null
+  const parsed = schema.safeParse(stored)
+  return parsed.success ? parsed.data : null
 }
 
 /** An undone set, waiting to be taken off the server. */
@@ -74,7 +69,7 @@ export function isDeletion(entry: QueueEntry): entry is QueuedDeletion {
  * as empty, which the drain then reported as "Saved" while every unsent set in it was thrown
  * away. Dropping one bad row loses one set; dropping the array loses the session.
  */
-export async function readQueue(sessionId: string): Promise<QueueEntry[]> {
+async function readStoredQueue(sessionId: string): Promise<QueueEntry[]> {
   const stored = await readRaw(queueKey(sessionId), z.array(z.unknown()))
   if (!stored) return []
 
@@ -85,6 +80,52 @@ export async function readQueue(sessionId: string): Promise<QueueEntry[]> {
   }
 
   return valid
+}
+
+/**
+ * Changes to the queue that storage refused, by session and then clientId. Null marks an entry
+ * the server already has but storage could not drop.
+ *
+ * Private browsing, blocked site data and a full disk all make IndexedDB fail. Without this the
+ * set was in neither place the drain looks, so it was never sent and the empty queue read as
+ * "Saved". Held here it is sent like any other; it just does not survive the page closing.
+ */
+type QueueChanges = Map<string, QueueEntry | null>
+const unstored = new Map<string, QueueChanges>()
+
+function applyChanges(stored: QueueEntry[], changes: QueueChanges): QueueEntry[] {
+  return [
+    ...stored.filter((entry) => !changes.has(entry.clientId)),
+    ...[...changes.values()].filter((entry) => entry !== null),
+  ]
+}
+
+/** Everything waiting to be sent, whether or not storage would take it. */
+export async function readQueue(sessionId: string): Promise<QueueEntry[]> {
+  const stored = await readStoredQueue(sessionId).catch(() => [])
+  return applyChanges(stored, unstored.get(sessionId) ?? new Map())
+}
+
+/** Whether something waiting to be sent would be lost if the page closed now. */
+export function hasUnstoredEntries(sessionId: string): boolean {
+  return [...(unstored.get(sessionId)?.values() ?? [])].some((entry) => entry !== null)
+}
+
+/**
+ * Writes changes to storage along with any it refused earlier. Only call it serialised.
+ *
+ * A failed read skips the write too: writing over a queue that could not be read would erase it.
+ */
+async function store(sessionId: string, latest: QueueChanges): Promise<void> {
+  const changes: QueueChanges = new Map([...(unstored.get(sessionId) ?? []), ...latest])
+  try {
+    const next = applyChanges(await readStoredQueue(sessionId), changes)
+    if (next.length === 0) await del(queueKey(sessionId))
+    else await set(queueKey(sessionId), next)
+    unstored.delete(sessionId)
+  } catch {
+    unstored.set(sessionId, changes)
+  }
 }
 
 /** Adds or replaces a set in the queue, keyed by its clientId. */
@@ -105,16 +146,7 @@ export async function enqueueDeletion(sessionId: string, clientId: string): Prom
 
 /** One entry per clientId, so the queue only ever holds the user's latest intention. */
 async function enqueue(sessionId: string, entry: QueueEntry): Promise<void> {
-  return serialised(async () => {
-    const queue = await readQueue(sessionId)
-    const next = [...queue.filter((item) => item.clientId !== entry.clientId), entry]
-    try {
-      await set(queueKey(sessionId), next)
-    } catch {
-      // Out of quota or storage blocked. The set is already in React state and will be sent
-      // on the next drain; only the crash-survival guarantee is lost.
-    }
-  })
+  return serialised(() => store(sessionId, new Map([[entry.clientId, entry]])))
 }
 
 /**
@@ -126,16 +158,10 @@ async function enqueue(sessionId: string, entry: QueueEntry): Promise<void> {
 export async function removeQueued(sessionId: string, sent: readonly QueueEntry[]): Promise<void> {
   return serialised(async () => {
     const delivered = new Set(sent.map((entry) => JSON.stringify(entry)))
-    const remaining = (await readQueue(sessionId)).filter(
-      (entry) => !delivered.has(JSON.stringify(entry)),
+    const cleared = (await readQueue(sessionId)).filter((entry) =>
+      delivered.has(JSON.stringify(entry)),
     )
-
-    try {
-      if (remaining.length === 0) await del(queueKey(sessionId))
-      else await set(queueKey(sessionId), remaining)
-    } catch {
-      // Same as above: worst case an entry is sent twice, and both kinds are idempotent.
-    }
+    await store(sessionId, new Map(cleared.map((entry) => [entry.clientId, null])))
   })
 }
 
@@ -168,20 +194,31 @@ export const sessionDraftSchema = z.object({
 
 export type SessionDraft = z.infer<typeof sessionDraftSchema>
 
+/** Drafts storage has not taken, so leaving the screen and coming back still restores them. */
+const unstoredDrafts = new Map<string, SessionDraft>()
+
 export async function readDraft(sessionId: string): Promise<SessionDraft | null> {
-  const draft = await readRaw(draftKey(sessionId), sessionDraftSchema)
+  const unstoredDraft = unstoredDrafts.get(sessionId)
+  if (unstoredDraft) return unstoredDraft
+
+  const draft = await readRaw(draftKey(sessionId), sessionDraftSchema).catch(() => null)
   return draft?.sessionId === sessionId ? draft : null
 }
 
 export async function writeDraft(draft: SessionDraft): Promise<void> {
+  unstoredDrafts.set(draft.sessionId, draft)
   try {
     await set(draftKey(draft.sessionId), draft)
+    // A newer draft may have been written while this one was landing.
+    if (unstoredDrafts.get(draft.sessionId) === draft) unstoredDrafts.delete(draft.sessionId)
   } catch {
-    // See enqueueSet. State in memory is unaffected.
+    // Stays in memory.
   }
 }
 
 export async function clearSession(sessionId: string): Promise<void> {
+  unstored.delete(sessionId)
+  unstoredDrafts.delete(sessionId)
   try {
     await Promise.all([del(queueKey(sessionId)), del(draftKey(sessionId))])
   } catch {

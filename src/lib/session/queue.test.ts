@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SetLogInput } from '@/lib/validation/session'
 import {
   clearSession,
   enqueueDeletion,
   enqueueSet,
+  hasUnstoredEntries,
   readDraft,
   readQueue,
   removeQueued,
@@ -216,5 +217,53 @@ describe('a queue with something unusable in it', () => {
     await set(`ledger:queue:${SESSION}`, 'not even an array')
 
     expect(await readQueue(SESSION)).toEqual([])
+  })
+})
+
+describe('when storage starts refusing', () => {
+  const block = (mode?: IDBTransactionMode) => {
+    const original = IDBDatabase.prototype.transaction
+    vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (
+      this: IDBDatabase,
+      ...args
+    ) {
+      if (!mode || args[1] === mode) throw new DOMException('Refused', 'QuotaExceededError')
+      return original.apply(this, args)
+    })
+  }
+
+  beforeEach(async () => {
+    await clearSession(SESSION)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('does not bring back a stored set whose undo was sent but could not be written', async () => {
+    const set = entry()
+    await enqueueSet(SESSION, set)
+
+    block('readwrite')
+    await enqueueDeletion(SESSION, set.clientId)
+    const queue = await readQueue(SESSION)
+    expect(queue).toEqual([{ clientId: set.clientId, deleted: true }])
+    expect(hasUnstoredEntries(SESSION)).toBe(true)
+
+    await removeQueued(SESSION, queue)
+    expect(await readQueue(SESSION)).toEqual([])
+    expect(hasUnstoredEntries(SESSION)).toBe(false)
+  })
+
+  it('writes what it was holding, beside what was already stored, once storage recovers', async () => {
+    const [stored, held, later] = [1, 2, 3].map((setNumber) => entry({ setNumber }))
+    await enqueueSet(SESSION, stored!)
+    block()
+    await enqueueSet(SESSION, held!)
+    vi.restoreAllMocks()
+    await enqueueSet(SESSION, later!)
+
+    expect(hasUnstoredEntries(SESSION)).toBe(false)
+    const { get } = await import('idb-keyval')
+    expect(await get(`ledger:queue:${SESSION}`)).toEqual([stored, held, later])
   })
 })

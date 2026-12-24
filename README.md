@@ -180,6 +180,8 @@ nothing typed. A `clientId` generated on the device makes replaying the queue id
 the database refuses the duplicate, so the client never has to remember what it already sent.
 Undo goes through the same queue: the latest intention for each `clientId` replaces the one
 before it, and an undo made with no signal is retried until the server has it.
+Where the browser refuses IndexedDB the queue is held in memory instead, so sets still reach the
+server, and the badge says "Not saved" rather than "Saved on this phone" while they have not.
 Personal records compare against the all-time best rather than last session, which is what
 stops a record being awarded on the way back up from a deload.
 

@@ -8,7 +8,7 @@ import { getPersonalBests } from '@/lib/db/sessions'
 import { deleteSet, finishSession, recordSets, startSession } from '@/lib/db/sessions-write'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { deleteSetAction, syncSetsAction } from './actions'
-import { readQueue } from './queue'
+import { clearSession, readQueue } from './queue'
 import { useSessionLog } from './use-session-log'
 
 const hasDatabase = Boolean(process.env.DATABASE_URL)
@@ -31,6 +31,15 @@ async function send(write: () => Promise<unknown>) {
   await response
   if (mode === 'response lost') throw new TypeError('Failed to fetch')
   return { error: null }
+}
+
+/** What a browser refusing site data looks like, whether or not a connection is already open. */
+function blockStorage() {
+  const refuse = () => {
+    throw new DOMException('The operation is insecure.', 'SecurityError')
+  }
+  vi.spyOn(indexedDB, 'open').mockImplementation(refuse)
+  vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(refuse)
 }
 
 let userId = ''
@@ -116,7 +125,7 @@ const stuck = (screen: Screen) =>
     expect(screen.syncState()).toBe('offline')
   })
 
-describe.skipIf(!hasDatabase).sequential('undoing a set', () => {
+describe.skipIf(!hasDatabase).sequential('logging a set', () => {
   let screen: Screen
 
   const reload = async () => {
@@ -153,7 +162,11 @@ describe.skipIf(!hasDatabase).sequential('undoing a set', () => {
     await db().session.deleteMany({ where: { userId } })
     sessionId = await startSession(userId, programDayId, 1)
     screen = await openSession()
-    return () => screen.close()
+    return async () => {
+      await screen.close()
+      vi.restoreAllMocks()
+      await clearSession(sessionId)
+    }
   })
 
   afterAll(async () => {
@@ -338,5 +351,47 @@ describe.skipIf(!hasDatabase).sequential('undoing a set', () => {
 
     await reload()
     expect(screen.ticked()).toEqual([100, 100, 100])
+  })
+  describe('with storage blocked', () => {
+    const unstored = () => until(() => expect(screen.syncState()).toBe('unstored'))
+
+    beforeEach(() => blockStorage())
+
+    it('still sends sets and undos to the server', async () => {
+      await screen.tick(0, 100)
+      await screen.tick(1, 105)
+      await saved(screen)
+      expect(await serverWeights()).toEqual([100, 105])
+
+      await screen.undo(1)
+      await saved(screen)
+      expect(await serverWeights()).toEqual([100])
+    })
+
+    it('says a set is not saved until the server has it', async () => {
+      network = 'offline'
+      await screen.tick(0, 100)
+      await unstored()
+      // Finishing the session relies on this.
+      expect(await screen.drain()).toBe(false)
+
+      network = 'online'
+      window.dispatchEvent(new Event('online'))
+      await saved(screen)
+      expect(await serverWeights()).toEqual([100])
+    })
+
+    it('keeps an unsent set when the screen is left and reopened', async () => {
+      network = 'offline'
+      await screen.tick(0, 100)
+      await unstored()
+
+      await reload()
+      expect(screen.ticked()).toEqual([100, null, null])
+
+      network = 'online'
+      expect(await screen.drain()).toBe(true)
+      expect(await serverWeights()).toEqual([100])
+    })
   })
 })
