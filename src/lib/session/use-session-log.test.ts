@@ -1,0 +1,342 @@
+// @vitest-environment happy-dom
+import 'fake-indexeddb/auto'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '@/lib/db/client'
+import { getPersonalBests } from '@/lib/db/sessions'
+import { deleteSet, finishSession, recordSets, startSession } from '@/lib/db/sessions-write'
+import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
+import { deleteSetAction, syncSetsAction } from './actions'
+import { readQueue } from './queue'
+import { useSessionLog } from './use-session-log'
+
+const hasDatabase = Boolean(process.env.DATABASE_URL)
+
+/**
+ * The real hook, a real IndexedDB queue and the real database. Only the network between them
+ * is faked, because what these tests are about is what survives it failing.
+ */
+vi.mock('./actions', () => ({ syncSetsAction: vi.fn(), deleteSetAction: vi.fn() }))
+
+type Network = 'online' | 'offline' | 'response lost'
+let network: Network = 'online'
+/** While set, a request reaches the server but its response is held back. */
+let held: Promise<void> | null = null
+
+async function send(write: () => Promise<unknown>) {
+  const [mode, response] = [network, held]
+  if (mode === 'offline') throw new TypeError('Failed to fetch')
+  await write()
+  await response
+  if (mode === 'response lost') throw new TypeError('Failed to fetch')
+  return { error: null }
+}
+
+let userId = ''
+let programDayId = ''
+let slotId = ''
+let exerciseId = ''
+let sessionId = ''
+
+const serverSets = () =>
+  db().setLog.findMany({
+    where: { sessionId },
+    orderBy: { setNumber: 'asc' },
+    select: { clientId: true, setNumber: true, weight: true, reps: true, rir: true },
+  })
+const serverWeights = async () => (await serverSets()).map((set) => set.weight)
+
+/** Lets React and IndexedDB settle between attempts; a failure thrown inside `act` drops updates. */
+const until = (assertion: () => unknown) =>
+  vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    })
+    await assertion()
+  })
+
+/** Opens the session the way the page does: the server's rows first, then the hook. */
+async function openSession() {
+  const slots = [
+    {
+      slotId,
+      exerciseId,
+      targetSets: 3,
+      previous: [],
+      personalBest: null,
+      logged: await serverSets(),
+    },
+  ]
+  let hook!: ReturnType<typeof useSessionLog>
+  function Screen() {
+    hook = useSessionLog(sessionId, slots)
+    return null
+  }
+
+  const root = createRoot(document.createElement('div'))
+  await act(async () => root.render(createElement(Screen)))
+  await until(() => expect(hook.restoring).toBe(false))
+
+  return {
+    /** Ticked weights, with null for a row that is not ticked. */
+    ticked: () => hook.log[0]?.sets.map((set) => (set.done ? Number(set.weight) : null)),
+    typed: () => hook.log[0]?.sets.map((set) => set.weight),
+    syncState: () => hook.syncState,
+    tick: async (index: number, weight: number) => {
+      await act(async () =>
+        hook.update(slotId, index, { weight: String(weight), reps: '5', rir: '2' }),
+      )
+      await act(async () => {
+        expect(hook.completeSet(slotId, index)).toEqual({ ok: true })
+      })
+    },
+    undo: (index: number) => act(async () => hook.undoSet(slotId, index)),
+    drain: async () => {
+      let emptied = false
+      await act(async () => {
+        emptied = await hook.drain()
+      })
+      return emptied
+    },
+    close: () => act(async () => root.unmount()),
+  }
+}
+
+type Screen = Awaited<ReturnType<typeof openSession>>
+
+const saved = (screen: Screen) =>
+  until(async () => {
+    expect(await readQueue(sessionId)).toEqual([])
+    expect(screen.syncState()).toBe('synced')
+  })
+const stuck = (screen: Screen) =>
+  until(async () => {
+    expect(await readQueue(sessionId)).not.toEqual([])
+    expect(screen.syncState()).toBe('offline')
+  })
+
+describe.skipIf(!hasDatabase).sequential('undoing a set', () => {
+  let screen: Screen
+
+  const reload = async () => {
+    await screen.close()
+    screen = await openSession()
+  }
+
+  beforeAll(async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    await deleteTestUsers()
+    userId = (await createTestUser('undo')).id
+    const programId = await giveUserAProgram(userId)
+    const slot = await db().programSlot.findFirstOrThrow({
+      where: { programDay: { programId } },
+      select: { id: true, exerciseId: true, programDayId: true },
+    })
+    slotId = slot.id
+    exerciseId = slot.exerciseId
+    programDayId = slot.programDayId
+  }, 60_000)
+
+  beforeEach(async () => {
+    network = 'online'
+    held = null
+    vi.mocked(syncSetsAction)
+      .mockReset()
+      .mockImplementation((payload) =>
+        send(() => recordSets(userId, payload.sessionId, payload.sets)),
+      )
+    vi.mocked(deleteSetAction)
+      .mockReset()
+      .mockImplementation((id, clientId) => send(() => deleteSet(userId, id, clientId)))
+
+    await db().session.deleteMany({ where: { userId } })
+    sessionId = await startSession(userId, programDayId, 1)
+    screen = await openSession()
+    return () => screen.close()
+  })
+
+  afterAll(async () => {
+    vi.unstubAllGlobals()
+    await deleteTestUsers()
+  })
+
+  it('takes it off the server when there is signal', async () => {
+    await screen.tick(0, 100)
+    await saved(screen)
+    expect(await serverWeights()).toEqual([100])
+
+    await screen.undo(0)
+    await saved(screen)
+    expect(await serverWeights()).toEqual([])
+  })
+
+  it('never logs a set undone before it was sent', async () => {
+    network = 'offline'
+    await screen.tick(0, 100)
+    await stuck(screen)
+    await screen.undo(0)
+    await stuck(screen)
+
+    network = 'online'
+    expect(await screen.drain()).toBe(true)
+    expect(await serverWeights()).toEqual([])
+    expect(syncSetsAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('survives a reload offline, then reaches the server', async () => {
+    await screen.tick(0, 100)
+    await saved(screen)
+    await screen.tick(1, 105)
+    await saved(screen)
+
+    network = 'offline'
+    await screen.undo(1)
+    await stuck(screen)
+    expect(await serverWeights()).toEqual([100, 105])
+
+    await reload()
+    expect(screen.ticked()).toEqual([100, null, null])
+    expect(screen.typed()).toEqual(['100', '105', ''])
+
+    network = 'online'
+    window.dispatchEvent(new Event('online'))
+    await saved(screen)
+    expect(await serverWeights()).toEqual([100])
+
+    await reload()
+    expect(screen.ticked()).toEqual([100, null, null])
+  })
+
+  it('does not let the session finish while an undo is waiting', async () => {
+    await screen.tick(0, 100)
+    await saved(screen)
+    await screen.tick(1, 300)
+    await saved(screen)
+
+    network = 'offline'
+    await screen.undo(1)
+    await stuck(screen)
+    expect(await screen.drain()).toBe(false)
+
+    network = 'online'
+    expect(await screen.drain()).toBe(true)
+    await finishSession(userId, sessionId, { pump: 1, soreness: 1, jointPain: 0, workload: 1 })
+    expect((await getPersonalBests(userId, [exerciseId])).get(exerciseId)?.weight).toBe(100)
+  })
+
+  it('removes a set that was saved without the phone hearing back', async () => {
+    network = 'response lost'
+    await screen.tick(0, 100)
+    await stuck(screen)
+    expect(await serverWeights()).toEqual([100])
+
+    network = 'offline'
+    await screen.undo(0)
+    await stuck(screen)
+    network = 'online'
+    expect(await screen.drain()).toBe(true)
+    expect(await serverWeights()).toEqual([])
+  })
+
+  it('replays the same undo without touching anything else', async () => {
+    await screen.tick(0, 100)
+    await saved(screen)
+    await screen.tick(1, 105)
+    await saved(screen)
+
+    network = 'response lost'
+    await screen.undo(0)
+    await stuck(screen)
+    await screen.drain()
+    await screen.drain()
+    network = 'online'
+    expect(await screen.drain()).toBe(true)
+
+    expect(vi.mocked(deleteSetAction).mock.calls.length).toBeGreaterThanOrEqual(4)
+    expect(await serverWeights()).toEqual([105])
+  })
+
+  it('keeps a set ticked again after an offline undo', async () => {
+    await screen.tick(0, 100)
+    await saved(screen)
+
+    network = 'offline'
+    await screen.undo(0)
+    await screen.tick(0, 110)
+    await stuck(screen)
+    network = 'online'
+    expect(await screen.drain()).toBe(true)
+
+    expect(await serverWeights()).toEqual([110])
+  })
+
+  it.each([
+    ['an undo', false, []],
+    ['a correction', true, [110]],
+  ])('keeps %s made while the set is still sending', async (_name, retick, expected) => {
+    let respond!: () => void
+    held = new Promise((resolve) => (respond = resolve))
+    await screen.tick(0, 100)
+    await until(async () => expect(await serverWeights()).toEqual([100]))
+    held = null
+
+    await screen.undo(0)
+    if (retick) await screen.tick(0, 110)
+    respond()
+
+    // Not "Saved" yet: the change made in the meantime is still waiting.
+    await until(() => expect(screen.syncState()).toBe('pending'))
+    expect(await screen.drain()).toBe(true)
+    expect(await serverWeights()).toEqual(expected)
+  })
+
+  it('still shows a set logged but not sent when another in the slot is saved', async () => {
+    await screen.tick(0, 100)
+    await saved(screen)
+    network = 'offline'
+    await screen.tick(1, 105)
+    await stuck(screen)
+
+    await reload()
+    expect(screen.ticked()).toEqual([100, 105, null])
+
+    network = 'online'
+    expect(await screen.drain()).toBe(true)
+    expect(await serverWeights()).toEqual([100, 105])
+  })
+
+  it('unticks a set that was undone on another device', async () => {
+    await screen.tick(0, 100)
+    await saved(screen)
+    await screen.tick(1, 105)
+    await saved(screen)
+    const [, second] = await serverSets()
+    await deleteSet(userId, sessionId, second!.clientId)
+
+    await reload()
+    expect(screen.ticked()).toEqual([100, null, null])
+  })
+
+  it('does not add spare rows when another device filled the slot', async () => {
+    await screen.tick(0, 100)
+    await saved(screen)
+    const [first] = await serverSets()
+    await recordSets(
+      userId,
+      sessionId,
+      [2, 3].map((setNumber) => ({
+        ...first!,
+        clientId: crypto.randomUUID(),
+        setNumber,
+        exerciseId,
+        programSlotId: slotId,
+        isWarmup: false,
+        completedAt: new Date(),
+      })),
+    )
+
+    await reload()
+    expect(screen.ticked()).toEqual([100, 100, 100])
+  })
+})

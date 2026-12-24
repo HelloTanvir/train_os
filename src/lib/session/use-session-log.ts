@@ -1,11 +1,18 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isPersonalRecord, type WorkingSet } from '@/lib/training/e1rm'
 import { volumeLoad } from '@/lib/training/volume'
 import { setLogInputSchema } from '@/lib/validation/session'
-import { dequeueSet, enqueueSet, readDraft, writeDraft, type SessionDraft } from './queue'
-import { deleteSetAction } from './actions'
+import {
+  enqueueDeletion,
+  enqueueSet,
+  isDeletion,
+  readDraft,
+  readQueue,
+  writeDraft,
+  type SessionDraft,
+} from './queue'
 import { useSetSync } from './use-set-sync'
 
 export interface LoggedSet {
@@ -80,6 +87,13 @@ function buildSets(slot: SlotInput, draft: readonly LoggedSet[] = []): LoggedSet
 
   rows.sort((a, b) => a.setNumber - b.setNumber)
 
+  // The draft holds blank rows too. Where another device has filled the prescription since,
+  // they are surplus.
+  for (let index = rows.length - 1; index >= 0 && rows.length > slot.targetSets; index -= 1) {
+    const row = rows[index]
+    if (row && !row.done && !row.weight && !row.reps && !row.rir) rows.splice(index, 1)
+  }
+
   // Pad out to the prescription so there is always somewhere to log the next set.
   for (let setNumber = rows.length + 1; setNumber <= slot.targetSets; setNumber += 1) {
     rows.push({
@@ -110,6 +124,8 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
   )
   const [restoring, setRestoring] = useState(true)
   const { state: syncState, drain } = useSetSync(sessionId)
+  /** Rows changed since this screen opened, which nothing read from storage may overwrite. */
+  const touched = useRef(new Set<string>())
 
   const slotsById = useMemo(() => new Map(slots.map((slot) => [slot.slotId, slot])), [slots])
 
@@ -117,14 +133,21 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
   useEffect(() => {
     let cancelled = false
 
-    readDraft(sessionId)
-      .then((draft) => {
-        if (cancelled || !draft) return
+    Promise.all([readDraft(sessionId), readQueue(sessionId)])
+      .then(([draft, queued]) => {
+        if (cancelled) return
+
+        const undone = new Set(queued.filter(isDeletion).map((entry) => entry.clientId))
+        const unsent = new Set(
+          queued.filter((entry) => !isDeletion(entry)).map((entry) => entry.clientId),
+        )
+        if (!draft && undone.size === 0) return
+
         setLog((current) =>
           current.map((slotLog) => {
-            const saved = draft.slots.find((entry) => entry.slotId === slotLog.slotId)
+            const saved = draft?.slots.find((entry) => entry.slotId === slotLog.slotId)
             const slot = slotsById.get(slotLog.slotId)
-            if (!saved || !slot) return slotLog
+            if (!slot) return slotLog
 
             /*
              * Anything the user has already touched wins over the stored draft. The read is
@@ -132,12 +155,29 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
              * otherwise watch that tick disappear a hundred and fifty milliseconds later
              * when a draft written before it resolved.
              */
-            const touched = slotLog.sets.some(
-              (set) => set.done || set.weight !== '' || set.reps !== '' || set.rir !== '',
-            )
-            if (touched) return slotLog
+            if (slotLog.sets.some((set) => touched.current.has(set.clientId))) {
+              return {
+                ...slotLog,
+                sets: slotLog.sets.map((set) =>
+                  undone.has(set.clientId) && !touched.current.has(set.clientId)
+                    ? { ...set, done: false, isPersonalRecord: false }
+                    : set,
+                ),
+              }
+            }
 
-            return { slotId: slotLog.slotId, sets: buildSets(slot, saved.sets) }
+            // The server still lists a set whose undo has not reached it yet.
+            const logged = slot.logged.filter((entry) => !undone.has(entry.clientId))
+
+            // A drafted tick only stands while its set is waiting to be sent. One that is
+            // neither waiting nor on the server was undone from another device.
+            const drafted = (saved?.sets ?? []).map((set) =>
+              set.done && !unsent.has(set.clientId)
+                ? { ...set, done: false, isPersonalRecord: false }
+                : set,
+            )
+
+            return { slotId: slotLog.slotId, sets: buildSets({ ...slot, logged }, drafted) }
           }),
         )
       })
@@ -165,9 +205,11 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
           slotLog.slotId === slotId
             ? {
                 ...slotLog,
-                sets: slotLog.sets.map((set, position) =>
-                  position === index ? { ...set, ...patch } : set,
-                ),
+                sets: slotLog.sets.map((set, position) => {
+                  if (position !== index) return set
+                  touched.current.add(set.clientId)
+                  return { ...set, ...patch }
+                }),
               }
             : slotLog,
         )
@@ -255,8 +297,8 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
    *
    * Local-only undo left the SetLog row in place, so the set came back ticked on the next
    * reload or realtime refresh — and went on counting toward the volume total, the personal
-   * best and next session's ghost values. Removing it from the queue as well covers the case
-   * where it had not been sent yet.
+   * best and next session's ghost values. The removal goes through the same queue as the set
+   * did, so an undo with no signal is retried until it lands.
    */
   const undoSet = useCallback(
     (slotId: string, index: number) => {
@@ -264,10 +306,9 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
       update(slotId, index, { done: false, isPersonalRecord: false })
 
       if (!entry) return
-      void dequeueSet(sessionId, entry.clientId)
-      void deleteSetAction(sessionId, entry.clientId)
+      void enqueueDeletion(sessionId, entry.clientId).then(() => drain())
     },
-    [log, sessionId, update],
+    [drain, log, sessionId, update],
   )
 
   const completed = log.flatMap((slotLog) => slotLog.sets.filter((set) => set.done))

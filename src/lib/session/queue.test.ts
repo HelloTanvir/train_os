@@ -1,7 +1,15 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { SetLogInput } from '@/lib/validation/session'
-import { clearSession, enqueueSet, readDraft, readQueue, removeQueued, writeDraft } from './queue'
+import {
+  clearSession,
+  enqueueDeletion,
+  enqueueSet,
+  readDraft,
+  readQueue,
+  removeQueued,
+  writeDraft,
+} from './queue'
 
 const SESSION = 'session-under-test'
 
@@ -43,7 +51,7 @@ describe('the offline queue', () => {
 
     const queue = await readQueue(SESSION)
     expect(queue).toHaveLength(1)
-    expect(queue[0]?.weight).toBe(105)
+    expect(queue[0]).toMatchObject({ weight: 105 })
   })
 
   /**
@@ -68,7 +76,7 @@ describe('the offline queue', () => {
     const second = entry({ setNumber: 2 })
     await enqueueSet(SESSION, first)
 
-    await Promise.all([removeQueued(SESSION, [first.clientId]), enqueueSet(SESSION, second)])
+    await Promise.all([removeQueued(SESSION, [first]), enqueueSet(SESSION, second)])
 
     const queue = await readQueue(SESSION)
     expect(queue.map((item) => item.clientId)).toEqual([second.clientId])
@@ -77,17 +85,45 @@ describe('the offline queue', () => {
   it('empties once everything has been sent', async () => {
     const set = entry()
     await enqueueSet(SESSION, set)
-    await removeQueued(SESSION, [set.clientId])
+    await removeQueued(SESSION, [set])
 
     expect(await readQueue(SESSION)).toEqual([])
   })
 
-  it('ignores a clientId that is not in the queue', async () => {
+  it('ignores a set that is not in the queue', async () => {
     const set = entry()
     await enqueueSet(SESSION, set)
-    await removeQueued(SESSION, ['never-queued'])
+    await removeQueued(SESSION, [entry()])
 
     expect(await readQueue(SESSION)).toHaveLength(1)
+  })
+
+  it('replaces an unsent set with its removal, and the removal with a re-tick', async () => {
+    const set = entry()
+    await enqueueSet(SESSION, set)
+    await enqueueDeletion(SESSION, set.clientId)
+    expect(await readQueue(SESSION)).toEqual([{ clientId: set.clientId, deleted: true }])
+
+    await enqueueSet(SESSION, set)
+    expect(await readQueue(SESSION)).toEqual([set])
+  })
+
+  /** Clearing by clientId threw away whatever the user did while the first version was sending. */
+  it('keeps an undo or a correction made while the earlier version was being sent', async () => {
+    const undone = entry({ setNumber: 1 })
+    const corrected = entry({ setNumber: 2, weight: 100 })
+    await enqueueSet(SESSION, undone)
+    await enqueueSet(SESSION, corrected)
+    const sending = await readQueue(SESSION)
+
+    await enqueueDeletion(SESSION, undone.clientId)
+    await enqueueSet(SESSION, { ...corrected, weight: 110 })
+    await removeQueued(SESSION, sending)
+
+    expect(await readQueue(SESSION)).toEqual([
+      { clientId: undone.clientId, deleted: true },
+      { ...corrected, weight: 110 },
+    ])
   })
 
   it('keeps one session’s queue out of another’s', async () => {
@@ -172,7 +208,7 @@ describe('a queue with something unusable in it', () => {
     await set(`ledger:queue:${SESSION}`, [stored[0], { rubbish: true }, stored[1]])
 
     const queue = await readQueue(SESSION)
-    expect(queue.map((item) => item.setNumber)).toEqual([1, 3])
+    expect(queue.map((item) => item.clientId)).toEqual([good.clientId, alsoGood.clientId])
   })
 
   it('reads an entirely unusable store as empty rather than throwing', async () => {
