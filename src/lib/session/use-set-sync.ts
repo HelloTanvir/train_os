@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SetLogInput } from '@/lib/validation/session'
 import { deleteSetAction, syncSetsAction } from './actions'
-import { isDeletion, readQueue, removeQueued } from './queue'
+import { hasUnstoredEntries, isDeletion, readQueue, removeQueued } from './queue'
 
-export type SyncState = 'synced' | 'pending' | 'offline'
+/** `unstored` is `offline` with nothing on the phone to fall back on: closing the page loses it. */
+export type SyncState = 'synced' | 'pending' | 'offline' | 'unstored'
 
 /** How long to wait before retrying a drain that failed. */
 const RETRY_MS = 8000
@@ -29,6 +30,7 @@ export function useSetSync(sessionId: string) {
   const drain = useCallback(async (): Promise<boolean> => {
     if (draining.current) return false
     draining.current = true
+    const stalled = () => setState(hasUnstoredEntries(sessionId) ? 'unstored' : 'offline')
 
     try {
       const queued = await readQueue(sessionId)
@@ -48,7 +50,7 @@ export function useSetSync(sessionId: string) {
 
         const result = await deleteSetAction(sessionId, entry.clientId)
         if (result.error) {
-          setState('offline')
+          stalled()
           return false
         }
         await removeQueued(sessionId, [entry])
@@ -57,7 +59,7 @@ export function useSetSync(sessionId: string) {
       if (sets.length > 0) {
         const result = await syncSetsAction({ sessionId, sets })
         if (result.error) {
-          setState('offline')
+          stalled()
           return false
         }
         await removeQueued(sessionId, sets)
@@ -69,7 +71,7 @@ export function useSetSync(sessionId: string) {
       setState(empty ? 'synced' : 'pending')
       return empty
     } catch {
-      setState('offline')
+      stalled()
       return false
     } finally {
       draining.current = false

@@ -9,6 +9,7 @@ import { FinishSheet } from '@/components/session/finish-sheet'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
 import { SetGrid } from '@/components/session/set-grid'
 import { useSessionLog, type SlotInput } from '@/lib/session/use-session-log'
+import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
 import type { NamedAnchorSwap } from '@/lib/program/autoregulation'
@@ -203,9 +204,19 @@ export function SessionScreen({
   )
 }
 
-function SyncBadge({ state }: { state: 'synced' | 'pending' | 'offline' }) {
-  const copy = { synced: 'Saved', pending: 'Saving', offline: 'Offline · saved on this phone' }
-  const tone = { synced: 'text-faint', pending: 'text-dim', offline: 'text-warn' }
+function SyncBadge({ state }: { state: SyncState }) {
+  const copy = {
+    synced: 'Saved',
+    pending: 'Saving',
+    offline: 'Offline · saved on this phone',
+    unstored: 'Not saved · keep this open',
+  }
+  const tone = {
+    synced: 'text-faint',
+    pending: 'text-dim',
+    offline: 'text-warn',
+    unstored: 'text-warn',
+  }
 
   return (
     <p

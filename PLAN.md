@@ -486,3 +486,12 @@ while the first version was still sending, and would have discarded undos the sa
 now compared whole. And a slot with any set on the server ignored its draft on reload, hiding a set
 logged but not yet sent. `use-session-log.test.ts` runs the real hook through reloads against the
 real database, with only the network faked.
+
+### 2026-12-24 — "Saved" with storage blocked
+
+With IndexedDB refused — private browsing, blocked site data, a full disk — the write-through
+store swallowed the error and the drain only looked in the store. Every set was skipped, the empty
+queue read as "Saved", and finishing closed the session with nothing in it. `queue.ts` now holds
+whatever storage refuses in memory, so the drain sends it, and the badge says "Not saved · keep
+this open" when a send fails with no copy on the phone. Such a set is still lost if the page is
+closed before it sends; nothing on the device can prevent that.
