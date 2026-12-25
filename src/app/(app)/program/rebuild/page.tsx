@@ -2,7 +2,12 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ConstraintsForm } from '@/components/program/constraints-form'
 import { requireUser } from '@/lib/auth/guards'
-import { getActiveProgram, getMuscleBudgets, getProgrammableCatalogue } from '@/lib/db/programs'
+import {
+  getActiveProgram,
+  getMuscleBudgets,
+  getPreviousBlock,
+  getProgrammableCatalogue,
+} from '@/lib/db/programs'
 import { DEFAULT_CONSTRAINTS } from '@/lib/program/defaults'
 
 export const metadata: Metadata = { title: 'Rebuild · Ledger' }
@@ -19,6 +24,11 @@ export default async function RebuildPage() {
     getMuscleBudgets(),
   ])
 
+  const replacing = program && {
+    programId: program.id,
+    block: await getPreviousBlock(user.id, program),
+  }
+
   return (
     <>
       <div className="border-line bg-ink sticky top-0 z-10 -mx-5 border-b px-5 pt-4 pb-2.5">
@@ -30,13 +40,15 @@ export default async function RebuildPage() {
 
       <div className="mt-4">
         <p className="text-dim mb-4 text-[12.5px] leading-[1.55]">
-          This archives the current block and starts a new one. Everything you have logged stays
+          This archives the current block and starts a new one. Your anchors stay wherever your
+          answers still allow them, and the accessories rotate. Everything you have logged stays
           where it is.
         </p>
         <ConstraintsForm
           catalogue={catalogue}
           budgets={budgets}
           initial={program?.constraints ?? DEFAULT_CONSTRAINTS}
+          {...(replacing && { replacing })}
         />
       </div>
     </>
