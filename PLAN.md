@@ -320,6 +320,16 @@ Mobile Lighthouse on the production build: performance 95, accessibility 100, be
 100, SEO 100. §11 asks for 90+ on the first two. LCP is 3.2s under Lighthouse's throttling and
 is the weakest number; it is the heading waiting on a self-hosted webfont with `display: swap`.
 
+### 2026-12-25 — Two devices on one session
+
+A set from the other device used to land by remounting the session screen, which closed the rest
+timer. The log now merges the server's rows into what is on screen. Rows changed since the refresh
+was requested keep their local state, because the answer is older than they are.
+
+An undo reaches the other device through the `Session` row, which `deleteSet` rewrites unchanged.
+Realtime cannot filter deletions by session under RLS. Soft-deleting sets would also have worked,
+but needs a migration and a filter on every query that reads `SetLog`.
+
 ### 2026-12-25 — First run against a real Supabase
 
 Run against a local Supabase stack (CLI, Postgres 17, transaction pooler) with a phone-sized
@@ -337,9 +347,7 @@ browser signed in. Four things that every test had passed were broken:
 - **The name typed at sign-up was lost when email confirmation is on.** The account is created at the
   first sign-in, which did not read the name back and used the front of the address instead.
 
-Known limits: an undo does not reach a second device until it reloads, because Realtime cannot
-filter deletions by session; and a set arriving from another device closes this one's rest timer,
-because the screen remounts to take it in. Google's own consent screen is still unproven: the round
+Google's own consent screen is still unproven: the round
 trip was run through a stand-in provider.
 
 ### 2026-09-01 — What is not covered by tests
