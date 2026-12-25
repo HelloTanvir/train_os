@@ -16,6 +16,14 @@ model Exercise {
   /// 1 cheap, 3 expensive. Prefers cheaper lifts in a short session and finds a gentler
   /// substitute when a joint hurts.
   fatigueCost     Int     @default(2)
+  /// 1 asks little of the joint, 3 a lot. Null when nobody has scored the lift, which is not
+  /// the same as gentle. The CHECK constraint lives in the migration.
+  kneeLoad        Int?
+  hipLoad         Int?
+  lowerBackLoad   Int?
+  shoulderLoad    Int?
+  elbowLoad       Int?
+  wristLoad       Int?
   isUnilateral    Boolean @default(false)
   /// Whether this variation loads the target muscle at long length — a seated leg curl
   /// rather than a lying one, an overhead extension rather than a pushdown. §7.6 requires

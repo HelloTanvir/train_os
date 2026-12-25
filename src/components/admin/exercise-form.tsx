@@ -9,14 +9,25 @@ import { humanise } from '@/lib/format'
 import { slugIsEditable, type ExerciseFormInput } from '@/lib/validation/admin'
 import {
   equipmentSchema,
+  JOINT_LOAD_FIELDS,
   exerciseStatusSchema,
   movementPatternSchema,
   muscleSchema,
   type ExerciseSource,
+  type JointLoadField,
 } from '@/lib/validation/domain'
 
 const INITIAL: AdminResult = { error: null }
 const SELECT = 'bg-raise border-line text-bone w-full rounded-lg border px-3 py-2.5 text-sm'
+
+const JOINT_LABELS: Record<JointLoadField, string> = {
+  kneeLoad: 'Knee',
+  hipLoad: 'Hip',
+  lowerBackLoad: 'Lower back',
+  shoulderLoad: 'Shoulder',
+  elbowLoad: 'Elbow',
+  wristLoad: 'Wrist',
+}
 
 /**
  * The exercise form, used unchanged for creating and editing.
@@ -180,6 +191,30 @@ export function ExerciseForm({
             />
           </div>
         </div>
+
+        <fieldset className="mt-3">
+          <legend className="text-dim mb-1.5 text-[9.5px] font-semibold tracking-[0.14em] uppercase">
+            Joint load (1 little, 3 a lot)
+          </legend>
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+            {JOINT_LOAD_FIELDS.map((field) => (
+              <div key={field}>
+                <FieldLabel htmlFor={field}>{JOINT_LABELS[field]}</FieldLabel>
+                <TextInput
+                  id={field}
+                  name={field}
+                  type="number"
+                  min={1}
+                  max={3}
+                  defaultValue={exercise?.[field] ?? ''}
+                />
+              </div>
+            ))}
+          </div>
+          <p className="text-faint mt-1.5 text-[11px] leading-[1.5]">
+            Leave a joint blank if you have not judged it. Blank is not the same as gentle.
+          </p>
+        </fieldset>
 
         <div className="mt-3 space-y-2">
           <Checkbox

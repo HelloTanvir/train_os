@@ -122,6 +122,31 @@ describe.skipIf(!hasDatabase).sequential('the seed', () => {
     )
   }, 180_000)
 
+  it('scores the main lifts for joint load and keeps an admin’s correction', async () => {
+    const slug = 'leg-press'
+    const seeded = await scriptDb.exercise.findUniqueOrThrow({ where: { slug } })
+    expect(seeded).toMatchObject({ kneeLoad: 2, lowerBackLoad: 1 })
+
+    await scriptDb.exercise.update({
+      where: { slug },
+      data: { kneeLoad: 3, lowerBackLoad: 3, editedFields: ['kneeLoad'] },
+    })
+    await runSeed()
+
+    const after = await scriptDb.exercise.findUniqueOrThrow({ where: { slug } })
+    expect(after).toMatchObject({ kneeLoad: 3, lowerBackLoad: 1 })
+
+    await scriptDb.exercise.update({ where: { slug }, data: { kneeLoad: 2, editedFields: [] } })
+  }, 180_000)
+
+  it('refuses a joint load outside 1 to 3', async () => {
+    for (const kneeLoad of [0, 4]) {
+      await expect(
+        scriptDb.exercise.update({ where: { slug: 'leg-press' }, data: { kneeLoad } }),
+      ).rejects.toThrow('Exercise_joint_load_range')
+    }
+  })
+
   it('never touches an exercise an admin created by hand', async () => {
     await scriptDb.exercise.create({
       data: {

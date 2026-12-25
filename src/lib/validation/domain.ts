@@ -108,6 +108,20 @@ export const movementPatternSchema = z.enum([
 ])
 export type MovementPattern = z.infer<typeof movementPatternSchema>
 
+/** The columns that say how much a lift asks of each joint, 1 little to 3 a lot. */
+export const JOINT_LOAD_FIELDS = [
+  'kneeLoad',
+  'hipLoad',
+  'lowerBackLoad',
+  'shoulderLoad',
+  'elbowLoad',
+  'wristLoad',
+] as const
+export type JointLoadField = (typeof JOINT_LOAD_FIELDS)[number]
+
+/** Null where nobody has scored the lift, which is not the same as gentle. */
+export type JointLoads = Record<JointLoadField, number | null>
+
 export const slotRoleSchema = z.enum(['ANCHOR', 'SECONDARY', 'ISOLATION'])
 export type SlotRole = z.infer<typeof slotRoleSchema>
 
