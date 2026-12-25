@@ -67,16 +67,17 @@ const until = (assertion: () => unknown) =>
 
 /** Opens the session the way the page does: the server's rows first, then the hook. */
 async function openSession() {
-  const slots = [
+  const readSlots = async () => [
     {
       slotId,
       exerciseId,
       targetSets: 3,
       previous: [],
-      personalBest: null,
+      personalBest: { weight: 102, reps: 5, rir: 2 },
       logged: await serverSets(),
     },
   ]
+  let slots = await readSlots()
   let hook!: ReturnType<typeof useSessionLog>
   function Screen() {
     hook = useSessionLog(sessionId, slots)
@@ -107,6 +108,16 @@ async function openSession() {
         emptied = await hook.drain()
       })
       return emptied
+    },
+    type: (index: number, weight: string) =>
+      act(async () => hook.update(slotId, index, { weight })),
+    records: () => hook.log[0]?.sets.map((set) => set.isPersonalRecord),
+    /** What the realtime handler does. `meanwhile` runs after the server has answered. */
+    refresh: async (meanwhile?: () => Promise<void>) => {
+      await act(async () => hook.prepareRefresh())
+      slots = await readSlots()
+      await meanwhile?.()
+      await act(async () => root.render(createElement(Screen)))
     },
     close: () => act(async () => root.unmount()),
   }
@@ -352,6 +363,63 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
     await reload()
     expect(screen.ticked()).toEqual([100, 100, 100])
   })
+
+  describe('with a second device on the same session', () => {
+    const logElsewhere = async (setNumber: number, weight: number) =>
+      recordSets(userId, sessionId, [
+        {
+          clientId: crypto.randomUUID(),
+          exerciseId,
+          programSlotId: slotId,
+          setNumber,
+          weight,
+          reps: 5,
+          rir: 2,
+          isWarmup: false,
+          completedAt: new Date(),
+        },
+      ])
+
+    it('takes in its set without losing what is on screen', async () => {
+      await screen.tick(0, 105)
+      await saved(screen)
+      await screen.type(2, '77.5')
+      await logElsewhere(2, 60)
+
+      await screen.refresh()
+      await until(() => expect(screen.ticked()).toEqual([105, 60, null]))
+      expect(screen.typed()).toEqual(['105', '60', '77.5'])
+      expect(screen.records()).toEqual([true, false, false])
+    })
+
+    it('unticks a set it undid', async () => {
+      await screen.tick(0, 100)
+      await screen.tick(1, 105)
+      await until(async () => expect(await screen.drain()).toBe(true))
+      const [, second] = await serverSets()
+      await deleteSet(userId, sessionId, second!.clientId)
+
+      await screen.refresh()
+      await until(() => expect(screen.ticked()).toEqual([100, null, null]))
+    })
+
+    it('keeps a tick and an undo saved after the server had answered', async () => {
+      await screen.tick(0, 100)
+      await saved(screen)
+
+      await screen.refresh(async () => {
+        await screen.undo(0)
+        await screen.tick(1, 105)
+        await until(async () => expect(await screen.drain()).toBe(true))
+      })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      })
+      expect(screen.ticked()).toEqual([null, 105, null])
+      expect(await serverWeights()).toEqual([105])
+    })
+  })
+
   describe('with storage blocked', () => {
     const unstored = () => until(() => expect(screen.syncState()).toBe('unstored'))
 

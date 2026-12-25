@@ -176,10 +176,9 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
 
   return (
     <SessionScreen
-      // Remounting on the server-set count is how a set logged on another device lands here:
-      // the realtime handler refreshes, this number changes, and the grid rebuilds from the
-      // server rows while the local draft keeps anything half-typed.
-      key={logged.length}
+      // One screen per session. It is not remounted when the server's sets change, because that
+      // would close the rest timer; useSessionLog merges them instead.
+      key={session.id}
       sessionId={session.id}
       dayName={session.programDay.name}
       weekIndex={session.weekIndex}

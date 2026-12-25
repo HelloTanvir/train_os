@@ -63,8 +63,17 @@ export function SessionScreen({
   unit: Unit
 }) {
   const router = useRouter()
-  const { log, knownClientIds, syncState, update, completeSet, undoSet, drain, stats } =
-    useSessionLog(sessionId, slots)
+  const {
+    log,
+    knownClientIds,
+    prepareRefresh,
+    syncState,
+    update,
+    completeSet,
+    undoSet,
+    drain,
+    stats,
+  } = useSessionLog(sessionId, slots)
 
   /**
    * A set logged on another device.
@@ -83,15 +92,30 @@ export function SessionScreen({
     known.current = knownClientIds
   }, [knownClientIds])
 
+  const refresh = useCallback(() => {
+    void prepareRefresh().then(() => router.refresh())
+  }, [prepareRefresh, router])
+
   const onRemoteSet = useCallback(
     (row: Record<string, unknown>) => {
       const clientId = typeof row['clientId'] === 'string' ? row['clientId'] : null
-      if (clientId && !known.current.has(clientId)) router.refresh()
+      if (clientId && !known.current.has(clientId)) refresh()
     },
-    [router],
+    [refresh],
   )
 
   useRealtimeRows({ table: 'SetLog', filter: `sessionId=eq.${sessionId}`, onChange: onRemoteSet })
+
+  // An undo arrives as a change to the session: see deleteSet for why. A session finished on the
+  // other device is left alone, since refreshing would navigate away from anything unsent here.
+  const onSessionChange = useCallback(
+    (row: Record<string, unknown>) => {
+      if (row['status'] === 'IN_PROGRESS') refresh()
+    },
+    [refresh],
+  )
+  useRealtimeRows({ table: 'Session', filter: `id=eq.${sessionId}`, onChange: onSessionChange })
+
   const [rest, setRest] = useState<RestState | null>(null)
   const [refusals, setRefusals] = useState<Record<string, string>>({})
   // Bumped on every rest so the timer remounts and starts again from full, even when the

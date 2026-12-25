@@ -111,13 +111,27 @@ export async function recordSets(
   return writes.length
 }
 
+/**
+ * Takes a set off the server, and touches the session so other devices hear about it.
+ *
+ * Realtime cannot deliver the deletion itself: with RLS on, a deleted row arrives as nothing but
+ * its primary key, so a subscription filtered by session never matches it. The session row is
+ * already published and readable by its owner, so rewriting its status, unchanged, is the signal.
+ */
 export async function deleteSet(
   userId: string,
   sessionId: string,
   clientId: string,
 ): Promise<void> {
   await assertOwnedSession(userId, sessionId)
-  await db().setLog.deleteMany({ where: { sessionId, clientId } })
+  await db().$transaction(async (tx) => {
+    const { count } = await tx.setLog.deleteMany({ where: { sessionId, clientId } })
+    if (count === 0) return
+    await tx.session.updateMany({
+      where: { id: sessionId, status: 'IN_PROGRESS' },
+      data: { status: 'IN_PROGRESS' },
+    })
+  })
 }
 
 /** What one session's feedback changes for one muscle, at the day's next occurrence. */

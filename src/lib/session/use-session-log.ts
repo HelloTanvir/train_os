@@ -124,12 +124,23 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
   )
   const [restoring, setRestoring] = useState(true)
   const { state: syncState, drain } = useSetSync(sessionId)
-  /** Rows changed since this screen opened, which nothing read from storage may overwrite. */
+  /**
+   * Rows changed since the server was last asked, plus any still being sent when it was. What
+   * the server or the draft says about them is out of date, so nothing may overwrite them.
+   */
   const touched = useRef(new Set<string>())
+  const restored = useRef(false)
 
   const slotsById = useMemo(() => new Map(slots.map((slot) => [slot.slotId, slot])), [slots])
 
-  // Restore whatever the last visit left behind, including part-typed numbers.
+  /*
+   * Runs when the screen opens, to restore what the last visit left behind including part-typed
+   * numbers, and again whenever the server's rows are refreshed, to take in what another device
+   * did. The second case works from the rows on screen, not the draft.
+   *
+   * Merging here rather than remounting the screen is what keeps the rest timer, the finish
+   * sheet and the field being typed into alive when the other device logs a set.
+   */
   useEffect(() => {
     let cancelled = false
 
@@ -141,7 +152,9 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
         const unsent = new Set(
           queued.filter((entry) => !isDeletion(entry)).map((entry) => entry.clientId),
         )
-        if (!draft && undone.size === 0) return
+        const opening = !restored.current
+        restored.current = true
+        if (opening && !draft && undone.size === 0) return
 
         setLog((current) =>
           current.map((slotLog) => {
@@ -155,7 +168,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
              * otherwise watch that tick disappear a hundred and fifty milliseconds later
              * when a draft written before it resolved.
              */
-            if (slotLog.sets.some((set) => touched.current.has(set.clientId))) {
+            if (opening && slotLog.sets.some((set) => touched.current.has(set.clientId))) {
               return {
                 ...slotLog,
                 sets: slotLog.sets.map((set) =>
@@ -167,17 +180,28 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
             }
 
             // The server still lists a set whose undo has not reached it yet.
-            const logged = slot.logged.filter((entry) => !undone.has(entry.clientId))
+            const logged = slot.logged.filter(
+              (entry) => !undone.has(entry.clientId) && !touched.current.has(entry.clientId),
+            )
 
             // A drafted tick only stands while its set is waiting to be sent. One that is
             // neither waiting nor on the server was undone from another device.
-            const drafted = (saved?.sets ?? []).map((set) =>
-              set.done && !unsent.has(set.clientId)
+            const local = opening ? (saved?.sets ?? []) : slotLog.sets
+            const drafted = local.map((set) =>
+              set.done && !unsent.has(set.clientId) && !touched.current.has(set.clientId)
                 ? { ...set, done: false, isPersonalRecord: false }
                 : set,
             )
 
-            return { slotId: slotLog.slotId, sets: buildSets({ ...slot, logged }, drafted) }
+            const records = new Set(
+              local.filter((set) => set.isPersonalRecord).map((set) => set.clientId),
+            )
+            return {
+              slotId: slotLog.slotId,
+              sets: buildSets({ ...slot, logged }, drafted).map((set) =>
+                set.done && records.has(set.clientId) ? { ...set, isPersonalRecord: true } : set,
+              ),
+            }
           }),
         )
       })
@@ -311,14 +335,25 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
     [drain, log, sessionId, update],
   )
 
+  /** Call before asking the server for its rows again. */
+  const prepareRefresh = useCallback(async () => {
+    touched.current.clear()
+    for (const entry of await readQueue(sessionId)) touched.current.add(entry.clientId)
+  }, [sessionId])
+
   const completed = log.flatMap((slotLog) => slotLog.sets.filter((set) => set.done))
   const totalSets = log.reduce((total, slotLog) => total + slotLog.sets.length, 0)
   const volume = volumeLoad(
     completed.map((set) => ({ weight: Number(set.weight || 0), reps: Number(set.reps || 0) })),
   )
 
+  /** Sets this screen already shows as logged. An unticked row does not count: ticking it again on
+      the other device brings back the same id. */
   const knownClientIds = useMemo(
-    () => new Set(log.flatMap((slotLog) => slotLog.sets.map((set) => set.clientId))),
+    () =>
+      new Set(
+        log.flatMap((slotLog) => slotLog.sets.filter((set) => set.done).map((set) => set.clientId)),
+      ),
     [log],
   )
 
@@ -326,6 +361,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
     log,
     knownClientIds,
     restoring,
+    prepareRefresh,
     syncState,
     update,
     completeSet,
