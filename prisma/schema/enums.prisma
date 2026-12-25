@@ -77,6 +77,15 @@ enum MovementPattern {
   ABS
 }
 
+enum Joint {
+  KNEE
+  HIP
+  LOWER_BACK
+  SHOULDER
+  ELBOW
+  WRIST
+}
+
 enum SlotRole {
   ANCHOR
   SECONDARY

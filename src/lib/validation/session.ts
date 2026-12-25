@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { jointSchema } from './domain'
 
 /**
  * One logged set, as it arrives from the device.
@@ -28,11 +29,18 @@ export const setLogBatchSchema = z.object({
 })
 
 /** §7.9's four taps. Each is 0, 1 or 2 and the database enforces it too. */
-export const sessionFeedbackSchema = z.object({
-  pump: z.int().min(0).max(2),
-  soreness: z.int().min(0).max(2),
-  jointPain: z.int().min(0).max(2),
-  workload: z.int().min(0).max(2),
-})
+export const sessionFeedbackSchema = z
+  .object({
+    pump: z.int().min(0).max(2),
+    soreness: z.int().min(0).max(2),
+    jointPain: z.int().min(0).max(2),
+    workload: z.int().min(0).max(2),
+    /** Asked only after real pain. Null when the user was not sure which joint it was. */
+    painfulJoint: jointSchema.nullish(),
+  })
+  .refine((feedback) => !feedback.painfulJoint || feedback.jointPain === 2, {
+    message: 'A joint only goes with real pain.',
+    path: ['painfulJoint'],
+  })
 
 export type SessionFeedbackInput = z.infer<typeof sessionFeedbackSchema>

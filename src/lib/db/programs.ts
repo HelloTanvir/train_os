@@ -48,7 +48,18 @@ export async function getProgrammableCatalogue(): Promise<CatalogueExercise[]> {
 export async function getSwapCandidates(): Promise<SwapCandidate[]> {
   const rows = await db().exercise.findMany({
     where: PROGRAMMABLE,
-    select: { ...CATALOGUE_SELECT, defaultRepLow: true, defaultRepHigh: true, source: true },
+    select: {
+      ...CATALOGUE_SELECT,
+      defaultRepLow: true,
+      defaultRepHigh: true,
+      source: true,
+      kneeLoad: true,
+      hipLoad: true,
+      lowerBackLoad: true,
+      shoulderLoad: true,
+      elbowLoad: true,
+      wristLoad: true,
+    },
   })
 
   return rows.flatMap((row) =>

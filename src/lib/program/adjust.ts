@@ -1,6 +1,10 @@
-import type { BudgetedMuscle } from '@/lib/validation/domain'
+import {
+  JOINT_LOAD_FIELD,
+  type BudgetedMuscle,
+  type Joint,
+  type SlotRole,
+} from '@/lib/validation/domain'
 import type { CatalogueExercise, SwapCandidate } from './catalogue'
-import type { SlotRole } from '@/lib/validation/domain'
 import {
   MAX_DIRECT_SETS_PER_MUSCLE_PER_SESSION,
   MAX_SETS_PER_SLOT,
@@ -92,7 +96,7 @@ export interface SwappableSlot {
 }
 
 /**
- * A gentler exercise for the same slot, for when §7.9 reports real joint pain.
+ * A less tiring exercise for the same slot, for when §7.9 reports real joint pain.
  *
  * Same movement pattern, *same target muscle*, lower fatigue cost, and not the one that hurt.
  *
@@ -107,8 +111,8 @@ export interface SwappableSlot {
  * must be one that is trained in the slot's rep range: the slot keeps its 5–8, and a flye is
  * not something to load for five.
  *
- * Fatigue is not joint stress, and the library records only the first. This finds a lift that
- * asks less of the user overall; it cannot promise one that spares the joint that hurt.
+ * Fatigue is not joint stress. This finds a lift that asks less of the user overall, which is
+ * all there is to go on when nobody knows which joint hurt; `chooseGentlerLift` uses the joint.
  *
  * Returns null when there is nothing gentler, which is honest: the alternative is swapping
  * for the sake of swapping and calling it a fix.
@@ -118,30 +122,42 @@ export function findLowerFatigueVariant(
   catalogue: readonly SwapCandidate[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
 ): SwapCandidate | null {
-  const current = slot.exercise
-  const gentler = catalogue
-    .filter(
-      (candidate) =>
-        candidate.id !== current.id &&
-        candidate.movementPattern === current.movementPattern &&
-        candidate.primaryMuscle === current.primaryMuscle &&
-        candidate.fatigueCost < current.fatigueCost &&
-        candidate.defaultRepLow <= slot.repRangeHigh &&
-        candidate.defaultRepHigh >= slot.repRangeLow &&
-        availableEquipment.has(candidate.equipment),
-    )
-    .sort(
-      (a, b) =>
-        b.fatigueCost - a.fatigueCost ||
-        // Cost ties are common, and slug order alone put a bodyweight squat ahead of a hack
-        // squat: a lift that cannot be loaded for the slot goes last, then an uncurated one.
-        Number(a.equipment === 'BODYWEIGHT') - Number(b.equipment === 'BODYWEIGHT') ||
-        Number(a.source === 'IMPORTED') - Number(b.source === 'IMPORTED') ||
-        repRangeGap(a, slot) - repRangeGap(b, slot) ||
-        (a.slug < b.slug ? -1 : 1),
-    )
+  const gentler = substitutesFor(slot, catalogue, availableEquipment)
+    .filter((candidate) => candidate.fatigueCost < slot.exercise.fatigueCost)
+    .sort((a, b) => bySlotFit(a, b, slot))
 
   return gentler[0] ?? null
+}
+
+/** Lifts that train the same muscle through the same movement, in the slot's reps. */
+function substitutesFor(
+  slot: SwappableSlot,
+  catalogue: readonly SwapCandidate[],
+  availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
+): SwapCandidate[] {
+  const current = slot.exercise
+  return catalogue.filter(
+    (candidate) =>
+      candidate.id !== current.id &&
+      candidate.movementPattern === current.movementPattern &&
+      candidate.primaryMuscle === current.primaryMuscle &&
+      candidate.defaultRepLow <= slot.repRangeHigh &&
+      candidate.defaultRepHigh >= slot.repRangeLow &&
+      availableEquipment.has(candidate.equipment),
+  )
+}
+
+/** The substitute that keeps the slot heaviest first, then the one that suits it best. */
+function bySlotFit(a: SwapCandidate, b: SwapCandidate, slot: SwappableSlot): number {
+  return (
+    b.fatigueCost - a.fatigueCost ||
+    // Cost ties are common, and slug order alone put a bodyweight squat ahead of a hack
+    // squat: a lift that cannot be loaded for the slot goes last, then an uncurated one.
+    Number(a.equipment === 'BODYWEIGHT') - Number(b.equipment === 'BODYWEIGHT') ||
+    Number(a.source === 'IMPORTED') - Number(b.source === 'IMPORTED') ||
+    repRangeGap(a, slot) - repRangeGap(b, slot) ||
+    (a.slug < b.slug ? -1 : 1)
+  )
 }
 
 /** How far a lift's usual rep range sits from the one the slot prescribes. */
@@ -152,12 +168,24 @@ function repRangeGap(candidate: SwapCandidate, slot: SwappableSlot): number {
   )
 }
 
-/** What joint pain does to one anchor. `to` is null when nothing gentler exists. */
+/** Why an anchor was swapped or kept, which is what the finish sheet has to explain. */
+export type AnchorSwapOutcome =
+  /** Replaced by a lift that asks less of the joint that hurts. */
+  | 'SPARES_JOINT'
+  /** Replaced by a less tiring lift, with no claim about the joint. */
+  | 'LESS_TIRING'
+  /** Kept: it asks little of the joint that hurts. */
+  | 'NOT_INVOLVED'
+  /** Kept: it may well be the problem, and there is nothing gentler to offer. */
+  | 'NOTHING_GENTLER'
+
+/** What joint pain does to one anchor. `to` is null when the lift stays. */
 export interface AnchorSwap {
   /** The slot's position in the day. */
   order: number
   from: CatalogueExercise
   to: CatalogueExercise | null
+  outcome: AnchorSwapOutcome
 }
 
 /**
@@ -170,12 +198,60 @@ export function planAnchorSwaps(
   slots: readonly (SwappableSlot & { order: number; role: SlotRole })[],
   catalogue: readonly SwapCandidate[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
+  joint: Joint | null,
 ): AnchorSwap[] {
   return slots
     .filter((slot) => slot.role === 'ANCHOR')
     .map((slot) => ({
       order: slot.order,
       from: slot.exercise,
-      to: findLowerFatigueVariant(slot, catalogue, availableEquipment),
+      ...chooseGentlerLift(slot, catalogue, availableEquipment, joint),
     }))
+}
+
+/** A joint load that is no reason to change the lift. */
+const LITTLE_LOAD = 1
+
+/**
+ * What to do with one lift, given the joint that hurts.
+ *
+ * The joint decides first: a lift that asks little of it stays, and otherwise the lift that
+ * asks least of it wins, so long as it is no more tiring than the one it replaces. Only when
+ * nothing asks less of the joint does fatigue decide, and then never in favour of a lift that
+ * asks more of it — with a barbell and bodyweight, that rule used to answer a sore shoulder
+ * by turning a bench press into a dip.
+ *
+ * With no joint named, or a lift nobody has scored, there is only fatigue to go on. An
+ * unscored substitute is never offered for a named joint: unknown is not gentle.
+ */
+export function chooseGentlerLift(
+  slot: SwappableSlot,
+  catalogue: readonly SwapCandidate[],
+  availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
+  joint: Joint | null,
+): Pick<AnchorSwap, 'to' | 'outcome'> {
+  const field = joint && JOINT_LOAD_FIELD[joint]
+  const load = field && catalogue.find((entry) => entry.id === slot.exercise.id)?.[field]
+  if (!field || !load) return lessTiring(slot, catalogue, availableEquipment)
+  if (load <= LITTLE_LOAD) return { to: null, outcome: 'NOT_INVOLVED' }
+
+  const loadOf = (candidate: SwapCandidate) => candidate[field] ?? Infinity
+  const kinder = substitutesFor(slot, catalogue, availableEquipment)
+    .filter(
+      (candidate) => loadOf(candidate) < load && candidate.fatigueCost <= slot.exercise.fatigueCost,
+    )
+    .sort((a, b) => loadOf(a) - loadOf(b) || bySlotFit(a, b, slot))
+  if (kinder[0]) return { to: kinder[0], outcome: 'SPARES_JOINT' }
+
+  const noWorse = catalogue.filter((candidate) => loadOf(candidate) <= load)
+  return lessTiring(slot, noWorse, availableEquipment)
+}
+
+function lessTiring(
+  slot: SwappableSlot,
+  catalogue: readonly SwapCandidate[],
+  availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
+): Pick<AnchorSwap, 'to' | 'outcome'> {
+  const to = findLowerFatigueVariant(slot, catalogue, availableEquipment)
+  return { to, outcome: to ? 'LESS_TIRING' : 'NOTHING_GENTLER' }
 }

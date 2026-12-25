@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Joint } from '@/lib/validation/domain'
 import { autoregulate, describeVerdict, MAX_SET_DELTA } from './autoregulation'
 
 const feedback = (overrides: Partial<Parameters<typeof autoregulate>[0]> = {}) =>
@@ -69,27 +70,29 @@ describe('joint pain', () => {
 
 describe('describeVerdict', () => {
   it('names the muscles and the day when adding', () => {
-    const text = describeVerdict(feedback({ pump: 0 }), ['CHEST', 'TRICEPS'], 'Push A', [])
+    const text = describeVerdict(feedback({ pump: 0 }), ['CHEST', 'TRICEPS'], 'Push A', [], null)
     expect(text).toBe('Adding 1 set to chest and triceps next Push A.')
   })
 
   it('says the load stays flat when cutting', () => {
-    const text = describeVerdict(feedback({ workload: 2 }), ['QUADS'], 'Legs A', [])
+    const text = describeVerdict(feedback({ workload: 2 }), ['QUADS'], 'Legs A', [], null)
     expect(text).toBe('Cutting 1 set from quads next Legs A, load stays flat.')
   })
 
   describe('joint pain', () => {
-    const pain = (anchorSwaps: Parameters<typeof describeVerdict>[3]) =>
-      describeVerdict(feedback({ jointPain: 2 }), ['BACK'], 'Upper A', anchorSwaps)
+    const pain = (anchorSwaps: Parameters<typeof describeVerdict>[3], joint: Joint | null = null) =>
+      describeVerdict(feedback({ jointPain: 2 }), ['BACK'], 'Upper A', anchorSwaps, joint)
 
     it('names the swap that will happen', () => {
-      expect(pain([{ from: 'Barbell row', to: 'Chest-supported row' }])).toBe(
+      expect(
+        pain([{ from: 'Barbell row', to: 'Chest-supported row', outcome: 'LESS_TIRING' }]),
+      ).toBe(
         'Volume holds next Upper A. Barbell row is swapped for Chest-supported row. Joint pain is a stop sign.',
       )
     })
 
     it('promises no swap when nothing gentler exists', () => {
-      const text = pain([{ from: 'Back extension', to: null }])
+      const text = pain([{ from: 'Back extension', to: null, outcome: 'NOTHING_GENTLER' }])
       expect(text).toBe(
         'Volume holds next Upper A. Back extension stays, because your equipment has no gentler lift for the same muscle at these reps. Joint pain is a stop sign, so skip it if it still hurts.',
       )
@@ -97,11 +100,38 @@ describe('describeVerdict', () => {
 
     it('tells the two apart when only one anchor can be swapped', () => {
       const text = pain([
-        { from: 'Barbell row', to: 'Chest-supported row' },
-        { from: 'Machine press', to: null },
+        { from: 'Barbell row', to: 'Chest-supported row', outcome: 'LESS_TIRING' },
+        { from: 'Machine press', to: null, outcome: 'NOTHING_GENTLER' },
       ])
       expect(text).toContain('Barbell row is swapped for Chest-supported row.')
       expect(text).toContain('Machine press stays')
+    })
+
+    it('names the joint when a swap is meant to spare it, and why another lift stays', () => {
+      const text = pain(
+        [
+          { from: 'Barbell bench press', to: 'Flat dumbbell press', outcome: 'SPARES_JOINT' },
+          { from: 'Barbell row', to: null, outcome: 'NOT_INVOLVED' },
+        ],
+        'SHOULDER',
+      )
+      expect(text).toBe(
+        'Volume holds next Upper A. Barbell bench press is swapped for Flat dumbbell press, which should ask less of your shoulder. Barbell row stays, because it asks little of your shoulder. Joint pain is a stop sign.',
+      )
+    })
+
+    it('makes no claim about the joint when only fatigue chose the swap', () => {
+      const text = pain(
+        [{ from: 'Barbell row', to: 'Chest-supported row', outcome: 'LESS_TIRING' }],
+        'ELBOW',
+      )
+      expect(text).not.toContain('elbow')
+    })
+
+    it('says so when none of the main lifts load the joint', () => {
+      const text = pain([{ from: 'Barbell row', to: null, outcome: 'NOT_INVOLVED' }], 'LOWER_BACK')
+      expect(text).toContain('None of its main lifts ask much of your lower back')
+      expect(text).toContain('leave out whatever hurt')
     })
 
     it('promises nothing when the block has no later session', () => {
@@ -113,6 +143,8 @@ describe('describeVerdict', () => {
   })
 
   it('still offers something useful when volume is unchanged', () => {
-    expect(describeVerdict(feedback(), ['CHEST'], 'Push A', [])).toContain('add load or a rep')
+    expect(describeVerdict(feedback(), ['CHEST'], 'Push A', [], null)).toContain(
+      'add load or a rep',
+    )
   })
 })

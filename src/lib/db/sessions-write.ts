@@ -161,6 +161,10 @@ export async function finishSession(
   const { dayIndex, program } = session.programDay
   const nextWeek = session.weekIndex + 1
 
+  // Written out so that finishing again without pain clears the joint: an update skips a
+  // missing field rather than nulling it.
+  const answers = { ...feedback, painfulJoint: feedback.painfulJoint ?? null }
+
   await db().$transaction(async (tx) => {
     await tx.session.update({
       where: { id: sessionId },
@@ -169,8 +173,8 @@ export async function finishSession(
 
     const saved = await tx.sessionFeedback.upsert({
       where: { sessionId },
-      create: { sessionId, ...feedback },
-      update: feedback,
+      create: { sessionId, ...answers },
+      update: answers,
       select: { id: true },
     })
 

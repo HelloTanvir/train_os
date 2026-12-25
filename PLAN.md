@@ -509,3 +509,19 @@ swap now only touches an anchor the reporting session actually trained.
 
 What it does not do is know which joint hurts. The feedback does not ask and the library has no
 joint data, so with only a barbell and bodyweight a bench press still becomes a weighted dip.
+
+### 2026-12-25 — Joint-pain swaps know which joint hurts
+
+Real pain on the finish sheet now asks "Where?", and `Exercise` holds a load of 1 to 3 per joint for
+the 147 lifts that can fill an anchor slot. A lift that asks little of the painful joint is left
+alone, where every anchor on the day used to be swapped. Otherwise the lift that asks least of the
+joint wins, provided it is no more tiring. If none asks less, the previous entry's fatigue step
+applies, minus any lift that asks more of the joint, so a sore shoulder or elbow no longer turns a
+barbell bench press into a dip.
+
+The scores are judgement and claim only an order within one movement. Null means unscored and is
+never treated as gentle: an unscored lift is not offered for a named joint, and an unscored anchor
+falls back to fatigue alone. That also makes the release safe before the seed has been rerun.
+
+Left out on purpose: accessories are still never swapped for pain, the report affects only that
+day, and a rebuilt block does not remember it.

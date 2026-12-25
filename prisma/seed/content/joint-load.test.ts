@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { chooseGentlerLift } from '@/lib/program/adjust'
 import { SPLIT_BY_DAYS, dayTemplate } from '@/lib/program/templates'
+import { JOINT_LOAD_FIELD, jointSchema, PROGRAMMABLE_EQUIPMENT } from '@/lib/validation/domain'
 import { importExercises } from '../import'
 import { jointLoadsFor, SCORED_SLUGS } from './joint-load'
 import { loadCoreExercises } from './load'
@@ -29,6 +31,39 @@ describe('joint loads', () => {
   it('scores nothing else, so a typo or a renamed lift cannot sit here unnoticed', () => {
     const known = new Set(canBeAnchor)
     expect(SCORED_SLUGS.filter((slug) => !known.has(slug))).toEqual([])
+  })
+
+  /** Over the whole library, because the engine's own tests see only the hand-written lifts. */
+  it('never leads a swap to a lift that asks more of the joint, or to a flye', () => {
+    const catalogue = programmable.map((exercise) => ({
+      ...exercise,
+      id: exercise.slug,
+      movementPattern: exercise.movementPattern!,
+      isStretchBiased: false,
+      defaultRepLow:
+        'defaultRepRange' in exercise ? exercise.defaultRepRange.low : exercise.defaultRepLow,
+      defaultRepHigh:
+        'defaultRepRange' in exercise ? exercise.defaultRepRange.high : exercise.defaultRepHigh,
+      source: 'defaultRepRange' in exercise ? ('CORE' as const) : ('IMPORTED' as const),
+      ...jointLoadsFor(exercise.slug),
+    }))
+    const everything = new Set(PROGRAMMABLE_EQUIPMENT)
+    const wrong: string[] = []
+
+    for (const exercise of catalogue.filter((entry) => canBeAnchor.includes(entry.slug))) {
+      for (const joint of jointSchema.options) {
+        const slot = { exercise, repRangeLow: 5, repRangeHigh: 8 }
+        const { to } = chooseGentlerLift(slot, catalogue, everything, joint)
+        if (!to) continue
+        const field = JOINT_LOAD_FIELD[joint]
+        const after = jointLoadsFor(to.slug)[field] ?? Infinity
+        const before = exercise[field] ?? 0
+        if (after > before || /fly/.test(to.slug)) {
+          wrong.push(`${exercise.slug} -> ${to.slug} for ${joint}`)
+        }
+      }
+    }
+    expect(wrong).toEqual([])
   })
 
   it('leaves an unscored lift null rather than gentle', () => {

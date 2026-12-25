@@ -91,8 +91,8 @@ export async function abandonSessionAction(sessionId: string): Promise<void> {
  *
  * The adjustment is written against the *next* occurrence of this day, per muscle, because
  * that is what §7.9's output is. Joint pain is handled separately and first: volume holds
- * and the day's anchors are replaced with gentler variants where one exists, which is what the
- * verdict sheet told the user was about to happen.
+ * and the anchors that load the painful joint are replaced with gentler lifts where one exists,
+ * which is what the verdict sheet told the user was about to happen.
  */
 export async function finishSessionAction(
   sessionId: string,
@@ -143,7 +143,7 @@ export async function finishSessionAction(
       weekIndex: session.weekIndex,
       exerciseIds: slots.map((slot) => slot.exercise.id),
     })
-    if (swap) await swapDayAnchors(user.id, swap)
+    if (swap) await swapDayAnchors(user.id, swap, parsed.data.painfulJoint ?? null)
   }
 
   refresh()

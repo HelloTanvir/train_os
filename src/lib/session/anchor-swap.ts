@@ -2,7 +2,8 @@ import 'server-only'
 import { getActiveProgram, getSwapCandidates, type StoredProgram } from '@/lib/db/programs'
 import { saveProgram } from '@/lib/db/programs-write'
 import { planAnchorSwaps, type AnchorSwap } from '@/lib/program/adjust'
-import type { Split } from '@/lib/validation/domain'
+import { jointName } from '@/lib/program/autoregulation'
+import { jointSchema, type Joint, type JointAnswer, type Split } from '@/lib/validation/domain'
 
 /** The session's place in its block. Position, not day id: a mid-block swap changes the ids. */
 export interface SessionPosition {
@@ -16,7 +17,8 @@ export interface SessionPosition {
 export interface JointPainSwap {
   program: StoredProgram
   dayIndex: number
-  anchors: AnchorSwap[]
+  /** For every answer to "Where?", so the sheet can show any of them without asking again. */
+  anchors: Record<JointAnswer, AnchorSwap[]>
 }
 
 /**
@@ -41,7 +43,19 @@ export async function findJointPainSwap(
 
   const equipment = new Set(program.constraints.availableEquipment)
   const trained = day.slots.filter((slot) => exerciseIds.includes(slot.exercise.id))
-  return { program, dayIndex, anchors: planAnchorSwaps(trained, catalogue, equipment) }
+  const planFor = (joint: Joint | null) => planAnchorSwaps(trained, catalogue, equipment, joint)
+
+  return {
+    program,
+    dayIndex,
+    anchors: {
+      ...(Object.fromEntries(jointSchema.options.map((joint) => [joint, planFor(joint)])) as Record<
+        Joint,
+        AnchorSwap[]
+      >),
+      UNSURE: planFor(null),
+    },
+  }
 }
 
 /**
@@ -58,9 +72,12 @@ export async function findJointPainSwap(
 export async function swapDayAnchors(
   userId: string,
   { program, dayIndex, anchors }: JointPainSwap,
+  painfulJoint: Joint | null,
 ): Promise<boolean> {
   const replacements = new Map(
-    anchors.flatMap(({ order, to }) => (to ? [[order, to.id] as const] : [])),
+    anchors[painfulJoint ?? 'UNSURE'].flatMap(({ order, to }) =>
+      to ? [[order, to.id] as const] : [],
+    ),
   )
   const swapped = replacements.size
   if (swapped === 0) return false
@@ -104,7 +121,7 @@ export async function swapDayAnchors(
       notes: [
         {
           kind: 'REDISTRIBUTED',
-          text: `You reported joint pain, so ${swapped === 1 ? 'the anchor lift on that day was' : `${swapped} anchor lifts on that day were`} swapped for a lower-fatigue variant. Volume is unchanged.`,
+          text: `You reported ${painfulJoint ? jointName(painfulJoint) : 'joint'} pain, so ${swapped === 1 ? 'one anchor lift on that day was' : `${swapped} anchor lifts on that day were`} swapped for a gentler one. Volume is unchanged.`,
         },
         ...(report?.notes ?? []),
       ],

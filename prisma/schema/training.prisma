@@ -67,6 +67,9 @@ model SessionFeedback {
   jointPain Int
   workload  Int
 
+  /// Where it hurt. Only set alongside real pain, and null even then when the user was not sure.
+  painfulJoint Joint?
+
   adjustments VolumeAdjustment[]
 
   createdAt DateTime @default(now())

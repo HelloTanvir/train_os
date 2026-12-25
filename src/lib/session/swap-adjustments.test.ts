@@ -5,6 +5,7 @@ import { getVolumeAdjustments } from '@/lib/db/sessions'
 import { startSession } from '@/lib/db/sessions-write'
 import { swapAccessoriesAction } from '@/lib/program/actions'
 import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
+import { JOINT_ANSWERS, type JointAnswer } from '@/lib/validation/domain'
 import type { SessionFeedbackInput } from '@/lib/validation/session'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { finishSessionAction } from './actions'
@@ -57,9 +58,12 @@ async function position(dayIndex: number, weekIndex = 1): Promise<SessionPositio
 }
 
 /** The anchors the finish sheet says the day will have after a joint-pain report. */
-async function promisedAnchorIds(dayIndex: number): Promise<string[]> {
+async function promisedAnchorIds(
+  dayIndex: number,
+  joint: JointAnswer = 'UNSURE',
+): Promise<string[]> {
   const swap = await findJointPainSwap(caller.id, await position(dayIndex))
-  return swap!.anchors.map(({ from, to }) => (to ?? from).id)
+  return swap!.anchors[joint].map(({ from, to }) => (to ?? from).id)
 }
 
 function anchorIds(program: StoredProgram, dayIndex: number): string[] {
@@ -187,10 +191,55 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
     }
   })
 
+  it('does what the sheet said for every joint, and keeps lifts the joint has no part in', async () => {
+    for (const joint of JOINT_ANSWERS) {
+      await giveUserAProgram(caller.id)
+      const promised = await promisedAnchorIds(0, joint)
+      const painfulJoint = joint === 'UNSURE' ? null : joint
+      await finish(await openSession(0), { ...PAIN, painfulJoint })
+      expect({ joint, anchors: anchorIds(await activeProgram(), 0) }).toEqual({
+        joint,
+        anchors: promised,
+      })
+    }
+  })
+
+  it('swaps the press but not the row for a sore shoulder, and only once when retried', async () => {
+    const sessionId = await openSession(0)
+    await finish(sessionId, { ...PAIN, painfulJoint: 'SHOULDER' })
+    expect(await anchorSlugs(0)).toEqual(['machine-chest-press', 'barbell-row'])
+
+    const swapped = await activeProgram()
+    await finish(sessionId, { ...PAIN, painfulJoint: 'SHOULDER' })
+    expect((await activeProgram()).id).toBe(swapped.id)
+  })
+
+  it('forgets the joint when the answer is changed to no pain', async () => {
+    const sessionId = await openSession(3)
+    const saved = () => db().sessionFeedback.findUniqueOrThrow({ where: { sessionId } })
+
+    await finish(sessionId, { ...PAIN, painfulJoint: 'HIP' })
+    expect((await saved()).painfulJoint).toBe('HIP')
+
+    await finish(sessionId, EASY)
+    expect((await saved()).painfulJoint).toBeNull()
+  })
+
+  it('refuses a joint without real pain, in the action and in the database', async () => {
+    const sessionId = await openSession(0)
+    const { error } = await finishSessionAction(sessionId, { ...EASY, painfulJoint: 'KNEE' })
+    expect(error).not.toBeNull()
+
+    await finish(sessionId, EASY)
+    await expect(
+      db().sessionFeedback.update({ where: { sessionId }, data: { painfulJoint: 'KNEE' } }),
+    ).rejects.toThrow('SessionFeedback_joint_needs_pain')
+  })
+
   it('finds no swap for the back extension, and leaves the block alone', async () => {
     const before = await activeProgram()
     const swap = await findJointPainSwap(caller.id, await position(3))
-    expect(swap?.anchors.map(({ to }) => to)).toEqual([null])
+    expect(swap?.anchors.UNSURE.map(({ to }) => to)).toEqual([null])
 
     await finish(await openSession(3), PAIN)
 

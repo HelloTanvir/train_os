@@ -1,4 +1,10 @@
-import type { Equipment, ExerciseSource, MovementPattern, Muscle } from '@/lib/validation/domain'
+import type {
+  Equipment,
+  ExerciseSource,
+  JointLoads,
+  MovementPattern,
+  Muscle,
+} from '@/lib/validation/domain'
 
 /**
  * What the engine needs to know about an exercise in order to choose it.
@@ -25,7 +31,7 @@ export interface CatalogueExercise {
  * A catalogue entry as a joint-pain swap needs it. Kept apart from CatalogueExercise because
  * the whole catalogue is sent to the browser for the rebuild preview, which reads none of this.
  */
-export interface SwapCandidate extends CatalogueExercise {
+export interface SwapCandidate extends CatalogueExercise, JointLoads {
   defaultRepLow: number
   defaultRepHigh: number
   source: ExerciseSource
