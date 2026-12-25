@@ -153,12 +153,14 @@ leaves the loads exactly where they are. Per exercise, double progression — wh
 reaches the top of the rep range at the target effort, the load goes up and the reps reset.
 
 **Autoregulation.** Four taps after a session become a set-count change for the muscles trained
-that day, clamped to ±2. Joint pain _overrides_ rather than outweighs: volume holds and the
-day's anchors step down one level of fatigue cost, to a lift for the same muscle that suits the
-slot's reps. Pain reported again steps down again; an anchor with nothing gentler stays, and the
-finish sheet says so. The library records fatigue, not joint stress, so a gentler lift is a less
-tiring one and not a promise about the joint. A rule that merely weighs pain heavily will
-eventually find a combination of answers that outvotes it.
+that day, clamped to ±2. Joint pain _overrides_ rather than outweighs: volume holds, and real pain
+asks one more question, where. Anchors that ask little of that joint stay. The rest are swapped
+for the lift that asks least of it, for the same muscle, in the slot's reps and no more tiring;
+failing that they step down one level of fatigue cost, never to a lift that asks more of the
+joint. "Not sure" uses fatigue alone. An anchor with nothing gentler stays, and the finish sheet
+says so. Joint loads are coaching judgement held in `prisma/seed/content/joint-load.ts`, not
+measurements, so a swap should ask less of a joint and is not a promise that it is safe for it. A
+rule that merely weighs pain heavily will eventually find a combination of answers that outvotes it.
 
 **Missed sessions.** One is noise, and the banner says so. Three in a row offers to drop what is
 left of a week already under way; a week not yet started is left whole. More than two weeks away

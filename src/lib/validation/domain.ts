@@ -108,6 +108,13 @@ export const movementPatternSchema = z.enum([
 ])
 export type MovementPattern = z.infer<typeof movementPatternSchema>
 
+export const jointSchema = z.enum(['KNEE', 'HIP', 'LOWER_BACK', 'SHOULDER', 'ELBOW', 'WRIST'])
+export type Joint = z.infer<typeof jointSchema>
+
+/** What the finish sheet's "Where?" can be answered with. */
+export const JOINT_ANSWERS = [...jointSchema.options, 'UNSURE'] as const
+export type JointAnswer = (typeof JOINT_ANSWERS)[number]
+
 /** The columns that say how much a lift asks of each joint, 1 little to 3 a lot. */
 export const JOINT_LOAD_FIELDS = [
   'kneeLoad',
@@ -118,6 +125,15 @@ export const JOINT_LOAD_FIELDS = [
   'wristLoad',
 ] as const
 export type JointLoadField = (typeof JOINT_LOAD_FIELDS)[number]
+
+export const JOINT_LOAD_FIELD: Record<Joint, JointLoadField> = {
+  KNEE: 'kneeLoad',
+  HIP: 'hipLoad',
+  LOWER_BACK: 'lowerBackLoad',
+  SHOULDER: 'shoulderLoad',
+  ELBOW: 'elbowLoad',
+  WRIST: 'wristLoad',
+}
 
 /** Null where nobody has scored the lift, which is not the same as gentle. */
 export type JointLoads = Record<JointLoadField, number | null>

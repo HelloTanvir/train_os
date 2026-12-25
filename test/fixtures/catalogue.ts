@@ -1,3 +1,4 @@
+import { jointLoadsFor } from '../../prisma/seed/content/joint-load'
 import { loadCoreExercises } from '../../prisma/seed/content/load'
 import type { SwapCandidate } from '@/lib/program/catalogue'
 import type { SelectionOptions } from '@/lib/program/select'
@@ -26,6 +27,7 @@ const CORE = (await loadCoreExercises()).map((exercise): SwapCandidate => ({
   defaultRepLow: exercise.defaultRepRange.low,
   defaultRepHigh: exercise.defaultRepRange.high,
   source: 'CORE',
+  ...jointLoadsFor(exercise.slug),
 }))
 
 export function fullCatalogue(): SwapCandidate[] {

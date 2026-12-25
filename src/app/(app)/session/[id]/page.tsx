@@ -4,12 +4,19 @@ import { SessionScreen, type SessionSlotView } from '@/components/session/sessio
 import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
 import { getPersonalBests, getPreviousPerformance, getVolumeAdjustments } from '@/lib/db/sessions'
+import type { AnchorSwap } from '@/lib/program/adjust'
+import type { NamedAnchorSwap } from '@/lib/program/autoregulation'
 import { effectiveDay } from '@/lib/program/effective'
 import { progressExercise, weekPrescription } from '@/lib/program/progression'
 import { humanise } from '@/lib/format'
 import { findJointPainSwap } from '@/lib/session/anchor-swap'
 import { exerciseGuideContentSchema } from '@/lib/validation/guide'
-import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
+import {
+  BUDGETED_MUSCLES,
+  JOINT_ANSWERS,
+  type BudgetedMuscle,
+  type JointAnswer,
+} from '@/lib/validation/domain'
 
 export const metadata: Metadata = { title: 'Session · Ledger' }
 
@@ -180,13 +187,26 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       rirLabel={weekPrescription(session.weekIndex).label}
       slots={slots}
       muscles={muscles}
-      anchorSwaps={(jointPainSwap?.anchors ?? []).map(({ from, to }) => ({
-        from: from.name,
-        to: to?.name ?? null,
-      }))}
+      anchorSwaps={jointPainSwap && namedSwaps(jointPainSwap.anchors)}
       unit={user.unitPreference}
     />
   )
+}
+
+/** The browser needs names and outcomes, not two whole exercises per joint. */
+function namedSwaps(
+  anchors: Record<JointAnswer, AnchorSwap[]>,
+): Record<JointAnswer, NamedAnchorSwap[]> {
+  return Object.fromEntries(
+    JOINT_ANSWERS.map((answer) => [
+      answer,
+      anchors[answer].map(({ from, to, outcome }) => ({
+        from: from.name,
+        to: to?.name ?? null,
+        outcome,
+      })),
+    ]),
+  ) as Record<JointAnswer, NamedAnchorSwap[]>
 }
 
 /** One cue, shown inline above the grid — the rest live behind the exercise's own page. */

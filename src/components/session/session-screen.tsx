@@ -13,7 +13,7 @@ import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
 import type { NamedAnchorSwap } from '@/lib/program/autoregulation'
-import type { BudgetedMuscle, Unit } from '@/lib/validation/domain'
+import type { BudgetedMuscle, JointAnswer, Unit } from '@/lib/validation/domain'
 
 export interface SessionSlotView extends SlotInput {
   name: string
@@ -59,7 +59,7 @@ export function SessionScreen({
   rirLabel: string
   slots: SessionSlotView[]
   muscles: BudgetedMuscle[]
-  anchorSwaps: NamedAnchorSwap[]
+  anchorSwaps: Record<JointAnswer, NamedAnchorSwap[]> | null
   unit: Unit
 }) {
   const router = useRouter()

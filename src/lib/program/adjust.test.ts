@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { composeWeek, MAX_SETS_PER_SLOT, MIN_SETS_PER_SLOT } from './compose'
-import { applyVolumeAdjustments, findLowerFatigueVariant } from './adjust'
+import { applyVolumeAdjustments, chooseGentlerLift, findLowerFatigueVariant } from './adjust'
 import { SPLIT_BY_DAYS } from './templates'
 import { fullCatalogue, selectionOptions } from '@test/fixtures/catalogue'
-import { PROGRAMMABLE_EQUIPMENT, type Equipment } from '@/lib/validation/domain'
+import {
+  PROGRAMMABLE_EQUIPMENT,
+  type Equipment,
+  type Joint,
+  type JointLoads,
+} from '@/lib/validation/domain'
 
 const pushDay = () => {
   const { days } = composeWeek(SPLIT_BY_DAYS[6].days, fullCatalogue(), selectionOptions())
@@ -168,6 +173,66 @@ describe('findLowerFatigueVariant', () => {
     }
     const from = [...catalogue, imported]
     expect(variantOf(lift('barbell-back-squat'), { from })?.slug).toBe('hack-squat')
+  })
+})
+
+describe('chooseGentlerLift', () => {
+  const choose = (
+    exercise: Candidate,
+    joint: Joint | null,
+    { from = catalogue, equipment = everything as ReadonlySet<Equipment> } = {},
+  ) => {
+    const slot = { exercise, repRangeLow: 5, repRangeHigh: 8 }
+    const { to, outcome } = chooseGentlerLift(slot, from, equipment, joint)
+    return [to?.slug ?? null, outcome]
+  }
+  const rescored = (slug: string, loads: Partial<JointLoads>) =>
+    catalogue.map((entry) => (entry.slug === slug ? { ...entry, ...loads } : entry))
+
+  it('takes the lift that asks least of the joint, not just the next one down', () => {
+    expect(choose(lift('barbell-back-squat'), 'KNEE')).toEqual(['leg-press', 'SPARES_JOINT'])
+    expect(choose(lift('barbell-back-squat'), 'LOWER_BACK')).toEqual(['hack-squat', 'SPARES_JOINT'])
+  })
+
+  it('leaves a lift alone when it asks little of the joint', () => {
+    expect(choose(lift('barbell-row'), 'SHOULDER')).toEqual([null, 'NOT_INVOLVED'])
+  })
+
+  it('can move sideways in fatigue, but never to a more tiring lift', () => {
+    expect(choose(lift('hack-squat'), 'KNEE')).toEqual(['leg-press', 'SPARES_JOINT'])
+    const from = rescored('barbell-back-squat', { kneeLoad: 1 })
+    expect(choose(lift('hack-squat'), 'KNEE', { from })).toEqual(['leg-press', 'SPARES_JOINT'])
+  })
+
+  it('falls back to a less tiring lift when none asks less of the joint', () => {
+    expect(choose(lift('dumbbell-bench-press'), 'SHOULDER')).toEqual([
+      'machine-chest-press',
+      'LESS_TIRING',
+    ])
+  })
+
+  it('never falls back to a lift that asks more of the joint', () => {
+    const equipment = new Set<Equipment>(['BARBELL', 'BODYWEIGHT'])
+    expect(variantOf(lift('barbell-bench-press'), { equipment })?.slug).toBe('weighted-dip')
+    expect(choose(lift('barbell-bench-press'), 'ELBOW', { equipment })).toEqual([
+      null,
+      'NOTHING_GENTLER',
+    ])
+  })
+
+  it('never offers an unscored lift for a named joint', () => {
+    const from = rescored('leg-press', { kneeLoad: null })
+    expect(choose(lift('barbell-back-squat'), 'KNEE', { from })).toEqual([
+      'hack-squat',
+      'LESS_TIRING',
+    ])
+  })
+
+  it('uses fatigue alone when no joint is named or the lift itself is unscored', () => {
+    const squat = lift('barbell-back-squat')
+    expect(choose(squat, null)).toEqual(['hack-squat', 'LESS_TIRING'])
+    const from = rescored('barbell-back-squat', { kneeLoad: null })
+    expect(choose(squat, 'KNEE', { from })).toEqual(['hack-squat', 'LESS_TIRING'])
   })
 })
 
