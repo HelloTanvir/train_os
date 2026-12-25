@@ -26,6 +26,12 @@ export const adminExerciseSearchSchema = z.object({
 
 export type AdminExerciseSearch = z.infer<typeof adminExerciseSearchSchema>
 
+/** Blank means nobody has scored the lift, and must not become a number. */
+const jointLoadSchema = z.preprocess(
+  (value) => (value === '' ? null : value),
+  z.coerce.number().int().min(1).max(3).nullable(),
+)
+
 /**
  * What the admin exercise form accepts.
  *
@@ -44,6 +50,12 @@ export const exerciseFormSchema = z
     secondaryMuscles: z.array(muscleSchema).default([]),
     equipment: equipmentSchema,
     fatigueCost: z.coerce.number().int().min(1).max(3),
+    kneeLoad: jointLoadSchema,
+    hipLoad: jointLoadSchema,
+    lowerBackLoad: jointLoadSchema,
+    shoulderLoad: jointLoadSchema,
+    elbowLoad: jointLoadSchema,
+    wristLoad: jointLoadSchema,
     isUnilateral: z.boolean().default(false),
     isStretchBiased: z.boolean().default(false),
     defaultRepLow: z.coerce.number().int().min(1).max(100),

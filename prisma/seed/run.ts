@@ -1,6 +1,7 @@
 import { DEFAULT_MUSCLE_BUDGETS } from '@/lib/program/budget'
 import { BUDGETED_MUSCLES } from '@/lib/validation/domain'
 import { scriptDb } from '../../scripts/db'
+import { jointLoadsFor } from './content/joint-load'
 import { loadCoreExercises } from './content/load'
 import type { ValidatedCoreExercise } from './content/schema'
 import { importExercises, type ImportedExercise } from './import'
@@ -95,6 +96,7 @@ export async function seedCore(
       secondaryMuscles: exercise.secondaryMuscles,
       equipment: exercise.equipment,
       fatigueCost: exercise.fatigueCost,
+      ...jointLoadsFor(exercise.slug),
       isUnilateral: exercise.isUnilateral,
       isStretchBiased: exercise.isStretchBiased,
       defaultRepLow: exercise.defaultRepRange.low,
@@ -147,6 +149,7 @@ export async function seedImported(
       secondaryMuscles: exercise.secondaryMuscles,
       equipment: exercise.equipment,
       fatigueCost: exercise.fatigueCost,
+      ...jointLoadsFor(exercise.slug),
       isUnilateral: exercise.isUnilateral,
       defaultRepLow: exercise.defaultRepLow,
       defaultRepHigh: exercise.defaultRepHigh,
