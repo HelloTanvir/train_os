@@ -26,18 +26,32 @@ export function useRealtimeRows(input: {
   useEffect(() => {
     if (!enabled) return
 
-    const channel = supabaseBrowser()
-      .channel(`ledger:${table}:${filter}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table, filter },
-        (payload: { new?: unknown; old?: unknown }) =>
-          onChange((payload.new ?? payload.old ?? {}) as Record<string, unknown>),
-      )
-      .subscribe()
+    const supabase = supabaseBrowser()
+    let channel: ReturnType<typeof supabase.channel> | undefined
+    let cancelled = false
+
+    /*
+     * The token has to be in place before the channel joins. On a fresh page load it is still
+     * being read from the cookie, and a channel that joins without it joins as `anon`: the
+     * subscription succeeds, RLS drops every row, and nothing says so.
+     */
+    void supabase.realtime.setAuth().then(() => {
+      if (cancelled) return
+
+      channel = supabase
+        .channel(`ledger:${table}:${filter}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table, filter },
+          (payload: { new?: unknown; old?: unknown }) =>
+            onChange((payload.new ?? payload.old ?? {}) as Record<string, unknown>),
+        )
+        .subscribe()
+    })
 
     return () => {
-      void supabaseBrowser().removeChannel(channel)
+      cancelled = true
+      if (channel) void supabase.removeChannel(channel)
     }
   }, [table, filter, enabled, onChange])
 }

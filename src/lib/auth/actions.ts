@@ -11,6 +11,7 @@ import {
   type AuthFormState,
 } from '@/lib/validation/auth'
 import { BLOCKED_PATH } from './guards'
+import { displayNameFromMetadata } from './session'
 import { createSupabaseWriterClient } from './supabase-server'
 
 const AFTER_SIGN_IN = '/today'
@@ -32,8 +33,14 @@ export async function signInAction(
     return { error: 'That email and password do not match an account.' }
   }
 
+  // With email confirmation on, this is the first time the account has a session, so the name
+  // typed at sign-up is only in the auth metadata.
   const user = await provisionUser(
-    { id: data.user.id, email: data.user.email },
+    {
+      id: data.user.id,
+      email: data.user.email,
+      displayName: displayNameFromMetadata(data.user.user_metadata ?? {}),
+    },
     serverEnv().SUPER_ADMIN_EMAIL,
   )
 
