@@ -134,7 +134,7 @@ secondaries 3×8–12 at 120s, isolation 3×12–15 at 75s.
 **The next block.** A rebuild keeps the anchors of the block it replaces wherever the equipment and
 split still allow them, and prefers accessories that block did not run. An accessory repeats when
 its pattern has nothing else, or when it is the only lift that gives a muscle its stretched option
-for the week.
+for the week. Between lifts that are otherwise equal, a curated one is chosen before an imported one.
 
 **The per-session cap.** Past roughly eight direct sets for one muscle in one session the
 muscle is already as fatigued as it is going to get. The surplus moves to that muscle's other

@@ -26,6 +26,7 @@ function slot(
       fatigueCost: 2,
       isUnilateral: false,
       isStretchBiased: false,
+      source: 'CORE' as const,
       ...exercise,
     },
   }

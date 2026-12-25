@@ -25,6 +25,7 @@ const CATALOGUE_SELECT = {
   fatigueCost: true,
   isUnilateral: true,
   isStretchBiased: true,
+  source: true,
 } as const
 
 /**
@@ -53,7 +54,6 @@ export async function getSwapCandidates(): Promise<SwapCandidate[]> {
       ...CATALOGUE_SELECT,
       defaultRepLow: true,
       defaultRepHigh: true,
-      source: true,
       kneeLoad: true,
       hipLoad: true,
       lowerBackLoad: true,
@@ -127,20 +127,7 @@ const PROGRAM_INCLUDE = {
       slots: {
         orderBy: { order: 'asc' },
         include: {
-          exercise: {
-            select: {
-              id: true,
-              slug: true,
-              name: true,
-              movementPattern: true,
-              primaryMuscle: true,
-              secondaryMuscles: true,
-              equipment: true,
-              fatigueCost: true,
-              isUnilateral: true,
-              isStretchBiased: true,
-            },
-          },
+          exercise: { select: CATALOGUE_SELECT },
         },
       },
     },

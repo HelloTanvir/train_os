@@ -25,6 +25,7 @@ export interface CatalogueExercise {
   fatigueCost: number
   isUnilateral: boolean
   isStretchBiased: boolean
+  source: ExerciseSource
 }
 
 /**
@@ -34,5 +35,4 @@ export interface CatalogueExercise {
 export interface SwapCandidate extends CatalogueExercise, JointLoads {
   defaultRepLow: number
   defaultRepHigh: number
-  source: ExerciseSource
 }

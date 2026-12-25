@@ -578,4 +578,19 @@ away from the same block, so the form names the program it previewed against and
 the save if that is no longer the active one.
 
 Not changed: the mid-block accessory swap still ignores §7.6, and selection still breaks ties by
-slug alone, although an entry above says it prefers canonical exercises.
+slug alone, although an entry above says it prefers canonical exercises. The next entry fixes the
+second.
+
+### 2026-12-25 — Selection prefers a curated lift to an imported one
+
+The 2026-09-01 entry on the import said the engine prefers canonical exercises. Only joint-pain
+swaps did. Everywhere else a tie went to slug order, so the default first block drew 13 of its 24
+lifts from the import. Source now breaks the tie before the slug does, which brings that to 1 of 26.
+As in joint-pain swaps, only `IMPORTED` ranks lower: a lift an admin adds counts as curated.
+
+It is a tie-break, below every other rule, so an unused imported lift still beats repeating a
+curated one, within a week or from the last block. Ranking source above rotation was measured and
+rejected: the default next block would repeat 11 accessories instead of 2.
+
+Not changed: ties between curated lifts are still alphabetical, which is why the back extension
+anchors the default hinge day at 4×5–8, although it is a 10–15 rep lift.
