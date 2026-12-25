@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { previousBlockOf } from './compose'
 import { REQUIRED_WEEKLY_PATTERNS } from './patterns'
 import type { Constraints } from './constraints'
 import { BLOCK_WEEKS, generateProgram } from './generate'
@@ -234,5 +235,146 @@ describe('a gym with only machines', () => {
       program.days.flatMap((day) => day.slots.map((slot) => slot.exercise.equipment)),
     )
     expect(equipment).toEqual(new Set(['MACHINE']))
+  })
+})
+
+describe('the block after this one', () => {
+  type Generated = ReturnType<typeof generate>
+
+  const after = (before: Generated, overrides: Partial<Constraints> = {}) =>
+    generateProgram({
+      constraints: { ...BASE, ...overrides },
+      catalogue: fullCatalogue(),
+      previous: previousBlockOf(before.days),
+    })
+
+  const slotsOf = (program: Generated) => program.days.flatMap((day) => day.slots)
+  const anchorsOf = (program: Generated) =>
+    slotsOf(program)
+      .filter((slot) => slot.role === 'ANCHOR')
+      .map((slot) => slot.exercise.slug)
+  const accessoriesOf = (program: Generated) =>
+    slotsOf(program).filter((slot) => slot.role !== 'ANCHOR')
+  /** What selection covered. The clock cuts afterwards and may take one, as in any block. */
+  const stretchedMuscles = (program: Generated) => {
+    const chosen = new Set([
+      ...slotsOf(program).map((slot) => slot.exercise.name),
+      ...program.trimmed.map((slot) => slot.exerciseName),
+    ])
+    return new Set(
+      fullCatalogue()
+        .filter((exercise) => exercise.isStretchBiased && chosen.has(exercise.name))
+        .map((exercise) => exercise.primaryMuscle),
+    )
+  }
+  const repeatsIn = (program: Generated) => {
+    const ids = slotsOf(program).map((slot) => slot.exercise.id)
+    return ids.length - new Set(ids).size
+  }
+
+  const SHAPES = DAY_COUNTS.flatMap((daysPerWeek) =>
+    LENGTHS.map((sessionMinutes) => ({ daysPerWeek, sessionMinutes })),
+  )
+
+  // Five days anchors two sessions on the same pattern, so this also covers telling them apart.
+  it.each(SHAPES)('keeps every anchor, block after block: %o', (shape) => {
+    const first = generate(shape)
+    const second = after(first, shape)
+    expect(anchorsOf(second)).toEqual(anchorsOf(first))
+    expect(anchorsOf(after(second, shape))).toEqual(anchorsOf(first))
+  })
+
+  it.each(SHAPES)('repeats an accessory only when nothing fresh would do: %o', (shape) => {
+    const first = generate(shape)
+    const second = after(first, shape)
+    const before = new Set(slotsOf(first).map((slot) => slot.exercise.id))
+    const inWeek = new Set(slotsOf(second).map((slot) => slot.exercise.id))
+
+    expect(accessoriesOf(second).some((slot) => !before.has(slot.exercise.id))).toBe(true)
+
+    // The clock may have cut a slot that held the fresh lift, so cut lifts count as taken.
+    const cut = new Set(second.trimmed.map((slot) => slot.exerciseName))
+    for (const { exercise } of accessoriesOf(second)) {
+      if (!before.has(exercise.id) || exercise.isStretchBiased) continue
+      const fresh = fullCatalogue().filter(
+        (candidate) =>
+          candidate.movementPattern === exercise.movementPattern &&
+          !before.has(candidate.id) &&
+          !inWeek.has(candidate.id) &&
+          !cut.has(candidate.name),
+      )
+      expect(fresh.map((candidate) => candidate.slug)).toEqual([])
+    }
+  })
+
+  it.each(SHAPES)('chooses a lift for every stretched muscle, inside the clock: %o', (shape) => {
+    const first = generate(shape)
+    const second = after(first, shape)
+
+    expect([...stretchedMuscles(second)]).toEqual(
+      expect.arrayContaining([...stretchedMuscles(first)]),
+    )
+    expect(repeatsIn(second)).toBeLessThanOrEqual(repeatsIn(first))
+    for (const day of second.days) {
+      expect(estimateSessionMinutes(day.slots)).toBeLessThanOrEqual(shape.sessionMinutes)
+    }
+  })
+
+  it('is deterministic', () => {
+    const first = generate()
+    expect(after(first)).toEqual(after(first))
+  })
+
+  it('keeps the gentler lift that joint pain moved the block to', () => {
+    const first = generate()
+    const gentler = fullCatalogue().find((exercise) => exercise.slug === 'machine-chest-press')!
+    const press = slotsOf(first).find(
+      (slot) => slot.role === 'ANCHOR' && slot.exercise.movementPattern === 'HORIZONTAL_PRESS',
+    )!
+    expect(press.exercise.slug).not.toBe(gentler.slug)
+    press.exercise = gentler
+
+    expect(anchorsOf(after(first))).toContain('machine-chest-press')
+  })
+
+  it('leaves a lift that hurt out of the accessories, unless the pattern has nothing else', () => {
+    const first = generate()
+    const next = (painfulIds: string[], catalogue = fullCatalogue()) =>
+      slotsOf(
+        generateProgram({
+          constraints: BASE,
+          catalogue,
+          previous: { ...previousBlockOf(first.days), painfulIds },
+        }),
+      ).map((slot) => slot.exercise.slug)
+
+    // The only stretch-biased pull-up, so it also proves that pain outranks the guarantee.
+    expect(next([])).toContain('weighted-pull-up')
+    expect(next(['weighted-pull-up'])).not.toContain('weighted-pull-up')
+
+    const onlyPullUps = fullCatalogue().filter(
+      ({ movementPattern, slug }) =>
+        movementPattern !== 'VERTICAL_PULL' || slug === 'weighted-pull-up',
+    )
+    expect(next(['weighted-pull-up'], onlyPullUps)).toContain('weighted-pull-up')
+  })
+
+  it('replaces an anchor the user can no longer do', () => {
+    const first = generate()
+    expect(anchorsOf(first)).toContain('barbell-row')
+
+    const noBarbell = after(first, { availableEquipment: ['DUMBBELL', 'MACHINE', 'CABLE'] })
+    expect(slotsOf(noBarbell).every((slot) => slot.exercise.equipment !== 'BARBELL')).toBe(true)
+    expect(anchorsOf(noBarbell)).toHaveLength(anchorsOf(first).length)
+
+    const excluded = after(first, { excludedExerciseIds: ['barbell-row'] })
+    expect(slotsOf(excluded).map((slot) => slot.exercise.slug)).not.toContain('barbell-row')
+  })
+
+  it('carries what fits when the number of days changes', () => {
+    const first = generate({ daysPerWeek: 4 })
+    const second = after(first, { daysPerWeek: 6 })
+    // Six days anchors on the same six patterns as four, in a different order.
+    expect([...anchorsOf(second)].sort()).toEqual([...anchorsOf(first)].sort())
   })
 })

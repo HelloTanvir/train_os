@@ -8,6 +8,7 @@ import { VolumeBars } from '@/components/program/volume-bars'
 import { WeekView } from '@/components/program/week-view'
 import type { MuscleBudget } from '@/lib/program/budget'
 import type { CatalogueExercise } from '@/lib/program/catalogue'
+import type { PreviousBlock } from '@/lib/program/compose'
 import type { Constraints } from '@/lib/program/constraints'
 import { generateProgramAction, type ActionResult } from '@/lib/program/actions'
 import { generateProgram } from '@/lib/program/generate'
@@ -37,10 +38,13 @@ export function ConstraintsForm({
   catalogue,
   budgets,
   initial,
+  replacing,
 }: {
   catalogue: CatalogueExercise[]
   budgets: Record<BudgetedMuscle, MuscleBudget>
   initial: Constraints
+  /** The active block, when there is one. The preview keeps its anchors and rotates the rest. */
+  replacing?: { programId: string; block: PreviousBlock }
 }) {
   const [daysPerWeek, setDaysPerWeek] = useState(initial.daysPerWeek)
   const [sessionMinutes, setSessionMinutes] = useState(initial.sessionMinutes)
@@ -60,10 +64,10 @@ export function ConstraintsForm({
   }
 
   const preview = useMemo(
-    () => generateProgram({ constraints, catalogue, budgets }),
+    () => generateProgram({ constraints, catalogue, budgets, previous: replacing?.block }),
     // The constraints object is rebuilt every render, so the primitives are the real deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [daysPerWeek, sessionMinutes, equipment, priorities, catalogue, budgets],
+    [daysPerWeek, sessionMinutes, equipment, priorities, catalogue, budgets, replacing],
   )
 
   const toggleEquipment = (value: ProgrammableEquipment) =>
@@ -83,6 +87,7 @@ export function ConstraintsForm({
   return (
     <form action={formAction}>
       <input type="hidden" name="experience" value={initial.experience} />
+      <input type="hidden" name="previousProgramId" value={replacing?.programId ?? ''} />
       {initial.excludedExerciseIds.map((id) => (
         <input key={id} type="hidden" name="excludedExerciseIds" value={id} />
       ))}

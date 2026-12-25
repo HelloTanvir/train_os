@@ -67,7 +67,7 @@ export function blockTransitionOptions(input: {
       kind: 'EMERGENCY_REBUILD',
       title: 'Emergency change — injury or equipment',
       consequence:
-        'Rebuilds around what you can do right now. Volume targets carry over, exercise selection does not.',
+        'Rebuilds around what you can do right now. Anchors your equipment still allows stay, everything else is chosen again.',
       isRecommended: recommended === 'EMERGENCY_REBUILD',
     },
   ]

@@ -1,10 +1,12 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth/guards'
 import {
   getActiveProgram,
   getMuscleBudgets,
+  getPreviousBlock,
   getProgrammableCatalogue,
   type StoredProgram,
 } from '@/lib/db/programs'
@@ -72,6 +74,10 @@ function refreshProgramViews(): void {
  * browser too — but the server regenerates rather than trusting what came back. The engine
  * is deterministic, so the two agree; the point is that a program is a database write, and a
  * database write does not take its contents from the client.
+ *
+ * What the block rotates away from is the active program, so the form says which one it
+ * previewed against. If that is no longer the active one — a second submit, or a swap made on
+ * another device — saving would write a block nobody saw, so it is refused instead.
  */
 export async function generateProgramAction(
   _previous: ActionResult,
@@ -92,16 +98,32 @@ export async function generateProgramAction(
     return { error: parsed.error.issues[0]?.message ?? 'Those constraints do not add up.' }
   }
 
-  const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
+  const [active, catalogue, budgets] = await Promise.all([
+    getActiveProgram(user.id),
+    getProgrammableCatalogue(),
+    getMuscleBudgets(),
+  ])
   if (catalogue.length === 0) {
     return { error: 'The exercise library is empty. An admin needs to publish something first.' }
   }
 
-  const generated = generateProgram({ constraints: parsed.data, catalogue, budgets })
+  if ((active?.id ?? '') !== (formData.get('previousProgramId') ?? '')) {
+    refreshProgramViews()
+    return {
+      error: 'Your block has changed since this page opened. Go back to Program to see it.',
+    }
+  }
+
+  const generated = generateProgram({
+    constraints: parsed.data,
+    catalogue,
+    budgets,
+    previous: active ? await getPreviousBlock(user.id, active) : undefined,
+  })
   await saveProgram(user.id, payloadFrom(parsed.data, generated, 1))
 
   refreshProgramViews()
-  return OK
+  redirect('/program')
 }
 
 /**

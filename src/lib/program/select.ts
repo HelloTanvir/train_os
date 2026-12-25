@@ -14,13 +14,17 @@ export interface SelectionOptions {
   excludedIds: ReadonlySet<string>
   /** Short sessions cannot afford expensive lifts, so cheaper ones win ties. */
   preferLowFatigue: boolean
+  /** Lifts from the block before this one. A fresh lift wins, but one of these beats a repeat. */
+  previousIds?: ReadonlySet<string>
+  /** Lifts replaced because a joint hurt. Used only when the pattern has nothing else at all. */
+  painfulIds?: ReadonlySet<string>
 }
 
 export function newSelectionState(): SelectionState {
   return { used: new Set(), stretchCovered: new Set() }
 }
 
-function eligible(
+export function isEligible(
   exercise: CatalogueExercise,
   pattern: MovementPattern,
   options: SelectionOptions,
@@ -42,6 +46,8 @@ function eligible(
  *    progression — but running the *same* lift in two slots of one week wastes a slot.
  *    Falls back to reuse only when the pool is genuinely exhausted, which is what a
  *    bodyweight-only gym looks like.
+ *    Among those, something the previous block did not run, which is what rotates the
+ *    accessories — unless only a lift from that block can meet the next rule.
  * 2. A long-length option for a muscle that has none yet. §7.6 calls this a guarantee, so
  *    it outranks the fatigue preference even in a short session.
  * 3. Lower fatigue, when the session is short.
@@ -57,14 +63,25 @@ export function selectForPattern(
   state: SelectionState,
   options: SelectionOptions,
 ): CatalogueExercise | null {
-  const candidates = catalogue.filter((exercise) => eligible(exercise, pattern, options))
-  if (candidates.length === 0) return null
+  const eligible = catalogue.filter((exercise) => isEligible(exercise, pattern, options))
+  if (eligible.length === 0) return null
+
+  // Ahead of every rule below, including the stretch guarantee: pain overrides, never competes.
+  const painless = eligible.filter((exercise) => !options.painfulIds?.has(exercise.id))
+  const candidates = painless.length > 0 ? painless : eligible
 
   const unused = candidates.filter((exercise) => !state.used.has(exercise.id))
-  const pool = unused.length > 0 ? unused : candidates
+  const available = unused.length > 0 ? unused : candidates
 
   const targetMuscle = PATTERN_MUSCLES[pattern].primary
   const stretchWanted = !state.stretchCovered.has(targetMuscle)
+
+  const fresh = available.filter((exercise) => !options.previousIds?.has(exercise.id))
+  const isStretchLost =
+    stretchWanted &&
+    available.some((exercise) => exercise.isStretchBiased) &&
+    !fresh.some((exercise) => exercise.isStretchBiased)
+  const pool = fresh.length > 0 && !isStretchLost ? fresh : available
 
   const chosen = [...pool].sort((a, b) => {
     if (stretchWanted && a.isStretchBiased !== b.isStretchBiased) {

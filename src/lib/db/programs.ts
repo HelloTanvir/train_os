@@ -1,6 +1,7 @@
 import 'server-only'
 import { DEFAULT_MUSCLE_BUDGETS, type MuscleBudget } from '@/lib/program/budget'
 import type { CatalogueExercise, SwapCandidate } from '@/lib/program/catalogue'
+import { previousBlockOf, type PreviousBlock } from '@/lib/program/compose'
 import type { Constraints } from '@/lib/program/constraints'
 import { constraintsSchema } from '@/lib/program/constraints'
 import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
@@ -189,6 +190,36 @@ export async function getActiveProgram(userId: string): Promise<StoredProgram | 
       ),
     })),
   }
+}
+
+/**
+ * The active block as the next one needs to see it. The rebuild preview and the save both read
+ * it from here, so they rotate away from the same thing.
+ *
+ * Joint pain is the only change that replaces an anchor inside a block, so an anchor from
+ * earlier in the lineage that is no longer one is a lift that hurt.
+ */
+export async function getPreviousBlock(
+  userId: string,
+  program: StoredProgram,
+): Promise<PreviousBlock> {
+  const block = previousBlockOf(program.days)
+  const replaced = await db().programSlot.findMany({
+    where: {
+      role: 'ANCHOR',
+      exerciseId: { notIn: [...block.anchorIds] },
+      programDay: {
+        program: {
+          userId,
+          OR: [{ id: program.rootProgramId }, { rootProgramId: program.rootProgramId }],
+        },
+      },
+    },
+    distinct: ['exerciseId'],
+    select: { exerciseId: true },
+  })
+
+  return { ...block, painfulIds: replaced.map((slot) => slot.exerciseId) }
 }
 
 /**

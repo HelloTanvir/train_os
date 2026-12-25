@@ -555,3 +555,27 @@ falls back to fatigue alone. That also makes the release safe before the seed ha
 
 Left out on purpose: accessories are still never swapped for pain, the report affects only that
 day, and a rebuilt block does not remember it.
+
+### 2026-12-25 — The next block keeps its anchors and rotates its accessories
+
+Three screens promised this and nothing did it: `generateProgram` saw only the constraints, so an
+unchanged rebuild returned the same block, slot for slot. It now also takes the ids of the block it
+replaces. Anchors carry over by movement pattern, in plan order because five days anchors two
+sessions on the horizontal press, and only where the new equipment and split still allow them.
+Accessories prefer a lift the last block did not run.
+
+Carrying the anchors also changes the previous entry: a gentler anchor chosen for joint pain now
+survives a rebuild, which used to bring back the one that hurt. The lift it replaced is also kept
+out of the next block's accessories unless its pattern has nothing else. That memory lasts one block.
+
+§7.6 outranks rotation. When only a lift from the last block would give a muscle its stretched
+option for the week, that lift repeats. Excluding every old accessory was tried, and dropped a
+muscle's only stretched lift in many weeks.
+
+Only the last block is avoided, so the third block mostly returns to the first one's accessories,
+which keeps their history comparable and needs nothing stored. The preview and the save must rotate
+away from the same block, so the form names the program it previewed against and the server refuses
+the save if that is no longer the active one.
+
+Not changed: the mid-block accessory swap still ignores §7.6, and selection still breaks ties by
+slug alone, although an entry above says it prefers canonical exercises.

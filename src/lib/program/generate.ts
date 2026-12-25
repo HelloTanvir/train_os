@@ -12,6 +12,7 @@ import {
   reconcileRedistribution,
   trimToTimeBudget,
   type ComposedDay,
+  type PreviousBlock,
   type RedistributedSet,
   type TrimmedSlot,
   type UncoveredPattern,
@@ -54,6 +55,8 @@ export interface GenerateInputs {
   /** Published, programmable exercises only. */
   catalogue: readonly CatalogueExercise[]
   budgets?: Record<BudgetedMuscle, MuscleBudget>
+  /** The block this one replaces. Its anchors stay where they fit and its accessories rotate. */
+  previous?: PreviousBlock | undefined
 }
 
 /**
@@ -65,8 +68,8 @@ export interface GenerateInputs {
  * what the user actually ended up with. Reporting before trimming would report a plan that
  * was never going to happen.
  *
- * Pure, and deterministic for a given input. The same constraints always give the same
- * program, which is what makes it testable and what makes "why did it change?" answerable.
+ * Pure, and deterministic for a given input. The same constraints after the same block always
+ * give the same program, which is what makes it testable and what makes "why did it change?" answerable.
  */
 export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
   const { constraints, catalogue } = inputs
@@ -75,11 +78,16 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
   const split = selectSplit(constraints.daysPerWeek)
   const targets = weeklyTargets(budgets, constraints.priorityMuscles)
 
-  const { days, uncovered } = composeWeek(split.days, catalogue, {
-    availableEquipment: new Set(constraints.availableEquipment),
-    excludedIds: new Set(constraints.excludedExerciseIds),
-    preferLowFatigue: isShortSession(constraints),
-  })
+  const { days, uncovered } = composeWeek(
+    split.days,
+    catalogue,
+    {
+      availableEquipment: new Set(constraints.availableEquipment),
+      excludedIds: new Set(constraints.excludedExerciseIds),
+      preferLowFatigue: isShortSession(constraints),
+    },
+    inputs.previous,
+  )
 
   const capped = capDirectSetsPerSession(days, BUDGETED_MUSCLES)
   const trimmed = trimToTimeBudget(days, constraints.sessionMinutes)

@@ -1,7 +1,8 @@
 import type { BudgetedMuscle, MovementPattern, SlotRole } from '@/lib/validation/domain'
 import type { CatalogueExercise } from './catalogue'
-import { ROLE_PRESCRIPTION } from './patterns'
+import { PATTERN_MUSCLES, ROLE_PRESCRIPTION } from './patterns'
 import {
+  isEligible,
   newSelectionState,
   selectForPattern,
   type SelectionOptions,
@@ -48,19 +49,73 @@ export interface UncoveredPattern {
   role: SlotRole
 }
 
+/**
+ * What the next block needs to know about the one it replaces. Ids only, in plan order: it
+ * crosses to the browser for the preview, which already holds the catalogue they point into.
+ */
+export interface PreviousBlock {
+  anchorIds: readonly string[]
+  accessoryIds: readonly string[]
+  /** Anchors the block started with and lost to joint pain. */
+  painfulIds: readonly string[]
+}
+
+export function previousBlockOf(
+  days: readonly { slots: readonly { role: SlotRole; exercise: { id: string } }[] }[],
+  painfulIds: readonly string[] = [],
+): PreviousBlock {
+  const slots = days.flatMap((day) => day.slots)
+  const idsOf = (wanted: readonly { exercise: { id: string } }[]) =>
+    wanted.map((slot) => slot.exercise.id)
+
+  return {
+    anchorIds: idsOf(slots.filter((slot) => slot.role === 'ANCHOR')),
+    accessoryIds: idsOf(slots.filter((slot) => slot.role !== 'ANCHOR')),
+    painfulIds,
+  }
+}
+
+/**
+ * Gives the previous block's anchors back to the new week's anchor slots, per day and slot.
+ *
+ * Matched by movement pattern in plan order, because a pattern can anchor two days: the
+ * five-day split benches on both Upper A and Push A. An anchor the user can no longer do, or
+ * that the new split has no anchor slot for, is simply not carried.
+ */
+function carryAnchors(
+  dayKeys: readonly DayTemplateKey[],
+  catalogue: readonly CatalogueExercise[],
+  options: SelectionOptions,
+  previous: PreviousBlock | undefined,
+): (CatalogueExercise | undefined)[][] {
+  const remaining = (previous?.anchorIds ?? []).flatMap(
+    (id) => catalogue.find((exercise) => exercise.id === id) ?? [],
+  )
+
+  return dayKeys.map((key) =>
+    dayTemplate(key).slots.map(({ pattern, role }) => {
+      if (role !== 'ANCHOR') return undefined
+      const index = remaining.findIndex((exercise) => isEligible(exercise, pattern, options))
+      return index === -1 ? undefined : remaining.splice(index, 1)[0]
+    }),
+  )
+}
+
 export function composeDay(
   key: DayTemplateKey,
   dayIndex: number,
   catalogue: readonly CatalogueExercise[],
   state: SelectionState,
   options: SelectionOptions,
+  carried: readonly (CatalogueExercise | undefined)[] = [],
 ): { day: ComposedDay; uncovered: UncoveredPattern[] } {
   const template = dayTemplate(key)
   const slots: ComposedSlot[] = []
   const uncovered: UncoveredPattern[] = []
 
-  for (const templateSlot of template.slots) {
-    const exercise = selectForPattern(templateSlot.pattern, catalogue, state, options)
+  for (const [index, templateSlot] of template.slots.entries()) {
+    const exercise =
+      carried[index] ?? selectForPattern(templateSlot.pattern, catalogue, state, options)
 
     if (!exercise) {
       uncovered.push({ dayIndex, pattern: templateSlot.pattern, role: templateSlot.role })
@@ -87,13 +142,31 @@ export function composeWeek(
   dayKeys: readonly DayTemplateKey[],
   catalogue: readonly CatalogueExercise[],
   options: SelectionOptions,
+  previous?: PreviousBlock,
 ): { days: ComposedDay[]; uncovered: UncoveredPattern[] } {
   const state = newSelectionState()
+  const carried = carryAnchors(dayKeys, catalogue, options, previous)
+
+  // Reserved before anything is chosen, or an accessory early in the week could take the lift
+  // a later day is anchored on.
+  for (const exercise of carried.flat()) {
+    if (!exercise) continue
+    state.used.add(exercise.id)
+    if (exercise.isStretchBiased) {
+      state.stretchCovered.add(PATTERN_MUSCLES[exercise.movementPattern].primary)
+    }
+  }
+
+  const selection: SelectionOptions = {
+    ...options,
+    previousIds: new Set(previous ? [...previous.anchorIds, ...previous.accessoryIds] : []),
+    painfulIds: new Set(previous?.painfulIds ?? []),
+  }
   const days: ComposedDay[] = []
   const uncovered: UncoveredPattern[] = []
 
   dayKeys.forEach((key, dayIndex) => {
-    const composed = composeDay(key, dayIndex, catalogue, state, options)
+    const composed = composeDay(key, dayIndex, catalogue, state, selection, carried[dayIndex])
     days.push(composed.day)
     uncovered.push(...composed.uncovered)
   })
