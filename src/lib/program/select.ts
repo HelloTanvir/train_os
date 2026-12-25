@@ -51,7 +51,8 @@ export function isEligible(
  * 2. A long-length option for a muscle that has none yet. §7.6 calls this a guarantee, so
  *    it outranks the fatigue preference even in a short session.
  * 3. Lower fatigue, when the session is short.
- * 4. Slug order, so the same constraints always produce the same program. A program that
+ * 4. A curated lift over an imported one. An admin's own additions count as curated.
+ * 5. Slug order, so the same constraints always produce the same program. A program that
  *    differs run to run cannot be reasoned about or tested.
  *
  * Returns null when the user's equipment cannot cover the pattern at all. The caller turns
@@ -89,6 +90,9 @@ export function selectForPattern(
     }
     if (options.preferLowFatigue && a.fatigueCost !== b.fatigueCost) {
       return a.fatigueCost - b.fatigueCost
+    }
+    if ((a.source === 'IMPORTED') !== (b.source === 'IMPORTED')) {
+      return a.source === 'IMPORTED' ? 1 : -1
     }
     return a.slug < b.slug ? -1 : 1
   })[0]

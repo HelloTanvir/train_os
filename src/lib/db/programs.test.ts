@@ -106,6 +106,30 @@ describe.skipIf(!hasDatabase).sequential('what the engine is allowed to see', ()
     expect(chosen).toContain(HAND_ADDED)
   })
 
+  /** Only the seeded library can show this: the engine's own tests see no imported lifts. */
+  it('uses an imported lift only once the curated ones for its pattern are taken', async () => {
+    const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
+    // Ninety minutes, so the clock trims nothing and every lift that was chosen is still there.
+    const program = generateProgram({
+      constraints: { ...DEFAULT_CONSTRAINTS, sessionMinutes: 90 },
+      catalogue,
+      budgets,
+    })
+    expect(program.trimmed).toEqual([])
+
+    const chosen = program.days.flatMap((day) => day.slots.map((slot) => slot.exercise))
+    const imported = chosen.filter((exercise) => exercise.source === 'IMPORTED')
+    const ids = new Set(chosen.map((exercise) => exercise.id))
+    const passedOver = catalogue.filter(
+      (exercise) =>
+        exercise.source !== 'IMPORTED' &&
+        !ids.has(exercise.id) &&
+        imported.some((lift) => lift.movementPattern === exercise.movementPattern),
+    )
+    expect(passedOver.map((exercise) => exercise.slug)).toEqual([])
+    expect(imported.length).toBeLessThan(chosen.length / 4)
+  })
+
   it('reads the budgets an admin has set rather than the built-in defaults', async () => {
     const budgets = await getMuscleBudgets()
     const stored = await db().muscleGroup.findUniqueOrThrow({ where: { muscle: 'CHEST' } })
