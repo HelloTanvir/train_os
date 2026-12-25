@@ -7,7 +7,8 @@ import { createSupabaseReaderClient } from './supabase-server'
 /** Coarse enough to be useful in the people list, cheap enough to not write on every render. */
 const LAST_SEEN_THROTTLE_MS = 15 * 60 * 1000
 
-function displayNameFromMetadata(metadata: Record<string, unknown>): string | undefined {
+/** The name given at sign-up or by the OAuth provider, when there was one. */
+export function displayNameFromMetadata(metadata: Record<string, unknown>): string | undefined {
   for (const key of ['full_name', 'name', 'display_name'] as const) {
     const value = metadata[key]
     if (typeof value === 'string' && value.trim().length > 0) return value.trim()

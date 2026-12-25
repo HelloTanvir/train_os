@@ -29,9 +29,10 @@ export function extensionFor(mimeType: string): string {
 /**
  * Uploads a clip and attaches it to an exercise slot.
  *
- * Replaces rather than duplicates, which is what `@@unique([exerciseId, order])` and the
- * deterministic storage path together enforce: uploading to the same slot twice leaves one
- * file and one row. Marks the exercise's media as admin-edited so the seed stops putting
+ * Replaces rather than duplicates: `@@unique([exerciseId, order])` keeps one row per slot, and
+ * the file it used to point at is removed once the row has moved on. Every upload gets its own
+ * path because files are cached for a year, so a replacement at the same address would go on
+ * showing the old clip to everyone who had already seen it. Marks the exercise's media as admin-edited so the seed stops putting
  * the imported stock photograph back over it.
  */
 export async function uploadExerciseMedia(input: {
@@ -49,17 +50,20 @@ export async function uploadExerciseMedia(input: {
     )
   }
 
-  const path = `${input.slug}/${input.order}.${extensionFor(input.file.type)}`
+  const path = `${input.slug}/${input.order}-${crypto.randomUUID()}.${extensionFor(input.file.type)}`
   const storage = supabaseAdmin().storage.from(MEDIA_BUCKET)
 
   const { error } = await storage.upload(path, input.file, {
-    upsert: true,
     contentType: input.file.type,
     cacheControl: '31536000',
   })
   if (error) throw new Error(`Upload failed: ${error.message}`)
 
   const url = storage.getPublicUrl(path).data.publicUrl
+  const replaced = await db().exerciseMedia.findUnique({
+    where: { exerciseId_order: { exerciseId: input.exerciseId, order: input.order } },
+    select: { storagePath: true },
+  })
 
   await db().$transaction([
     db().exerciseMedia.upsert({
@@ -79,7 +83,15 @@ export async function uploadExerciseMedia(input: {
     }),
   ])
 
+  if (replaced) await removeStoredFile(replaced.storagePath)
+
   return { url }
+}
+
+/** Only files this app put in the bucket are ours to remove; imported media lives on a CDN. */
+async function removeStoredFile(url: string): Promise<void> {
+  const path = url.split(`/${MEDIA_BUCKET}/`)[1]
+  if (path) await supabaseAdmin().storage.from(MEDIA_BUCKET).remove([path])
 }
 
 /**
@@ -111,9 +123,5 @@ export async function deleteExerciseMedia(mediaId: string): Promise<void> {
     }),
   ])
 
-  // Only files this app put in the bucket are ours to remove; imported media lives on a CDN.
-  if (media.storagePath.includes(`/${MEDIA_BUCKET}/`)) {
-    const path = media.storagePath.split(`/${MEDIA_BUCKET}/`)[1]
-    if (path) await supabaseAdmin().storage.from(MEDIA_BUCKET).remove([path])
-  }
+  await removeStoredFile(media.storagePath)
 }

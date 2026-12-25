@@ -320,6 +320,28 @@ Mobile Lighthouse on the production build: performance 95, accessibility 100, be
 100, SEO 100. §11 asks for 90+ on the first two. LCP is 3.2s under Lighthouse's throttling and
 is the weakest number; it is the heading waiting on a self-hosted webfont with `display: swap`.
 
+### 2026-12-25 — First run against a real Supabase
+
+Run against a local Supabase stack (CLI, Postgres 17, transaction pooler) with a phone-sized
+browser signed in. Four things that every test had passed were broken:
+
+- **Realtime never delivered a row after a page load.** The channel joined before the session
+  token had been read, so it joined as `anon` and RLS dropped everything without an error. The
+  hook now waits for the token.
+- **Media.** Uploads over 1 MB crashed the page on Next's default body limit. Replacing a clip kept
+  showing the old one, cached for a year at the same address, and changing its format left the old
+  file behind. Every upload now has its own path and the replaced file is removed.
+- **Client grants.** Supabase grants client roles everything on new tables, so the RLS migration's
+  GRANTs narrowed nothing, and `_prisma_migrations` was readable and writable with the publishable
+  key. Grants are now explicit, for later tables too.
+- **The name typed at sign-up was lost when email confirmation is on.** The account is created at the
+  first sign-in, which did not read the name back and used the front of the address instead.
+
+Known limits: an undo does not reach a second device until it reloads, because Realtime cannot
+filter deletions by session; and a set arriving from another device closes this one's rest timer,
+because the screen remounts to take it in. Google's own consent screen is still unproven: the round
+trip was run through a stand-in provider.
+
 ### 2026-09-01 — What is not covered by tests
 
 425 unit and integration tests and 11 end-to-end tests pass. The end-to-end suite covers the

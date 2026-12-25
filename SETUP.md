@@ -269,10 +269,9 @@ before it.
 
 35. **Admin → Library**, open any exercise, upload an image or a short clip.
 36. Expected: the file renders in the detail view and appears in Supabase → Storage →
-    `exercise-media` under a path like `barbell-back-squat/0.png`.
+    `exercise-media` under a path like `barbell-back-squat/0-<random id>.png`.
 37. Upload a second file to the same slot. Expected: it replaces rather than duplicates —
-    one file, one row. That is the deterministic path and `@@unique([exerciseId, order])`
-    working together.
+    one file, one row, and the new clip shows straight away.
 
 ### Check 3 — Realtime
 

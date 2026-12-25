@@ -75,6 +75,23 @@ describe.skipIf(!hasDatabase)('row level security', () => {
   })
 
   /**
+   * Supabase grants its client roles everything on every new table. A plain Postgres does not,
+   * so this only bites when the suite runs against a real project.
+   */
+  it('gives a signed-out client nothing, and no client the migration history', async () => {
+    const grants = await scriptDb.$queryRaw<{ grantee: string; table_name: string }[]>`
+      SELECT DISTINCT grantee, table_name
+      FROM information_schema.table_privileges
+      WHERE table_schema = 'public'
+        AND (
+          grantee = 'anon'
+          OR (grantee = 'authenticated' AND table_name = '_prisma_migrations')
+        )
+    `
+    expect(grants).toEqual([])
+  })
+
+  /**
    * Only meaningful against Supabase: a plain Postgres has no `supabase_realtime`
    * publication, and the migrations deliberately skip publishing rather than inventing one.
    * Asserted anyway so that running the suite against a real project catches an over-publish.
