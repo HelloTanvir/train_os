@@ -1,8 +1,10 @@
 'use client'
 
 import { useCallback, useTransition } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Button } from '@/components/ledger/button'
+import { Button, button } from '@/components/ledger/button'
+import { useIsOfflineCopy } from '@/lib/offline/use-offline-copy'
 import { startSessionAction } from '@/lib/session/actions'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 
@@ -16,12 +18,12 @@ import { useRealtimeRows } from '@/lib/session/use-realtime'
 export function StartSessionButton({
   programDayId,
   weekIndex,
-  isResuming,
+  openSessionId,
   userId,
 }: {
   programDayId: string
   weekIndex: number
-  isResuming: boolean
+  openSessionId?: string | undefined
   userId: string
 }) {
   const router = useRouter()
@@ -30,12 +32,23 @@ export function StartSessionButton({
   const refresh = useCallback(() => router.refresh(), [router])
   useRealtimeRows({ table: 'Program', filter: `userId=eq.${userId}`, onChange: refresh })
 
+  const isCopy = useIsOfflineCopy()
+
+  // A link rather than the action, so the way back to a workout does not depend on signal.
+  if (openSessionId) {
+    return (
+      <Link href={`/session/${openSessionId}`} className={button()}>
+        Back to your session
+      </Link>
+    )
+  }
+
   return (
     <Button
-      disabled={pending}
+      disabled={pending || isCopy}
       onClick={() => startTransition(() => startSessionAction(programDayId, weekIndex))}
     >
-      {pending ? 'Opening' : isResuming ? 'Back to your session' : 'Start session'}
+      {pending ? 'Opening' : isCopy ? 'Starting needs signal' : 'Start session'}
     </Button>
   )
 }

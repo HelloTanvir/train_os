@@ -199,6 +199,17 @@ server, and the badge says "Not saved" rather than "Saved on this phone" while t
 Personal records compare against the all-time best rather than last session, which is what
 stops a record being awarded on the way back up from a deload.
 
+### Opening with no signal
+
+Today and the session in progress are kept on the phone, with the scripts they need, each time one
+of them opens with signal. `public/sw.js` serves those copies when the network fails or takes more
+than four seconds; every other screen says it needs signal. When signal returns the page updates in
+place, so the rest timer keeps running. Starting and finishing a session still need signal.
+
+The copies hold the user's name, email and training. They are deleted when the sign-in page is
+reached, which is where signing out, an expired login and a blocked account all end. The service
+worker is registered in production builds only.
+
 ---
 
 ## The library

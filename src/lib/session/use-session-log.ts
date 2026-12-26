@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isPersonalRecord, type WorkingSet } from '@/lib/training/e1rm'
+import { isOfflineCopy } from '@/lib/offline/copies'
 import { volumeLoad } from '@/lib/training/volume'
 import { setLogInputSchema } from '@/lib/validation/session'
 import {
@@ -179,16 +180,31 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
               }
             }
 
+            const local = opening ? (saved?.sets ?? []) : slotLog.sets
+
+            /*
+             * A copy opened with no signal lists what the server had when it was saved, which is
+             * usually nothing. Every set sent since would lose its tick, and every one undone
+             * since would get it back, so what this phone last showed wins until a refresh.
+             */
+            const draftWins = opening && isOfflineCopy()
+            const drawn = new Set(draftWins ? local.map((set) => set.clientId) : [])
+
             // The server still lists a set whose undo has not reached it yet.
             const logged = slot.logged.filter(
-              (entry) => !undone.has(entry.clientId) && !touched.current.has(entry.clientId),
+              (entry) =>
+                !undone.has(entry.clientId) &&
+                !touched.current.has(entry.clientId) &&
+                !drawn.has(entry.clientId),
             )
 
             // A drafted tick only stands while its set is waiting to be sent. One that is
             // neither waiting nor on the server was undone from another device.
-            const local = opening ? (saved?.sets ?? []) : slotLog.sets
             const drafted = local.map((set) =>
-              set.done && !unsent.has(set.clientId) && !touched.current.has(set.clientId)
+              set.done &&
+              !draftWins &&
+              !unsent.has(set.clientId) &&
+              !touched.current.has(set.clientId)
                 ? { ...set, done: false, isPersonalRecord: false }
                 : set,
             )

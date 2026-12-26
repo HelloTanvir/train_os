@@ -8,6 +8,7 @@ import { ExerciseSheet, type SheetGuide } from '@/components/session/exercise-sh
 import { FinishSheet } from '@/components/session/finish-sheet'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
 import { SetGrid } from '@/components/session/set-grid'
+import { useOfflineCopy } from '@/lib/offline/use-offline-copy'
 import { useSessionLog, type SlotInput } from '@/lib/session/use-session-log'
 import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
@@ -74,6 +75,7 @@ export function SessionScreen({
     drain,
     stats,
   } = useSessionLog(sessionId, slots)
+  useOfflineCopy(sessionId, prepareRefresh)
 
   /**
    * A set logged on another device.

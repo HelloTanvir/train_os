@@ -16,8 +16,12 @@ import { clientEnv } from '@/lib/env/client'
  * only on protected paths, buys an immediate block.
  */
 
-/** Static output and image requests never need a session, and there are a lot of them. */
-const SKIP = /^\/(?:_next\/|favicon\.ico$)|\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest)$/
+/**
+ * Static output and image requests never need a session, and there are a lot of them. A browser
+ * refuses a service worker that arrives by way of a redirect, so that is skipped too.
+ */
+const SKIP =
+  /^\/(?:_next\/|(?:favicon\.ico|sw\.js)$)|\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest)$/
 export async function proxy(request: NextRequest) {
   if (SKIP.test(request.nextUrl.pathname)) return NextResponse.next()
 
