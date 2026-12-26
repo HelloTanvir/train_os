@@ -122,7 +122,7 @@ describe.skipIf(!hasDatabase).sequential('the seed', () => {
     )
   }, 180_000)
 
-  it('scores the main lifts for joint load and keeps an admin’s correction', async () => {
+  it('scores a lift for joint load and keeps an admin’s correction', async () => {
     const slug = 'leg-press'
     const seeded = await scriptDb.exercise.findUniqueOrThrow({ where: { slug } })
     expect(seeded).toMatchObject({ kneeLoad: 2, lowerBackLoad: 1 })

@@ -19,17 +19,18 @@ const anchorPatterns = new Set(
 )
 
 describe('joint loads', () => {
+  const slugs = programmable.map((exercise) => exercise.slug)
   const canBeAnchor = programmable
     .filter((exercise) => exercise.movementPattern && anchorPatterns.has(exercise.movementPattern))
     .map((exercise) => exercise.slug)
 
-  it('scores every lift the engine can place in an anchor slot', () => {
+  it('scores every lift the engine can choose', () => {
     const scored = new Set(SCORED_SLUGS)
-    expect(canBeAnchor.filter((slug) => !scored.has(slug))).toEqual([])
+    expect(slugs.filter((slug) => !scored.has(slug))).toEqual([])
   })
 
   it('scores nothing else, so a typo or a renamed lift cannot sit here unnoticed', () => {
-    const known = new Set(canBeAnchor)
+    const known = new Set(slugs)
     expect(SCORED_SLUGS.filter((slug) => !known.has(slug))).toEqual([])
   })
 
@@ -67,6 +68,6 @@ describe('joint loads', () => {
   })
 
   it('leaves an unscored lift null rather than gentle', () => {
-    expect(new Set(Object.values(jointLoadsFor('leg-extension')))).toEqual(new Set([null]))
+    expect(new Set(Object.values(jointLoadsFor('no-such-lift')))).toEqual(new Set([null]))
   })
 })
