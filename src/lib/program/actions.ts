@@ -136,7 +136,11 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
   const program = await getActiveProgram(user.id)
   if (!program) return { error: 'There is no active block to change.' }
 
-  const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
+  const [catalogue, budgets, { painfulIds }] = await Promise.all([
+    getProgrammableCatalogue(),
+    getMuscleBudgets(),
+    getPreviousBlock(user.id, program),
+  ])
 
   const before = toComposedDays(program)
   const { days: after, trimmed } = swapAccessories(
@@ -146,6 +150,7 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
       availableEquipment: new Set(program.constraints.availableEquipment),
       excludedIds: new Set(program.constraints.excludedExerciseIds),
       preferLowFatigue: program.constraints.sessionMinutes <= 45,
+      painfulIds: new Set(painfulIds),
     },
     program.constraints.sessionMinutes,
   )

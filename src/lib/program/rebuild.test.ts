@@ -139,9 +139,9 @@ describe.skipIf(!hasDatabase).sequential('building the next block', () => {
     expect(slugs(await activeProgram(), false)).toEqual(engineDefault)
   })
 
-  it('does not bring back an anchor that was swapped for joint pain', async () => {
-    const original = await activeProgram()
-    const sessionId = await startSession(caller.id, original.days[0]!.id, 1)
+  /** The default block benches on its first day, so sore shoulders cost it that lift. */
+  async function reportShoulderPain(): Promise<void> {
+    const sessionId = await startSession(caller.id, (await activeProgram()).days[0]!.id, 1)
     await finishSessionAction(sessionId, {
       pump: 0,
       soreness: 0,
@@ -149,6 +149,11 @@ describe.skipIf(!hasDatabase).sequential('building the next block', () => {
       workload: 0,
       painfulJoint: 'SHOULDER',
     })
+  }
+
+  it('does not bring back an anchor that was swapped for joint pain', async () => {
+    const original = await activeProgram()
+    await reportShoulderPain()
     const swapped = await activeProgram()
     expect(slugs(swapped, true)).not.toEqual(slugs(original, true))
 
@@ -156,5 +161,17 @@ describe.skipIf(!hasDatabase).sequential('building the next block', () => {
     const next = await activeProgram()
     expect(slugs(next, true)).toEqual(slugs(swapped, true))
     expect([...slugs(next, true), ...slugs(next, false)]).not.toContain('dumbbell-bench-press')
+  })
+
+  it('does not bring it back as an accessory in the same block either', async () => {
+    const original = await activeProgram()
+    expect(slugs(original, true)).toContain('dumbbell-bench-press')
+    await reportShoulderPain()
+
+    expect(await swapAccessoriesAction()).toEqual({ error: null })
+    const rotated = await activeProgram()
+    expect([...slugs(rotated, true), ...slugs(rotated, false)]).not.toContain(
+      'dumbbell-bench-press',
+    )
   })
 })
