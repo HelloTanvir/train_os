@@ -177,7 +177,8 @@ export async function finishSession(
 
   // Written out so that finishing again without pain clears the joint: an update skips a
   // missing field rather than nulling it.
-  const answers = { ...feedback, painfulJoint: feedback.painfulJoint ?? null }
+  const { painfulExerciseIds = [], ...scores } = feedback
+  const answers = { ...scores, painfulJoint: feedback.painfulJoint ?? null }
 
   await db().$transaction(async (tx) => {
     await tx.session.update({
@@ -190,6 +191,14 @@ export async function finishSession(
       create: { sessionId, ...answers },
       update: answers,
       select: { id: true },
+    })
+
+    await tx.painfulLift.deleteMany({ where: { sessionFeedbackId: saved.id } })
+    await tx.painfulLift.createMany({
+      data: [...new Set(painfulExerciseIds)].map((exerciseId) => ({
+        sessionFeedbackId: saved.id,
+        exerciseId,
+      })),
     })
 
     await tx.volumeAdjustment.deleteMany({

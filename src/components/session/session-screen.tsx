@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
 import { ExerciseSheet, type SheetGuide } from '@/components/session/exercise-sheet'
-import { FinishSheet } from '@/components/session/finish-sheet'
+import { FinishSheet, type LiftChoice } from '@/components/session/finish-sheet'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
 import { SetGrid } from '@/components/session/set-grid'
 import { useOfflineCopy } from '@/lib/offline/use-offline-copy'
@@ -13,7 +13,8 @@ import { useSessionLog, type SlotInput } from '@/lib/session/use-session-log'
 import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
-import type { NamedAnchorSwap } from '@/lib/program/autoregulation'
+import type { JointPainPlan } from '@/lib/program/adjust'
+import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import type { BudgetedMuscle, JointAnswer, Unit } from '@/lib/validation/domain'
 
 export interface SessionSlotView extends SlotInput {
@@ -49,7 +50,8 @@ export function SessionScreen({
   rirLabel,
   slots,
   muscles,
-  anchorSwaps,
+  lifts,
+  jointPainPlans,
   unit,
   totalWeeks,
 }: {
@@ -60,7 +62,8 @@ export function SessionScreen({
   rirLabel: string
   slots: SessionSlotView[]
   muscles: BudgetedMuscle[]
-  anchorSwaps: Record<JointAnswer, NamedAnchorSwap[]> | null
+  lifts: LiftChoice[]
+  jointPainPlans: Record<JointAnswer, JointPainPlan<LiftSwapSummary>> | null
   unit: Unit
 }) {
   const router = useRouter()
@@ -221,7 +224,8 @@ export function SessionScreen({
         sessionId={sessionId}
         dayName={dayName}
         muscles={muscles}
-        anchorSwaps={anchorSwaps}
+        lifts={lifts}
+        jointPainPlans={jointPainPlans}
         weekIndex={weekIndex}
         totalWeeks={totalWeeks}
         flushQueue={drain}

@@ -9,7 +9,7 @@ import { JOINT_ANSWERS, type JointAnswer } from '@/lib/validation/domain'
 import type { SessionFeedbackInput } from '@/lib/validation/session'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { finishSessionAction } from './actions'
-import { findJointPainSwap, type SessionPosition } from './anchor-swap'
+import { findJointPainSwap, type SessionPosition } from './joint-pain-swap'
 
 // The real actions against the real database; only the request around them is stubbed.
 const caller = vi.hoisted(() => ({ id: '' }))
@@ -63,7 +63,7 @@ async function promisedAnchorIds(
   joint: JointAnswer = 'UNSURE',
 ): Promise<string[]> {
   const swap = await findJointPainSwap(caller.id, await position(dayIndex))
-  return swap!.anchors[joint].map(({ from, to }) => (to ?? from).id)
+  return swap!.plans[joint].guessed.map(({ from, to }) => (to ?? from).id)
 }
 
 function anchorIds(program: StoredProgram, dayIndex: number): string[] {
@@ -236,6 +236,110 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
     ).rejects.toThrow('SessionFeedback_joint_needs_pain')
   })
 
+  describe('naming the lift that hurt', () => {
+    const slugsOf = async (dayIndex: number) =>
+      (await activeProgram()).days[dayIndex]!.slots.map((slot) => slot.exercise.slug)
+    const idOf = async (dayIndex: number, slug: string) =>
+      (await activeProgram()).days[dayIndex]!.slots.find((slot) => slot.exercise.slug === slug)!
+        .exercise.id
+    const named = (sessionId: string) =>
+      db().painfulLift.findMany({
+        where: { sessionFeedback: { sessionId } },
+        select: { exercise: { select: { slug: true } } },
+      })
+
+    it('swaps an accessory and leaves every other lift alone', async () => {
+      const before = await slugsOf(0)
+      expect(before).toContain('barbell-curl')
+      const original = await activeProgram()
+      const painfulExerciseIds = [await idOf(0, 'barbell-curl')]
+
+      const sessionId = await openSession(0)
+      await finish(sessionId, { ...PAIN, painfulJoint: 'WRIST', painfulExerciseIds })
+
+      expect(await slugsOf(0)).toEqual(
+        before.map((slug) => (slug === 'barbell-curl' ? 'dumbbell-biceps-curl' : slug)),
+      )
+      expect(await named(sessionId)).toEqual([{ exercise: { slug: 'barbell-curl' } }])
+
+      const swapped = await activeProgram()
+      expect(swapped.rootProgramId).toBe(original.rootProgramId)
+      expect(swapped.days.map((day) => day.slots.map((slot) => slot.targetSets))).toEqual(
+        original.days.map((day) => day.slots.map((slot) => slot.targetSets)),
+      )
+      expect(swapped.report?.notes[0]?.text).toContain(
+        'wrist pain, so Barbell curl was swapped for Dumbbell curl',
+      )
+    })
+
+    it('does to every lift what the finish sheet said it would, for every joint', async () => {
+      for (const joint of JOINT_ANSWERS) {
+        await giveUserAProgram(caller.id)
+        const swap = await findJointPainSwap(caller.id, await position(0))
+        const promised = swap!.plans[joint].named.map(({ from, to }) => (to ?? from).slug)
+        const { exerciseIds } = await position(0)
+
+        await finish(await openSession(0), {
+          ...PAIN,
+          painfulJoint: joint === 'UNSURE' ? null : joint,
+          painfulExerciseIds: [...exerciseIds],
+        })
+        expect({ joint, slugs: await slugsOf(0) }).toEqual({ joint, slugs: promised })
+      }
+    })
+
+    it('does not step down twice when the finish is retried', async () => {
+      const sessionId = await openSession(0)
+      const feedback = {
+        ...PAIN,
+        painfulJoint: 'ELBOW' as const,
+        painfulExerciseIds: [await idOf(0, 'barbell-row')],
+      }
+      await finish(sessionId, feedback)
+      const swapped = await activeProgram()
+      expect(await slugsOf(0)).toContain('single-arm-dumbbell-row')
+
+      await finish(sessionId, feedback)
+      expect((await activeProgram()).id).toBe(swapped.id)
+      expect(await named(sessionId)).toHaveLength(1)
+    })
+
+    it('forgets the lift when the answer changes to no pain', async () => {
+      const sessionId = await openSession(0)
+      const painfulExerciseIds = [await idOf(0, 'barbell-curl')]
+      await finish(sessionId, { ...PAIN, painfulExerciseIds })
+      expect(await named(sessionId)).toHaveLength(1)
+
+      await finish(sessionId, EASY)
+      expect(await named(sessionId)).toEqual([])
+    })
+
+    it('records nothing when the user is not sure', async () => {
+      const sessionId = await openSession(0)
+      await finish(sessionId, { ...PAIN, painfulJoint: 'ELBOW', painfulExerciseIds: [] })
+      expect(await named(sessionId)).toEqual([])
+    })
+
+    it('refuses a lift from outside the session, and a lift without real pain', async () => {
+      const elsewhere = await idOf(1, 'barbell-back-squat')
+      const sessionId = await openSession(0)
+
+      const outside = await finishSessionAction(sessionId, {
+        ...PAIN,
+        painfulExerciseIds: [elsewhere],
+      })
+      const painless = await finishSessionAction(sessionId, {
+        ...EASY,
+        painfulExerciseIds: [await idOf(0, 'barbell-curl')],
+      })
+
+      expect(outside.error).toContain('not part of this session')
+      expect(painless.error).not.toBeNull()
+      const session = await db().session.findUniqueOrThrow({ where: { id: sessionId } })
+      expect(session.status).toBe('IN_PROGRESS')
+    })
+  })
+
   it('finds no swap for the back extension, and leaves the block alone', async () => {
     // Nothing else fits a bodyweight-only hinge, and no hinge is gentler.
     await giveUserAProgram(caller.id, { availableEquipment: ['BODYWEIGHT'] })
@@ -243,7 +347,7 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
 
     const before = await activeProgram()
     const swap = await findJointPainSwap(caller.id, await position(3))
-    expect(swap?.anchors.UNSURE.map(({ to }) => to)).toEqual([null])
+    expect(swap?.plans.UNSURE.guessed.map(({ to }) => to)).toEqual([null])
 
     await finish(await openSession(3), PAIN)
 

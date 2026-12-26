@@ -167,12 +167,7 @@ function buildNotes(input: {
     })
   }
 
-  for (const shortfall of ledger.shortfalls) {
-    notes.push({
-      kind: 'SHORTFALL',
-      text: `${readable(shortfall.muscle)} is ${round(shortfall.missingSets)} sets under target. ${shortfall.explanation} ${shortfall.options[0] ?? ''}`.trim(),
-    })
-  }
+  notes.push(...shortfallNotes(ledger))
 
   if (notes.length === 0) {
     notes.push({
@@ -182,6 +177,14 @@ function buildNotes(input: {
   }
 
   return notes
+}
+
+/** Every muscle left short, why, and the change most likely to fix it. */
+export function shortfallNotes(ledger: VolumeLedger): EngineNote[] {
+  return ledger.shortfalls.map((shortfall) => ({
+    kind: 'SHORTFALL',
+    text: `${readable(shortfall.muscle)} is ${round(shortfall.missingSets)} sets under target. ${shortfall.explanation} ${shortfall.options[0] ?? ''}`.trim(),
+  }))
 }
 
 function readable(value: string): string {

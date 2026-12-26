@@ -1,5 +1,5 @@
 import type { BudgetedMuscle, Joint } from '@/lib/validation/domain'
-import type { AnchorSwapOutcome } from './adjust'
+import type { LiftSwapOutcome } from './adjust'
 
 /** Each answer is 0, 1 or 2 — the three taps the feedback sheet offers. */
 export interface SessionFeedbackScores {
@@ -20,8 +20,8 @@ export interface AutoregulationVerdict {
   setDelta: number
   /** Joint pain holds volume where it is, whatever else the answers say. */
   volumeHeld: boolean
-  /** Joint pain also swaps the day's anchor for a lower-fatigue variant. */
-  swapAnchor: boolean
+  /** Joint pain also swaps the lifts that hurt for gentler ones. */
+  swapLifts: boolean
   /** What drove the number, in the user's words. */
   reasons: string[]
 }
@@ -30,7 +30,7 @@ export interface AutoregulationVerdict {
  * §7.9. Turns four taps into a set-count change for the muscles trained that day.
  *
  * Joint pain overrides everything. Not "counts for more" — overrides. Volume is held and the
- * anchor is swapped for something gentler, because the algorithm has no business pushing
+ * lift that hurt is swapped for something gentler, because the algorithm has no business pushing
  * through a joint that hurts, and a rule that merely weighs pain heavily will eventually
  * find a combination of answers that outvotes it.
  */
@@ -39,7 +39,7 @@ export function autoregulate(feedback: SessionFeedbackScores): AutoregulationVer
     return {
       setDelta: 0,
       volumeHeld: true,
-      swapAnchor: true,
+      swapLifts: true,
       reasons: ['joint pain'],
     }
   }
@@ -71,17 +71,18 @@ export function autoregulate(feedback: SessionFeedbackScores): AutoregulationVer
   return {
     setDelta: Math.max(-MAX_SET_DELTA, Math.min(MAX_SET_DELTA, setDelta)),
     volumeHeld: false,
-    swapAnchor: false,
+    swapLifts: false,
     reasons,
   }
 }
 
-/** An anchor by name, and what joint pain does to it. */
-export interface NamedAnchorSwap {
+/** A lift swap as the browser needs it: names and outcomes, not two whole exercises. */
+export interface LiftSwapSummary {
+  exerciseId: string
   from: string
   /** Null when the lift stays. */
   to: string | null
-  outcome: AnchorSwapOutcome
+  outcome: LiftSwapOutcome
 }
 
 /** The sentence shown back to the user before they accept the adjustment. */
@@ -89,7 +90,7 @@ export function describeVerdict(
   verdict: AutoregulationVerdict,
   muscles: readonly BudgetedMuscle[],
   dayName: string,
-  anchorSwaps: readonly NamedAnchorSwap[],
+  swaps: readonly LiftSwapSummary[],
   painfulJoint: Joint | null,
 ): string {
   const readable = muscles.map((muscle) => muscle.toLowerCase().replaceAll('_', ' '))
@@ -98,7 +99,7 @@ export function describeVerdict(
       ? `${readable.slice(0, -1).join(', ')} and ${readable[readable.length - 1]}`
       : (readable[0] ?? 'the muscles you trained')
 
-  if (verdict.volumeHeld) return describeJointPain(dayName, anchorSwaps, painfulJoint)
+  if (verdict.volumeHeld) return describeJointPain(dayName, swaps, painfulJoint)
   if (verdict.setDelta > 0) {
     return `Adding ${verdict.setDelta} set${verdict.setDelta > 1 ? 's' : ''} to ${list} next ${dayName}.`
   }
@@ -115,29 +116,29 @@ export function jointName(joint: Joint): string {
 }
 
 /**
- * Says what will happen to each anchor by name, including when nothing will.
+ * Says what will happen to each lift by name, including when nothing will.
  *
  * A lift that hurt and has no gentler variant comes back next time, and somebody in pain has
  * to hear that here rather than find it in the rack.
  */
 function describeJointPain(
   dayName: string,
-  anchorSwaps: readonly NamedAnchorSwap[],
+  swaps: readonly LiftSwapSummary[],
   painfulJoint: Joint | null,
 ): string {
-  if (anchorSwaps.length === 0) {
+  if (swaps.length === 0) {
     return `There is no later ${dayName} in this block to change. Joint pain is a stop sign, so leave out whatever hurt until it settles.`
   }
 
   const joint = painfulJoint ? jointName(painfulJoint) : 'joint'
-  const keptAs = (outcome: AnchorSwapOutcome) =>
-    anchorSwaps.filter((swap) => swap.outcome === outcome).map((swap) => swap.from)
+  const keptAs = (outcome: LiftSwapOutcome) =>
+    swaps.filter((swap) => swap.outcome === outcome).map((swap) => swap.from)
   const uninvolved = keptAs('NOT_INVOLVED')
   const stuck = keptAs('NOTHING_GENTLER')
 
   const sentences = [`Volume holds next ${dayName}.`]
 
-  if (uninvolved.length === anchorSwaps.length) {
+  if (uninvolved.length === swaps.length) {
     sentences.push(
       `None of its main lifts ask much of your ${joint}, so nothing is swapped.`,
       'Joint pain is a stop sign, so leave out whatever hurt until it settles.',
@@ -145,7 +146,7 @@ function describeJointPain(
     return sentences.join(' ')
   }
 
-  for (const { from, to, outcome } of anchorSwaps) {
+  for (const { from, to, outcome } of swaps) {
     if (outcome === 'SPARES_JOINT') {
       sentences.push(`${from} is swapped for ${to}, which should ask less of your ${joint}.`)
     }
