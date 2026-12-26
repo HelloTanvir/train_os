@@ -619,3 +619,20 @@ get a deadlift as their hinge anchor instead of a reverse hyperextension. The mu
 trains most is a judgement; the rest of the engine already models a hinge as hamstrings first. Other
 quad-labelled hinges, such as the trap-bar deadlift, keep the dataset's label. An existing database
 needs `npm run db:seed` to pick this up, and an admin's own edit to either lift still wins.
+
+### 2026-12-26 — Opening Ledger with no signal
+
+Logging worked offline, but only while the page stayed open. A reload, a new tab or a tap on the
+Today tab replaced it with the browser's error page until signal came back. Today and the open
+session are now kept on the phone and served by a small service worker: see `lib/offline/copies.ts`.
+
+A kept session page lists the sets the server had when it was saved, usually none. The hook read
+every other tick as undone on another device and cleared it, so on a copy what the phone last showed
+wins until the server answers.
+
+Considered and not used: Serwist, which adds packages and a build step for about 20 files; and Next's
+`experimental.useOffline`, which does not cover reloads and holds a failed server action open instead
+of letting it fail, which the sync badge and the finish button rely on.
+
+Accepted for now: starting a session offline is not possible, because the server creates it and
+enforces one at a time. Safari on an iPhone has not been tested.

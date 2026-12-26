@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { AccountSheet } from '@/components/app/account-sheet'
 import { AppHeader } from '@/components/app/app-header'
+import { TodayOffline } from '@/components/app/offline-copy'
 import { Card, CardLabel } from '@/components/ledger/card'
 import { MissedBanner } from '@/components/session/missed-banner'
 import { StartSessionButton } from '@/components/session/start-session'
@@ -85,6 +86,8 @@ export default async function TodayPage() {
         action={<AccountSheet {...user} />}
       />
 
+      <TodayOffline openSessionId={openSession?.id} />
+
       <div className="mt-4">
         <MissedBanner advice={advice} programDayId={day.id} weekIndex={next.weekIndex} />
 
@@ -156,7 +159,7 @@ export default async function TodayPage() {
         <StartSessionButton
           programDayId={day.id}
           weekIndex={next.weekIndex}
-          isResuming={Boolean(openSession)}
+          openSessionId={openSession?.id}
           userId={user.id}
         />
       </div>
@@ -191,6 +194,7 @@ function NoProgram({ displayName, account }: { displayName: string; account: Rea
   return (
     <>
       <AppHeader eyebrow="No block yet" title={`Hello, ${displayName}`} action={account} />
+      <TodayOffline />
       <Card className="mt-4">
         <CardLabel>Nothing scheduled</CardLabel>
         <p className="text-dim mt-1.5 mb-3.5 text-[12.5px] leading-[1.55]">
@@ -213,6 +217,7 @@ function BlockFinished({ account }: { account: React.ReactNode }) {
   return (
     <>
       <AppHeader eyebrow="Block complete" title="Nicely done" action={account} />
+      <TodayOffline />
       <Card className="mt-4">
         <CardLabel>Six weeks in the bank</CardLabel>
         <p className="text-dim mt-1.5 mb-3.5 text-[12.5px] leading-[1.55]">

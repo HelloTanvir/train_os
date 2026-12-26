@@ -65,8 +65,11 @@ const until = (assertion: () => unknown) =>
     await assertion()
   })
 
-/** Opens the session the way the page does: the server's rows first, then the hook. */
-async function openSession() {
+/**
+ * Opens the session the way the page does: the server's rows first, then the hook. `listed` stands
+ * in for those rows when the page is an old copy.
+ */
+async function openSession(listed?: Awaited<ReturnType<typeof serverSets>>) {
   const readSlots = async () => [
     {
       slotId,
@@ -78,6 +81,7 @@ async function openSession() {
     },
   ]
   let slots = await readSlots()
+  if (listed) slots = slots.map((slot) => ({ ...slot, logged: listed }))
   let hook!: ReturnType<typeof useSessionLog>
   function Screen() {
     hook = useSessionLog(sessionId, slots)
@@ -290,7 +294,7 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
     await screen.tick(0, 110)
     await stuck(screen)
     network = 'online'
-    expect(await screen.drain()).toBe(true)
+    await until(async () => expect(await screen.drain()).toBe(true))
 
     expect(await serverWeights()).toEqual([110])
   })
@@ -340,6 +344,61 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
 
     await reload()
     expect(screen.ticked()).toEqual([100, null, null])
+  })
+
+  describe('reopened from the copy on the phone', () => {
+    /** The page as it was saved when the session opened: before any of these sets. */
+    const reopenCopy = async (saved: Awaited<ReturnType<typeof serverSets>> = []) => {
+      await screen.close()
+      document.documentElement.setAttribute('data-offline-copy', '')
+      screen = await openSession(saved)
+    }
+
+    beforeEach(() => () => document.documentElement.removeAttribute('data-offline-copy'))
+
+    it('keeps every tick, sent or not, and the record it earned', async () => {
+      await screen.tick(0, 105)
+      await saved(screen)
+      network = 'offline'
+      await screen.tick(1, 100)
+      await stuck(screen)
+
+      await reopenCopy()
+      expect(screen.ticked()).toEqual([105, 100, null])
+      expect(screen.records()).toEqual([true, false, false])
+
+      network = 'online'
+      expect(await screen.drain()).toBe(true)
+      await screen.refresh()
+      await until(() => expect(screen.ticked()).toEqual([105, 100, null]))
+      expect(await serverWeights()).toEqual([105, 100])
+    })
+
+    it('keeps a set undone when the copy still lists it', async () => {
+      await screen.tick(0, 100)
+      await saved(screen)
+      const listed = await serverSets()
+      await screen.undo(0)
+      await saved(screen)
+
+      await reopenCopy(listed)
+      expect(screen.ticked()).toEqual([null, null, null])
+    })
+
+    it('believes the server again once it answers', async () => {
+      await screen.tick(0, 100)
+      await saved(screen)
+      await screen.tick(1, 105)
+      await saved(screen)
+      const [, second] = await serverSets()
+
+      await reopenCopy()
+      expect(screen.ticked()).toEqual([100, 105, null])
+
+      await deleteSet(userId, sessionId, second!.clientId)
+      await screen.refresh()
+      await until(() => expect(screen.ticked()).toEqual([100, null, null]))
+    })
   })
 
   it('does not add spare rows when another device filled the slot', async () => {
