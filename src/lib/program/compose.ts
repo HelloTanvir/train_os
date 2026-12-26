@@ -1,6 +1,7 @@
 import type { BudgetedMuscle, MovementPattern, SlotRole } from '@/lib/validation/domain'
 import type { CatalogueExercise } from './catalogue'
 import { PATTERN_MUSCLES, ROLE_PRESCRIPTION } from './patterns'
+import { fitsAnchorReps } from './rep-range'
 import {
   isEligible,
   newSelectionState,
@@ -80,7 +81,9 @@ export function previousBlockOf(
  *
  * Matched by movement pattern in plan order, because a pattern can anchor two days: the
  * five-day split benches on both Upper A and Push A. An anchor the user can no longer do, or
- * that the new split has no anchor slot for, is simply not carried.
+ * that the new split has no anchor slot for, is simply not carried. Nor is one that is not
+ * trained in an anchor's reps, once a lift that is and that did not hurt can take its place:
+ * blocks built before selection checked would otherwise keep a back extension at 4×5–8 for good.
  */
 function carryAnchors(
   dayKeys: readonly DayTemplateKey[],
@@ -92,10 +95,22 @@ function carryAnchors(
     (id) => catalogue.find((exercise) => exercise.id === id) ?? [],
   )
 
+  const isReplaceable = (pattern: MovementPattern) =>
+    catalogue.some(
+      (exercise) =>
+        isEligible(exercise, pattern, options) &&
+        fitsAnchorReps(exercise) &&
+        !previous?.painfulIds.includes(exercise.id),
+    )
+
   return dayKeys.map((key) =>
     dayTemplate(key).slots.map(({ pattern, role }) => {
       if (role !== 'ANCHOR') return undefined
-      const index = remaining.findIndex((exercise) => isEligible(exercise, pattern, options))
+      const index = remaining.findIndex(
+        (exercise) =>
+          isEligible(exercise, pattern, options) &&
+          (fitsAnchorReps(exercise) || !isReplaceable(pattern)),
+      )
       return index === -1 ? undefined : remaining.splice(index, 1)[0]
     }),
   )
@@ -115,7 +130,8 @@ export function composeDay(
 
   for (const [index, templateSlot] of template.slots.entries()) {
     const exercise =
-      carried[index] ?? selectForPattern(templateSlot.pattern, catalogue, state, options)
+      carried[index] ??
+      selectForPattern(templateSlot.pattern, catalogue, state, options, templateSlot.role)
 
     if (!exercise) {
       uncovered.push({ dayIndex, pattern: templateSlot.pattern, role: templateSlot.role })
@@ -123,13 +139,15 @@ export function composeDay(
     }
 
     const prescription = ROLE_PRESCRIPTION[templateSlot.role]
+    // Some gyms have nothing to load for five. The lift keeps its own reps, not the anchor's.
+    const keepsOwnReps = templateSlot.role === 'ANCHOR' && !fitsAnchorReps(exercise)
     slots.push({
       order: slots.length,
       exercise,
       role: templateSlot.role,
       targetSets: prescription.sets,
-      repRangeLow: prescription.repLow,
-      repRangeHigh: prescription.repHigh,
+      repRangeLow: keepsOwnReps ? exercise.defaultRepLow : prescription.repLow,
+      repRangeHigh: keepsOwnReps ? exercise.defaultRepHigh : prescription.repHigh,
       restSeconds: prescription.restSeconds,
       supersetGroup: null,
     })

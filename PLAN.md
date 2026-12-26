@@ -594,3 +594,19 @@ rejected: the default next block would repeat 11 accessories instead of 2.
 
 Not changed: ties between curated lifts are still alphabetical, which is why the back extension
 anchors the default hinge day at 4×5–8, although it is a 10–15 rep lift.
+
+### 2026-12-26 — An anchor has to suit an anchor's job
+
+The previous entry left the back extension anchoring the default hinge day at 4×5–8. The engine
+never read a lift's own rep range, so once the other rules tied the alphabet chose. An anchor now
+has to be trained in the anchor's reps, then train the pattern's target muscle; between lifts still
+tied after the curated rule, the closest rep range wins. The default hinge is the Romanian deadlift,
+since the pattern is modelled as hamstrings first. Hamstrings and back reach their targets; glutes
+end 1.5 sets short.
+
+Rebuilds carry anchors, so an old block would have kept its back extension for good. An anchor whose
+reps do not fit is dropped when one that fits, and did not hurt, can replace it. Where none can, as
+with bodyweight only, it stays at its own reps. Saved programs are untouched.
+
+Accepted for now: with machines but no free weights the hinge becomes a reverse hyperextension,
+which many gyms lack, because the import tags the machine and cable deadlifts as quad lifts.

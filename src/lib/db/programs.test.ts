@@ -130,6 +130,18 @@ describe.skipIf(!hasDatabase).sequential('what the engine is allowed to see', ()
     expect(imported.length).toBeLessThan(chosen.length / 4)
   })
 
+  it('leads the default hinge day with a Romanian deadlift, over the imported hinges too', async () => {
+    const { days } = generateProgram({
+      constraints: DEFAULT_CONSTRAINTS,
+      catalogue: await getProgrammableCatalogue(),
+      budgets: await getMuscleBudgets(),
+    })
+    const hinge = days
+      .flatMap((day) => day.slots)
+      .find((slot) => slot.role === 'ANCHOR' && slot.exercise.movementPattern === 'HINGE')
+    expect(hinge?.exercise.slug).toBe('romanian-deadlift')
+  })
+
   it('reads the budgets an admin has set rather than the built-in defaults', async () => {
     const budgets = await getMuscleBudgets()
     const stored = await db().muscleGroup.findUniqueOrThrow({ where: { muscle: 'CHEST' } })

@@ -131,8 +131,12 @@ sits at the front of a session accrues the most strength progress, and leading w
 drops the load on the compound that follows it for nothing. Anchors are 4×5–8 at 180s,
 secondaries 3×8–12 at 120s, isolation 3×12–15 at 75s.
 
+An anchor has to be a lift that is trained in those reps and, where there is one, that trains the
+pattern's target muscle, so a hinge day leads with a Romanian deadlift. Where the equipment offers
+nothing that fits, as with a bodyweight-only hinge, the anchor keeps its own usual reps instead.
+
 **The next block.** A rebuild keeps the anchors of the block it replaces wherever the equipment and
-split still allow them, and prefers accessories that block did not run. An accessory repeats when
+split still allow them, unless one is not trained in an anchor's reps and another lift is, and prefers accessories that block did not run. An accessory repeats when
 its pattern has nothing else, or when it is the only lift that gives a muscle its stretched option
 for the week. Between lifts that are otherwise equal, a curated one is chosen before an imported one.
 

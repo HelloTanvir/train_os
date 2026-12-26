@@ -26,6 +26,8 @@ const CATALOGUE_SELECT = {
   isUnilateral: true,
   isStretchBiased: true,
   source: true,
+  defaultRepLow: true,
+  defaultRepHigh: true,
 } as const
 
 /**
@@ -52,8 +54,6 @@ export async function getSwapCandidates(): Promise<SwapCandidate[]> {
     where: PROGRAMMABLE,
     select: {
       ...CATALOGUE_SELECT,
-      defaultRepLow: true,
-      defaultRepHigh: true,
       kneeLoad: true,
       hipLoad: true,
       lowerBackLoad: true,

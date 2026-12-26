@@ -10,6 +10,7 @@ import {
   MAX_SETS_PER_SLOT,
   MIN_SETS_PER_SLOT,
 } from './compose'
+import { overlapsRepRange, repRangeGap } from './rep-range'
 
 /**
  * The minimum a slot must expose to be adjustable: everything this module actually reads,
@@ -141,8 +142,7 @@ function substitutesFor(
       candidate.id !== current.id &&
       candidate.movementPattern === current.movementPattern &&
       candidate.primaryMuscle === current.primaryMuscle &&
-      candidate.defaultRepLow <= slot.repRangeHigh &&
-      candidate.defaultRepHigh >= slot.repRangeLow &&
+      overlapsRepRange(candidate, slot.repRangeLow, slot.repRangeHigh) &&
       availableEquipment.has(candidate.equipment),
   )
 }
@@ -155,16 +155,9 @@ function bySlotFit(a: SwapCandidate, b: SwapCandidate, slot: SwappableSlot): num
     // squat: a lift that cannot be loaded for the slot goes last, then an uncurated one.
     Number(a.equipment === 'BODYWEIGHT') - Number(b.equipment === 'BODYWEIGHT') ||
     Number(a.source === 'IMPORTED') - Number(b.source === 'IMPORTED') ||
-    repRangeGap(a, slot) - repRangeGap(b, slot) ||
+    repRangeGap(a, slot.repRangeLow, slot.repRangeHigh) -
+      repRangeGap(b, slot.repRangeLow, slot.repRangeHigh) ||
     (a.slug < b.slug ? -1 : 1)
-  )
-}
-
-/** How far a lift's usual rep range sits from the one the slot prescribes. */
-function repRangeGap(candidate: SwapCandidate, slot: SwappableSlot): number {
-  return (
-    Math.abs(candidate.defaultRepLow - slot.repRangeLow) +
-    Math.abs(candidate.defaultRepHigh - slot.repRangeHigh)
   )
 }
 

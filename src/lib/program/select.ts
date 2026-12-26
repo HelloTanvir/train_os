@@ -1,6 +1,7 @@
-import type { BudgetedMuscle, Equipment, MovementPattern } from '@/lib/validation/domain'
+import type { BudgetedMuscle, Equipment, MovementPattern, SlotRole } from '@/lib/validation/domain'
 import type { CatalogueExercise } from './catalogue'
-import { PATTERN_MUSCLES } from './patterns'
+import { PATTERN_MUSCLES, ROLE_PRESCRIPTION } from './patterns'
+import { fitsAnchorReps, repRangeGap } from './rep-range'
 
 export interface SelectionState {
   /** Exercises already placed this week. Repeating one is a last resort, not a preference. */
@@ -36,10 +37,24 @@ export function isEligible(
   )
 }
 
+/** The candidates that meet a condition, or all of them when none does. */
+function preferring(
+  candidates: readonly CatalogueExercise[],
+  condition: (exercise: CatalogueExercise) => boolean,
+): readonly CatalogueExercise[] {
+  const matching = candidates.filter(condition)
+  return matching.length > 0 ? matching : candidates
+}
+
 /**
  * Picks the exercise for one slot.
  *
- * The order of preference is the order the rules matter in:
+ * An anchor first has to suit the job: a lift trained in the anchor's reps, then one that
+ * trains the pattern's target muscle. The alphabet used to decide this, and it anchored the
+ * hinge day on a back extension at 4×5–8. Both give way when nothing the user can do
+ * qualifies.
+ *
+ * After that, the order of preference is the order the rules matter in:
  *
  * 1. Something not already in this week. Rotating exercises every session is the one
  *    pattern that clearly backfires — less practice per lift, lower loads, unreadable
@@ -52,7 +67,8 @@ export function isEligible(
  *    it outranks the fatigue preference even in a short session.
  * 3. Lower fatigue, when the session is short.
  * 4. A curated lift over an imported one. An admin's own additions count as curated.
- * 5. Slug order, so the same constraints always produce the same program. A program that
+ * 5. For an anchor, the lift whose usual reps sit closest to the slot's.
+ * 6. Slug order, so the same constraints always produce the same program. A program that
  *    differs run to run cannot be reasoned about or tested.
  *
  * Returns null when the user's equipment cannot cover the pattern at all. The caller turns
@@ -63,18 +79,24 @@ export function selectForPattern(
   catalogue: readonly CatalogueExercise[],
   state: SelectionState,
   options: SelectionOptions,
+  role: SlotRole,
 ): CatalogueExercise | null {
   const eligible = catalogue.filter((exercise) => isEligible(exercise, pattern, options))
   if (eligible.length === 0) return null
 
   // Ahead of every rule below, including the stretch guarantee: pain overrides, never competes.
-  const painless = eligible.filter((exercise) => !options.painfulIds?.has(exercise.id))
-  const candidates = painless.length > 0 ? painless : eligible
-
-  const unused = candidates.filter((exercise) => !state.used.has(exercise.id))
-  const available = unused.length > 0 ? unused : candidates
+  const painless = preferring(eligible, (exercise) => !options.painfulIds?.has(exercise.id))
 
   const targetMuscle = PATTERN_MUSCLES[pattern].primary
+  const candidates =
+    role === 'ANCHOR'
+      ? preferring(
+          preferring(painless, fitsAnchorReps),
+          (exercise) => exercise.primaryMuscle === targetMuscle,
+        )
+      : painless
+  const available = preferring(candidates, (exercise) => !state.used.has(exercise.id))
+
   const stretchWanted = !state.stretchCovered.has(targetMuscle)
 
   const fresh = available.filter((exercise) => !options.previousIds?.has(exercise.id))
@@ -93,6 +115,11 @@ export function selectForPattern(
     }
     if ((a.source === 'IMPORTED') !== (b.source === 'IMPORTED')) {
       return a.source === 'IMPORTED' ? 1 : -1
+    }
+    if (role === 'ANCHOR') {
+      const { repLow, repHigh } = ROLE_PRESCRIPTION.ANCHOR
+      const closer = repRangeGap(a, repLow, repHigh) - repRangeGap(b, repLow, repHigh)
+      if (closer !== 0) return closer
     }
     return a.slug < b.slug ? -1 : 1
   })[0]

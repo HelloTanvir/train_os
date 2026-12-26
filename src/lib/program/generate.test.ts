@@ -377,4 +377,79 @@ describe('the block after this one', () => {
     // Six days anchors on the same six patterns as four, in a different order.
     expect([...anchorsOf(second)].sort()).toEqual([...anchorsOf(first)].sort())
   })
+  describe('when the last block led the hinge day with a back extension', () => {
+    const lift = (slug: string) => fullCatalogue().find((exercise) => exercise.slug === slug)!
+    const hingeOf = (program: Generated) =>
+      slotsOf(program).find(
+        (slot) => slot.role === 'ANCHOR' && slot.exercise.movementPattern === 'HINGE',
+      )!
+    /** A block as the engine built it before it checked an anchor's reps. */
+    const oldBlock = () => {
+      const program = generate()
+      hingeOf(program).exercise = lift('back-extension')
+      return program
+    }
+
+    it('replaces it and keeps every other anchor', () => {
+      const old = oldBlock()
+      expect(anchorsOf(after(old))).toEqual(
+        anchorsOf(old).map((slug) => (slug === 'back-extension' ? 'romanian-deadlift' : slug)),
+      )
+    })
+
+    it('keeps it, at its own reps, when every hinge that fits hurt', () => {
+      const painfulIds = fullCatalogue()
+        .filter(({ movementPattern }) => movementPattern === 'HINGE')
+        .map(({ id }) => id)
+        .filter((id) => id !== 'back-extension')
+      const next = generateProgram({
+        constraints: BASE,
+        catalogue: fullCatalogue(),
+        previous: { ...previousBlockOf(oldBlock().days), painfulIds },
+      })
+      expect(hingeOf(next)).toMatchObject({
+        exercise: { slug: 'back-extension' },
+        repRangeLow: 10,
+        repRangeHigh: 15,
+      })
+    })
+  })
+})
+
+describe('the lifts that anchor a block', () => {
+  const EQUIPMENT: Constraints['availableEquipment'][] = [
+    BASE.availableEquipment,
+    ['BARBELL', 'BODYWEIGHT'],
+    ['DUMBBELL', 'BODYWEIGHT'],
+    ['MACHINE', 'CABLE'],
+    ['BODYWEIGHT'],
+  ]
+  const CASES = EQUIPMENT.flatMap((availableEquipment) =>
+    DAY_COUNTS.flatMap((daysPerWeek) =>
+      LENGTHS.map((sessionMinutes) => ({ availableEquipment, daysPerWeek, sessionMinutes })),
+    ),
+  )
+  const anchorsIn = (constraints: Partial<Constraints>) =>
+    generate(constraints).days.flatMap((day) => day.slots.filter((slot) => slot.role === 'ANCHOR'))
+
+  it.each(CASES)('are prescribed reps they are trained in: %o', (constraints) => {
+    for (const { exercise, repRangeLow, repRangeHigh } of anchorsIn(constraints)) {
+      expect(exercise.defaultRepLow).toBeLessThanOrEqual(repRangeHigh)
+      expect(exercise.defaultRepHigh).toBeGreaterThanOrEqual(repRangeLow)
+    }
+  })
+
+  const hinge = (constraints: Partial<Constraints>) => {
+    const slot = anchorsIn(constraints).find((s) => s.exercise.movementPattern === 'HINGE')!
+    return [slot.exercise.slug, slot.repRangeLow, slot.repRangeHigh]
+  }
+
+  it('lead the hinge day with a Romanian deadlift, the cheaper one in a short session', () => {
+    expect(hinge({})).toEqual(['romanian-deadlift', 5, 8])
+    expect(hinge({ sessionMinutes: 45 })).toEqual(['dumbbell-romanian-deadlift', 5, 8])
+  })
+
+  it('leave the back extension at its own reps when bodyweight is all there is', () => {
+    expect(hinge({ availableEquipment: ['BODYWEIGHT'] })).toEqual(['back-extension', 10, 15])
+  })
 })
