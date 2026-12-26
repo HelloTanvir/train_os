@@ -114,7 +114,10 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
     estimatedMinutesPerDay: days.map((day) => estimateSessionMinutes(day.slots)),
     targets,
     ledger,
-    notes: buildNotes({ constraints, targets, ledger, redistributed, uncovered }),
+    notes: [
+      ...buildNotes({ constraints, targets, ledger, redistributed, uncovered }),
+      ...painNotes(inputs.previous?.painfulIds ?? [], days, catalogue),
+    ],
     uncovered,
     trimmed,
     redistributed,
@@ -177,6 +180,20 @@ function buildNotes(input: {
   }
 
   return notes
+}
+
+/** Names the lifts kept out because they hurt, so that one going missing is not a mystery. */
+export function painNotes(
+  painfulIds: readonly string[],
+  days: readonly { slots: readonly { exercise: { id: string } }[] }[],
+  catalogue: readonly CatalogueExercise[],
+): EngineNote[] {
+  const planned = new Set(days.flatMap((day) => day.slots.map((slot) => slot.exercise.id)))
+  const names = catalogue
+    .filter(({ id }) => painfulIds.includes(id) && !planned.has(id))
+    .map(({ name }) => name)
+  if (names.length === 0) return []
+  return [{ kind: 'REDISTRIBUTED', text: `Left out because they hurt: ${names.join(', ')}.` }]
 }
 
 /** Every muscle left short, why, and the change most likely to fix it. */

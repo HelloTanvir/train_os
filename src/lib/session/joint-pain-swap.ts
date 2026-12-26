@@ -2,6 +2,7 @@ import 'server-only'
 import {
   getActiveProgram,
   getMuscleBudgets,
+  getPreviousBlock,
   getSwapCandidates,
   type StoredProgram,
 } from '@/lib/db/programs'
@@ -53,9 +54,15 @@ export async function findJointPainSwap(
   const day = program.days.find((entry) => entry.dayIndex === dayIndex)
   if (!day) return null
 
+  // Swapping one lift that hurt for another is no help. The session's own lifts stay in, because
+  // they are what is being compared against.
+  const { painfulIds } = await getPreviousBlock(userId, program)
+  const candidates = catalogue.filter(
+    ({ id }) => !painfulIds.includes(id) || exerciseIds.includes(id),
+  )
   const equipment = new Set(program.constraints.availableEquipment)
   const trained = day.slots.filter((slot) => exerciseIds.includes(slot.exercise.id))
-  const planFor = (joint: Joint | null) => planJointPainSwaps(trained, catalogue, equipment, joint)
+  const planFor = (joint: Joint | null) => planJointPainSwaps(trained, candidates, equipment, joint)
 
   return {
     program,

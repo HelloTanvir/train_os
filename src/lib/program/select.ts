@@ -17,7 +17,7 @@ export interface SelectionOptions {
   preferLowFatigue: boolean
   /** Lifts from the block before this one. A fresh lift wins, but one of these beats a repeat. */
   previousIds?: ReadonlySet<string>
-  /** Lifts replaced because a joint hurt. Used only when the pattern has nothing else at all. */
+  /** Lifts that hurt. Used only when the pattern has nothing else at all. */
   painfulIds?: ReadonlySet<string>
 }
 
