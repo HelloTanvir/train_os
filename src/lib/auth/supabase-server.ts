@@ -2,6 +2,7 @@ import 'server-only'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { clientEnv } from '@/lib/env/client'
+import { supabaseFetch } from './supabase-fetch'
 
 /**
  * For Server Components, which cannot write cookies.
@@ -16,7 +17,7 @@ export async function createSupabaseReaderClient() {
   return createServerClient(
     clientEnv().NEXT_PUBLIC_SUPABASE_URL,
     clientEnv().NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    { cookies: { getAll: () => cookieStore.getAll() } },
+    { global: { fetch: supabaseFetch }, cookies: { getAll: () => cookieStore.getAll() } },
   )
 }
 
@@ -31,6 +32,7 @@ export async function createSupabaseWriterClient() {
     clientEnv().NEXT_PUBLIC_SUPABASE_URL,
     clientEnv().NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
+      global: { fetch: supabaseFetch },
       cookies: {
         getAll: () => cookieStore.getAll(),
         setAll: (cookiesToSet) => {

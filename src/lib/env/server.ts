@@ -7,6 +7,8 @@ const serverEnvSchema = z.object({
   DIRECT_URL: z.string().min(1),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   SUPER_ADMIN_EMAIL: z.email(),
+  /** Self-hosting only. See lib/auth/supabase-fetch.ts. */
+  SUPABASE_INTERNAL_URL: z.url().optional(),
 })
 
 let cached: z.infer<typeof serverEnvSchema> | undefined
