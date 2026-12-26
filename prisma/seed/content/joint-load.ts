@@ -1,21 +1,25 @@
 import type { JointLoads } from '@/lib/validation/domain'
 
 /**
- * How much each main lift asks of each joint: 1 little, 2 moderate, 3 a lot.
+ * How much each programmable lift asks of each joint: 1 little, 2 moderate, 3 a lot.
  *
  * Coaching judgement, not measurement. Published work compares a few of these lifts and never
  * all of them, so the scores only claim an order within one movement: that a leg press asks
  * less of the knee than a back squat, not by how much, and not that it is safe for a sore one.
  *
- * Three habits keep the order honest:
+ * These habits keep the order honest:
  * - Every loaded barbell squat scores 3 for the knee, a box squat included. How far a box
  *   spares the knee depends on how it is done, which the app cannot see.
  * - Flyes score no lower for the elbow than presses, so an elbow never turns a press into a
  *   flye loaded for five reps.
- * - A bodyweight lift scores no lower than the loadable one that should be preferred to it.
+ * - Among anchors, a bodyweight lift scores no lower than the loadable one that should be
+ *   preferred to it.
+ * - A fixed straight bar scores 3 for the wrist in a curl, and an EZ bar, cable or machine 2.
+ * - Curls and triceps work never score 1 for the elbow: none of them spares a sore one.
+ * - Lateral and rear-delt raises never score 1 for the shoulder, for the same reason.
  *
- * Only movements that can hold an ANCHOR slot are here, because only anchors are swapped for
- * joint pain. Anything absent is unscored, which is not the same as gentle.
+ * Every lift the engine can choose is here. Anything absent is unscored, which is not the same
+ * as gentle.
  *
  * Order: knee, hip, lower back, shoulder, elbow, wrist.
  */
@@ -190,6 +194,203 @@ const SCORES: Readonly<Record<string, Row>> = {
   'v-bar-pulldown': [1, 1, 1, 2, 2, 1],
   'v-bar-pullup': [1, 1, 1, 3, 3, 1],
   'wide-grip-lat-pulldown': [1, 1, 1, 3, 2, 1],
+
+  // LUNGE
+  'bulgarian-split-squat': [3, 3, 1, 1, 1, 1],
+  'barbell-lunge': [3, 3, 2, 2, 1, 2],
+  'barbell-side-split-squat': [3, 3, 2, 2, 1, 2],
+  'barbell-step-ups': [3, 3, 2, 2, 1, 2],
+  'barbell-walking-lunge': [3, 3, 2, 2, 1, 2],
+  'dumbbell-lunges': [3, 2, 1, 1, 1, 1],
+  'dumbbell-rear-lunge': [2, 2, 1, 1, 1, 1],
+  'dumbbell-step-ups': [3, 2, 1, 1, 1, 1],
+  'elevated-back-lunge': [2, 3, 2, 2, 1, 2],
+  'split-squat-with-dumbbells': [3, 3, 1, 1, 1, 1],
+
+  // KNEE_EXTENSION
+  'leg-extension': [2, 1, 1, 1, 1, 1],
+  'reverse-nordic-curl': [3, 2, 1, 1, 1, 1],
+  'leg-extensions': [2, 1, 1, 1, 1, 1],
+  'single-leg-leg-extension': [2, 1, 1, 1, 1, 1],
+  'weighted-sissy-squat': [3, 2, 1, 1, 1, 1],
+
+  // KNEE_FLEXION
+  'lying-leg-curl': [2, 1, 1, 1, 1, 1],
+  'nordic-hamstring-curl': [3, 1, 1, 1, 1, 1],
+  'seated-leg-curl': [2, 1, 1, 1, 1, 1],
+  'glute-ham-raise': [3, 2, 2, 1, 1, 1],
+  'lying-leg-curls': [2, 1, 1, 1, 1, 1],
+  'natural-glute-ham-raise': [3, 1, 1, 1, 1, 1],
+  'standing-leg-curl': [2, 1, 1, 1, 1, 1],
+
+  // CALF
+  'dumbbell-calf-raise': [1, 1, 1, 1, 1, 1],
+  'seated-calf-raise': [1, 1, 1, 1, 1, 1],
+  'standing-calf-raise': [1, 1, 2, 2, 1, 1],
+  'barbell-seated-calf-raise': [1, 1, 1, 1, 1, 1],
+  'calf-press': [1, 1, 1, 1, 1, 1],
+  'calf-press-on-the-leg-press-machine': [1, 1, 1, 1, 1, 1],
+  'calf-raise-on-a-dumbbell': [1, 1, 1, 1, 1, 1],
+  'dumbbell-seated-one-leg-calf-raise': [1, 1, 1, 1, 1, 1],
+  'rocking-standing-calf-raise': [1, 1, 2, 2, 1, 2],
+  'standing-barbell-calf-raise': [1, 1, 2, 2, 1, 2],
+  'standing-calf-raises': [1, 1, 2, 2, 1, 1],
+
+  // ABS
+  'cable-crunch': [2, 1, 2, 1, 1, 1],
+  'hanging-leg-raise': [1, 2, 1, 2, 2, 2],
+  'ab-crunch-machine': [1, 1, 2, 1, 1, 1],
+  'barbell-ab-rollout': [1, 1, 3, 3, 2, 2],
+  'barbell-ab-rollout-on-knees': [2, 1, 3, 3, 2, 2],
+  'barbell-rollout-from-bench': [2, 1, 3, 3, 2, 2],
+  'bent-knee-hip-raise': [1, 2, 1, 1, 1, 1],
+  'cable-reverse-crunch': [1, 2, 2, 1, 1, 1],
+  'cable-seated-crunch': [1, 1, 2, 1, 1, 1],
+  'cross-body-crunch': [1, 2, 2, 1, 1, 1],
+  'crunch-hands-overhead': [1, 1, 2, 1, 1, 1],
+  crunches: [1, 1, 2, 1, 1, 1],
+  'decline-crunch': [1, 1, 2, 1, 1, 1],
+  'decline-oblique-crunch': [1, 1, 3, 1, 1, 1],
+  'decline-reverse-crunch': [1, 2, 2, 1, 1, 1],
+  'flat-bench-leg-pull-in': [1, 2, 2, 1, 1, 1],
+  'flat-bench-lying-leg-raise': [1, 3, 3, 1, 1, 1],
+  'hanging-pike': [1, 3, 2, 3, 2, 2],
+  'jackknife-sit-up': [1, 3, 3, 1, 1, 1],
+  'leg-pull-in': [1, 2, 2, 1, 1, 1],
+  'oblique-crunches': [1, 1, 2, 1, 1, 1],
+  'oblique-crunches-on-the-floor': [1, 1, 2, 1, 1, 1],
+  'reverse-crunch': [1, 2, 1, 1, 1, 1],
+  'rope-crunch': [2, 1, 2, 1, 1, 1],
+  'seated-flat-bench-leg-pull-in': [1, 2, 2, 1, 1, 1],
+  'seated-leg-tucks': [1, 2, 2, 1, 1, 1],
+  'side-jackknife': [1, 2, 2, 1, 1, 1],
+  'standing-rope-crunch': [1, 1, 2, 1, 1, 1],
+  'tuck-crunch': [1, 1, 2, 1, 1, 1],
+
+  // LATERAL_RAISE
+  'cable-lateral-raise': [1, 1, 1, 2, 1, 1],
+  'dumbbell-lateral-raise': [1, 1, 1, 2, 1, 1],
+  'machine-lateral-raise': [1, 1, 1, 2, 1, 1],
+  'bent-over-low-pulley-side-lateral': [1, 1, 2, 2, 1, 1],
+  'cable-seated-lateral-raise': [1, 1, 1, 2, 1, 1],
+  'lying-one-arm-lateral-raise': [1, 1, 1, 2, 1, 1],
+  'one-arm-incline-lateral-raise': [1, 1, 1, 2, 1, 1],
+  'one-arm-side-laterals': [1, 1, 1, 2, 1, 1],
+  'seated-side-lateral-raise': [1, 1, 1, 2, 1, 1],
+  'side-lateral-raise': [1, 1, 1, 2, 1, 1],
+  'side-laterals-to-front-raise': [1, 1, 1, 3, 1, 1],
+
+  // REAR_DELT
+  'cable-face-pull': [1, 1, 1, 2, 2, 1],
+  'reverse-pec-deck': [1, 1, 1, 2, 1, 1],
+  'barbell-rear-delt-row': [1, 2, 3, 2, 2, 1],
+  'bent-over-dumbbell-rear-delt-raise-with-head-on-bench': [1, 1, 2, 2, 1, 1],
+  'cable-rear-delt-fly': [1, 1, 1, 2, 1, 1],
+  'dumbbell-lying-one-arm-rear-lateral-raise': [1, 1, 1, 2, 1, 1],
+  'dumbbell-lying-rear-lateral-raise': [1, 1, 1, 2, 1, 1],
+  'face-pull': [1, 1, 1, 2, 2, 1],
+  'lying-rear-delt-raise': [1, 1, 1, 2, 1, 1],
+  'reverse-flyes': [1, 1, 1, 2, 1, 1],
+  'reverse-flyes-with-external-rotation': [1, 1, 1, 3, 1, 1],
+  'seated-bent-over-rear-delt-raise': [1, 1, 2, 2, 1, 1],
+
+  // CURL
+  'barbell-curl': [1, 1, 2, 1, 3, 3],
+  'cable-biceps-curl': [1, 1, 1, 1, 2, 2],
+  'dumbbell-biceps-curl': [1, 1, 1, 1, 2, 1],
+  'close-grip-ez-bar-curl': [1, 1, 2, 1, 2, 2],
+  'close-grip-standing-barbell-curl': [1, 1, 2, 1, 3, 3],
+  'dumbbell-alternate-bicep-curl': [1, 1, 1, 1, 2, 1],
+  'dumbbell-bicep-curl': [1, 1, 1, 1, 2, 1],
+  'ez-bar-curl': [1, 1, 2, 1, 2, 2],
+  'high-cable-curls': [1, 1, 1, 2, 2, 2],
+  'lying-cable-curl': [1, 1, 1, 1, 2, 2],
+  'lying-close-grip-bar-curl-on-high-pulley': [1, 1, 1, 2, 2, 2],
+  'lying-high-bench-barbell-curl': [1, 1, 1, 1, 3, 3],
+  'lying-supine-dumbbell-curl': [1, 1, 1, 2, 2, 1],
+  'machine-bicep-curl': [1, 1, 1, 1, 2, 2],
+  'overhead-cable-curl': [1, 1, 1, 2, 2, 2],
+  'reverse-barbell-curl': [1, 1, 2, 1, 3, 3],
+  'reverse-cable-curl': [1, 1, 1, 1, 3, 3],
+  'seated-dumbbell-curl': [1, 1, 1, 1, 2, 1],
+  'seated-dumbbell-inner-biceps-curl': [1, 1, 1, 1, 2, 1],
+  'standing-biceps-cable-curl': [1, 1, 1, 1, 2, 2],
+  'standing-inner-biceps-curl': [1, 1, 1, 1, 2, 1],
+  'standing-one-arm-cable-curl': [1, 1, 1, 1, 2, 1],
+  'wide-grip-standing-barbell-curl': [1, 1, 2, 1, 3, 3],
+  'zottman-curl': [1, 1, 1, 1, 3, 2],
+
+  // CURL_STRETCH
+  'incline-dumbbell-curl': [1, 1, 1, 2, 2, 1],
+  'preacher-curl': [1, 1, 1, 1, 3, 2],
+  'alternate-incline-dumbbell-curl': [1, 1, 1, 2, 2, 1],
+  'barbell-curls-lying-against-an-incline': [1, 1, 1, 1, 3, 3],
+  'cable-preacher-curl': [1, 1, 1, 1, 3, 2],
+  'concentration-curls': [1, 1, 1, 1, 2, 1],
+  'drag-curl': [1, 1, 2, 2, 2, 3],
+  'dumbbell-prone-incline-curl': [1, 1, 1, 1, 2, 1],
+  'flexor-incline-dumbbell-curls': [1, 1, 1, 2, 2, 1],
+  'incline-inner-biceps-curl': [1, 1, 1, 2, 2, 1],
+  'machine-preacher-curls': [1, 1, 1, 1, 3, 2],
+  'one-arm-dumbbell-preacher-curl': [1, 1, 1, 1, 3, 1],
+  'reverse-barbell-preacher-curls': [1, 1, 1, 1, 3, 3],
+  'seated-close-grip-concentration-barbell-curl': [1, 1, 1, 1, 3, 3],
+  'spider-curl': [1, 1, 1, 1, 3, 2],
+  'standing-concentration-curl': [1, 1, 2, 1, 2, 1],
+  'standing-one-arm-dumbbell-curl-over-incline-bench': [1, 1, 1, 1, 3, 1],
+  'two-arm-dumbbell-preacher-curl': [1, 1, 1, 1, 3, 1],
+  'zottman-preacher-curl': [1, 1, 1, 1, 3, 2],
+
+  // TRICEPS_PRESS
+  'cable-triceps-pushdown': [1, 1, 1, 1, 2, 1],
+  'machine-triceps-press': [1, 1, 1, 2, 2, 1],
+  'bench-dips': [1, 1, 1, 3, 3, 3],
+  'cable-incline-triceps-extension': [1, 1, 1, 2, 2, 2],
+  'cable-one-arm-tricep-extension': [1, 1, 1, 1, 2, 1],
+  'close-grip-barbell-bench-press': [1, 1, 1, 2, 3, 2],
+  'close-grip-dumbbell-press': [1, 1, 1, 2, 2, 1],
+  'close-grip-ez-bar-press': [1, 1, 1, 2, 3, 2],
+  'close-grip-push-up-off-of-a-dumbbell': [1, 1, 1, 2, 3, 2],
+  'dip-machine': [1, 1, 1, 2, 2, 1],
+  'dips-triceps-version': [1, 1, 1, 3, 3, 2],
+  'dumbbell-one-arm-triceps-extension': [1, 1, 1, 2, 3, 1],
+  'dumbbell-tricep-extension-pronated-grip': [1, 1, 1, 1, 3, 1],
+  'incline-barbell-triceps-extension': [1, 1, 1, 2, 3, 2],
+  'incline-push-up-close-grip': [1, 1, 1, 2, 3, 3],
+  'kneeling-cable-triceps-extension': [2, 1, 1, 2, 2, 2],
+  'low-cable-triceps-extension': [1, 1, 1, 1, 2, 1],
+  'machine-triceps-extension': [1, 1, 1, 1, 2, 1],
+  'one-arm-pronated-dumbbell-triceps-extension': [1, 1, 1, 1, 3, 1],
+  'one-arm-supinated-dumbbell-triceps-extension': [1, 1, 1, 1, 3, 1],
+  'reverse-grip-triceps-pushdown': [1, 1, 1, 1, 2, 3],
+  'seated-bent-over-one-arm-dumbbell-triceps-extension': [1, 1, 2, 1, 2, 1],
+  'seated-bent-over-two-arm-dumbbell-triceps-extension': [1, 1, 2, 1, 2, 1],
+  'seated-triceps-press': [1, 1, 1, 2, 3, 2],
+  'standing-bent-over-one-arm-dumbbell-triceps-extension': [1, 1, 2, 1, 2, 1],
+  'standing-bent-over-two-arm-dumbbell-triceps-extension': [1, 1, 2, 1, 2, 1],
+  'standing-dumbbell-triceps-extension': [1, 1, 1, 2, 3, 2],
+  'standing-low-pulley-one-arm-triceps-extension': [1, 1, 1, 2, 2, 1],
+  'standing-one-arm-dumbbell-triceps-extension': [1, 1, 1, 2, 3, 1],
+  'tricep-dumbbell-kickback': [1, 1, 2, 1, 2, 1],
+  'triceps-pushdown': [1, 1, 1, 1, 2, 2],
+  'triceps-pushdown-rope-attachment': [1, 1, 1, 1, 2, 1],
+  'triceps-pushdown-v-bar-attachment': [1, 1, 1, 1, 2, 2],
+
+  // TRICEPS_STRETCH
+  'dumbbell-overhead-triceps-extension': [1, 1, 1, 2, 3, 2],
+  'ez-bar-skullcrusher': [1, 1, 1, 1, 3, 2],
+  'overhead-cable-triceps-extension': [1, 1, 1, 2, 2, 1],
+  'cable-lying-triceps-extension': [1, 1, 1, 1, 2, 2],
+  'cable-rope-overhead-triceps-extension': [1, 1, 1, 2, 2, 1],
+  'decline-close-grip-bench-to-skull-crusher': [1, 1, 1, 2, 3, 2],
+  'decline-dumbbell-triceps-extension': [1, 1, 1, 1, 3, 1],
+  'decline-ez-bar-triceps-extension': [1, 1, 1, 1, 3, 2],
+  'lying-close-grip-barbell-triceps-extension-behind-the-head': [1, 1, 1, 2, 3, 2],
+  'lying-close-grip-barbell-triceps-press-to-chin': [1, 1, 1, 1, 3, 3],
+  'lying-dumbbell-tricep-extension': [1, 1, 1, 1, 3, 1],
+  'lying-triceps-press': [1, 1, 1, 1, 3, 2],
+  'standing-overhead-barbell-triceps-extension': [1, 1, 2, 2, 3, 3],
+  'triceps-overhead-extension-with-rope': [1, 1, 1, 2, 2, 1],
 }
 
 export const SCORED_SLUGS: readonly string[] = Object.keys(SCORES)
