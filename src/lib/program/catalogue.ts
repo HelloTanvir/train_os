@@ -26,13 +26,13 @@ export interface CatalogueExercise {
   isUnilateral: boolean
   isStretchBiased: boolean
   source: ExerciseSource
+  /** The reps the lift is usually trained in, which is not always what a slot asks for. */
+  defaultRepLow: number
+  defaultRepHigh: number
 }
 
 /**
  * A catalogue entry as a joint-pain swap needs it. Kept apart from CatalogueExercise because
  * the whole catalogue is sent to the browser for the rebuild preview, which reads none of this.
  */
-export interface SwapCandidate extends CatalogueExercise, JointLoads {
-  defaultRepLow: number
-  defaultRepHigh: number
-}
+export type SwapCandidate = CatalogueExercise & JointLoads

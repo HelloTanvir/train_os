@@ -237,6 +237,10 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
   })
 
   it('finds no swap for the back extension, and leaves the block alone', async () => {
+    // Nothing else fits a bodyweight-only hinge, and no hinge is gentler.
+    await giveUserAProgram(caller.id, { availableEquipment: ['BODYWEIGHT'] })
+    expect(await anchorSlugs(3)).toEqual(['back-extension'])
+
     const before = await activeProgram()
     const swap = await findJointPainSwap(caller.id, await position(3))
     expect(swap?.anchors.UNSURE.map(({ to }) => to)).toEqual([null])

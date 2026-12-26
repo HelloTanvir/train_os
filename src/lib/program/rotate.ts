@@ -50,7 +50,13 @@ export function swapAccessories(
     ...day,
     slots: day.slots.map((slot) => {
       if (slot.role === 'ANCHOR') return { ...slot }
-      const replacement = selectForPattern(slot.exercise.movementPattern, catalogue, state, options)
+      const replacement = selectForPattern(
+        slot.exercise.movementPattern,
+        catalogue,
+        state,
+        options,
+        slot.role,
+      )
       return { ...slot, exercise: replacement ?? slot.exercise }
     }),
   }))

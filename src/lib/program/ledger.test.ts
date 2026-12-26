@@ -27,6 +27,8 @@ function slot(
       isUnilateral: false,
       isStretchBiased: false,
       source: 'CORE' as const,
+      defaultRepLow: 8,
+      defaultRepHigh: 12,
       ...exercise,
     },
   }

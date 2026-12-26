@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { selectionOptions } from '@test/fixtures/catalogue'
+import type { SlotRole } from '@/lib/validation/domain'
 import type { CatalogueExercise } from './catalogue'
 import { newSelectionState, selectForPattern, type SelectionOptions } from './select'
 
@@ -17,6 +18,8 @@ function row(slug: string, overrides: Partial<CatalogueExercise> = {}): Catalogu
     isUnilateral: false,
     isStretchBiased: false,
     source: 'CORE',
+    defaultRepLow: 6,
+    defaultRepHigh: 12,
     ...overrides,
   }
 }
@@ -28,13 +31,17 @@ function pick(
   catalogue: readonly CatalogueExercise[],
   options: Partial<SelectionOptions> = {},
   used: readonly string[] = [],
+  role: SlotRole = 'SECONDARY',
 ) {
   const state = newSelectionState()
   for (const id of used) state.used.add(id)
-  return selectForPattern('VERTICAL_PRESS', catalogue, state, {
-    ...selectionOptions(),
-    ...options,
-  })?.slug
+  return selectForPattern(
+    'VERTICAL_PRESS',
+    catalogue,
+    state,
+    { ...selectionOptions(), ...options },
+    role,
+  )?.slug
 }
 
 describe('choosing between a curated lift and an imported one', () => {
@@ -78,5 +85,53 @@ describe('choosing between a curated lift and an imported one', () => {
     const cheaper = { ...imported, fatigueCost: 1 }
     expect(pick([cheaper, curated], { preferLowFatigue: true })).toBe('anti-gravity-press')
     expect(pick([cheaper, curated])).toBe('seated-press')
+  })
+})
+
+describe('choosing an anchor', () => {
+  const highRep = row('a-press', { defaultRepLow: 10, defaultRepHigh: 15 })
+  const offTarget = row('b-press', { primaryMuscle: 'CHEST' })
+  const suited = row('z-press')
+  const anchor = (
+    catalogue: readonly CatalogueExercise[],
+    options: Partial<SelectionOptions> = {},
+    used: readonly string[] = [],
+  ) => pick(catalogue, options, used, 'ANCHOR')
+
+  it('takes a lift trained in the anchor reps, and only for an anchor', () => {
+    expect(anchor([highRep, suited])).toBe('z-press')
+    expect(pick([highRep, suited])).toBe('a-press')
+  })
+
+  it('takes a lift that trains the target muscle, and only for an anchor', () => {
+    expect(anchor([offTarget, suited])).toBe('z-press')
+    expect(pick([offTarget, suited])).toBe('b-press')
+  })
+
+  it('puts the reps before the target muscle', () => {
+    expect(anchor([highRep, offTarget])).toBe('b-press')
+  })
+
+  it('takes the closest rep range when nothing else separates them', () => {
+    const closest = row('zz-press', { defaultRepLow: 5, defaultRepHigh: 8 })
+    expect(anchor([suited, closest])).toBe('zz-press')
+    expect(anchor([suited, { ...closest, source: 'IMPORTED' }])).toBe('z-press')
+    expect(anchor([suited, { ...closest, fatigueCost: 3 }], { preferLowFatigue: true })).toBe(
+      'z-press',
+    )
+  })
+
+  it('suits the anchor before it looks for a stretched, cheap or unused lift', () => {
+    const tempting = { ...highRep, isStretchBiased: true, fatigueCost: 1 }
+    expect(anchor([tempting, suited], { preferLowFatigue: true }, [suited.id])).toBe('z-press')
+  })
+
+  it('takes a lift in other reps before one that hurt', () => {
+    expect(anchor([highRep, suited], { painfulIds: new Set([suited.id]) })).toBe('a-press')
+  })
+
+  it('takes what there is when nothing suits', () => {
+    expect(anchor([highRep])).toBe('a-press')
+    expect(anchor([offTarget])).toBe('b-press')
   })
 })
