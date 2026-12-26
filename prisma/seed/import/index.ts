@@ -131,6 +131,10 @@ function mapExercise(entry: SourceExercise, equipment: Equipment): ImportedExerc
   const secondaryMuscles = normaliseMuscles(entry.secondaryMuscles).filter(
     (muscle) => muscle !== primaryMuscle,
   )
+  // A deadlift moved off the quads still works them, unlike a delt head that was mislabelled.
+  if (pattern === 'HINGE' && primaries[0] === 'QUADS' && primaryMuscle !== 'QUADS') {
+    secondaryMuscles.push('QUADS')
+  }
   const repRange = inferRepRange(entry.mechanic)
 
   return {

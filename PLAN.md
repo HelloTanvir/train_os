@@ -610,3 +610,12 @@ with bodyweight only, it stays at its own reps. Saved programs are untouched.
 
 Accepted for now: with machines but no free weights the hinge becomes a reverse hyperextension,
 which many gyms lack, because the import tags the machine and cable deadlifts as quad lifts.
+
+### 2026-12-26 — The machine and cable deadlifts train the hamstrings
+
+This replaces what the previous entry accepted for now. The import now moves those two lifts from
+quads to hamstrings and keeps quads as a secondary muscle, so gyms with machines but no free weights
+get a deadlift as their hinge anchor instead of a reverse hyperextension. The muscle a deadlift
+trains most is a judgement; the rest of the engine already models a hinge as hamstrings first. Other
+quad-labelled hinges, such as the trap-bar deadlift, keep the dataset's label. An existing database
+needs `npm run db:seed` to pick this up, and an admin's own edit to either lift still wins.

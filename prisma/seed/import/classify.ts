@@ -246,6 +246,10 @@ export function inferRepRange(mechanic: 'isolation' | 'compound' | null): {
  * Lateral Raise' matches the lateral-raise name rule and used to have its rear delts
  * overwritten with side delts, so the ledger credited three sets to a muscle the movement
  * barely trains while the one it does train went uncounted.
+ *
+ * The machine and cable deadlifts arrive labelled quads, so they could not fill a hinge slot
+ * for the hamstrings it is there for. Only those two are corrected, not every quad-labelled
+ * hinge: how much a trap-bar deadlift favours the quads depends on how it is done.
  */
 export function refinePrimaryMuscle(
   primary: Muscle | undefined,
@@ -256,6 +260,10 @@ export function refinePrimaryMuscle(
 
   if (pattern === 'LATERAL_RAISE') {
     return /rear|bent[- ]?over|reverse|lying/i.test(name) ? 'REAR_DELT' : 'SIDE_DELT'
+  }
+
+  if (pattern === 'HINGE' && primary === 'QUADS' && /^(cable|leverage) deadlift/i.test(name)) {
+    return 'HAMSTRINGS'
   }
 
   return primary ?? null

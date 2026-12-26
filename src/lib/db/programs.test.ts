@@ -130,16 +130,20 @@ describe.skipIf(!hasDatabase).sequential('what the engine is allowed to see', ()
     expect(imported.length).toBeLessThan(chosen.length / 4)
   })
 
-  it('leads the default hinge day with a Romanian deadlift, over the imported hinges too', async () => {
+  it.each([
+    [DEFAULT_CONSTRAINTS.availableEquipment, 'romanian-deadlift'],
+    [['MACHINE' as const], 'leverage-deadlift'],
+    [['MACHINE' as const, 'CABLE' as const], 'cable-deadlifts'],
+  ])('leads the hinge day with a deadlift: %o', async (availableEquipment, slug) => {
     const { days } = generateProgram({
-      constraints: DEFAULT_CONSTRAINTS,
+      constraints: { ...DEFAULT_CONSTRAINTS, availableEquipment },
       catalogue: await getProgrammableCatalogue(),
       budgets: await getMuscleBudgets(),
     })
     const hinge = days
       .flatMap((day) => day.slots)
       .find((slot) => slot.role === 'ANCHOR' && slot.exercise.movementPattern === 'HINGE')
-    expect(hinge?.exercise.slug).toBe('romanian-deadlift')
+    expect(hinge?.exercise.slug).toBe(slug)
   })
 
   it('reads the budgets an admin has set rather than the built-in defaults', async () => {
