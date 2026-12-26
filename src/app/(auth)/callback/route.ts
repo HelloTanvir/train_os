@@ -1,16 +1,20 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { createSupabaseWriterClient } from '@/lib/auth/supabase-server'
 import { provisionUser } from '@/lib/db/users'
+import { clientEnv } from '@/lib/env/client'
 import { serverEnv } from '@/lib/env/server'
 
 /**
  * Where Google sends the user back to. Exchanges the one-time code for a session, makes
  * sure the application row exists, and turns a blocked account away before it ever sees
  * the app.
+ *
+ * Redirects use the configured site address. Behind a reverse proxy the request's own origin is
+ * the address the server listens on, such as localhost:3000, which the browser cannot open.
  */
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl
-  const code = searchParams.get('code')
+  const code = request.nextUrl.searchParams.get('code')
+  const origin = clientEnv().NEXT_PUBLIC_SITE_URL
 
   if (!code) {
     return NextResponse.redirect(new URL('/sign-in?reason=callback', origin))
