@@ -1,0 +1,69 @@
+# Ledger on top of Supabase's own docker-compose.yml. deploy/ledger.sh puts the two together.
+#
+# Supabase services Ledger never calls sit behind a profile, so they never start. Ports are
+# bound to this machine only: Docker publishes past most firewalls, and Tailscale is the way in.
+services:
+  ledger:
+    image: ledger
+    build:
+      context: ${LEDGER_REPO}
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_PUBLIC_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL}
+    init: true
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+    environment:
+      # Straight to Postgres: one long-running server does not need the pooler.
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      SUPABASE_INTERNAL_URL: http://api-gw:8000
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL}
+    ports:
+      - 127.0.0.1:3000:3000
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/sign-in').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  api-gw:
+    ports: !override
+      - 127.0.0.1:8000:8000
+
+  storage:
+    depends_on: !override
+      db:
+        condition: service_healthy
+    environment:
+      ENABLE_IMAGE_TRANSFORMATION: 'false'
+    # A named volume, because file metadata does not survive a folder mount on macOS.
+    volumes:
+      - storage-data:/var/lib/storage
+
+  studio:
+    profiles: [unused]
+  meta:
+    profiles: [unused]
+  rest:
+    profiles: [unused]
+  functions:
+    profiles: [unused]
+  imgproxy:
+    profiles: [unused]
+  supavisor:
+    profiles: [unused]
+
+volumes:
+  storage-data:

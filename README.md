@@ -56,6 +56,8 @@ The short version: create a project, put its two connection strings and three AP
 `.env`, `npm run db:deploy`, `npm run db:seed`, create a **public** Storage bucket named
 `exercise-media`, enable the Google provider, and sign in once with `SUPER_ADMIN_EMAIL`.
 
+To run all of it on a machine of your own instead, see [Self-hosting](SETUP.md#self-hosting).
+
 ---
 
 ## How it is put together

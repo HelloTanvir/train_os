@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { type NextRequest, NextResponse } from 'next/server'
 import { routeKind } from '@/lib/auth/routes'
+import { supabaseFetch } from '@/lib/auth/supabase-fetch'
 import { findUserStatus } from '@/lib/db/users'
 import { clientEnv } from '@/lib/env/client'
 
@@ -31,6 +32,7 @@ export async function proxy(request: NextRequest) {
     clientEnv().NEXT_PUBLIC_SUPABASE_URL,
     clientEnv().NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
+      global: { fetch: supabaseFetch },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet, headers) => {
