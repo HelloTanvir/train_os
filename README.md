@@ -163,11 +163,12 @@ reaches the top of the rep range at the target effort, the load goes up and the 
 
 **Autoregulation.** Four taps after a session become a set-count change for the muscles trained
 that day, clamped to ±2. Joint pain _overrides_ rather than outweighs: volume holds, and real pain
-asks one more question, where. Anchors that ask little of that joint stay. The rest are swapped
-for the lift that asks least of it, for the same muscle, in the slot's reps and no more tiring;
-failing that they step down one level of fatigue cost, never to a lift that asks more of the
-joint. "Not sure" uses fatigue alone. An anchor with nothing gentler stays, and the finish sheet
-says so. Joint loads are coaching judgement held in `prisma/seed/content/joint-load.ts`, not
+asks two more questions: where, and which lift. A lift that is named, anchor or accessory, is
+swapped for the one that asks least of that joint, for the same muscle, in the slot's reps and no
+more tiring; failing that it steps down one level of fatigue cost, never to a lift that asks more
+of the joint. The other lifts stay. If the user is not sure which lift hurt, only the anchors that
+load the joint are swapped, and if they are not sure of the joint, fatigue alone decides. A lift
+with nothing gentler stays, and the finish sheet says so. Joint loads are coaching judgement held in `prisma/seed/content/joint-load.ts`, not
 measurements, so a swap should ask less of a joint and is not a promise that it is safe for it. A
 rule that merely weighs pain heavily will eventually find a combination of answers that outvotes it.
 

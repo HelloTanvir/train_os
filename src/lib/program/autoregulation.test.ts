@@ -48,11 +48,11 @@ describe('autoregulate', () => {
 })
 
 describe('joint pain', () => {
-  it('holds volume and swaps the anchor', () => {
+  it('holds volume and swaps the lifts that hurt', () => {
     expect(feedback({ jointPain: 2 })).toMatchObject({
       setDelta: 0,
       volumeHeld: true,
-      swapAnchor: true,
+      swapLifts: true,
       reasons: ['joint pain'],
     })
   })
@@ -64,7 +64,7 @@ describe('joint pain', () => {
   })
 
   it('does nothing special for a little joint discomfort', () => {
-    expect(feedback({ jointPain: 1 })).toMatchObject({ volumeHeld: false, swapAnchor: false })
+    expect(feedback({ jointPain: 1 })).toMatchObject({ volumeHeld: false, swapLifts: false })
   })
 })
 
@@ -80,19 +80,28 @@ describe('describeVerdict', () => {
   })
 
   describe('joint pain', () => {
-    const pain = (anchorSwaps: Parameters<typeof describeVerdict>[3], joint: Joint | null = null) =>
-      describeVerdict(feedback({ jointPain: 2 }), ['BACK'], 'Upper A', anchorSwaps, joint)
+    const pain = (swaps: Parameters<typeof describeVerdict>[3], joint: Joint | null = null) =>
+      describeVerdict(feedback({ jointPain: 2 }), ['BACK'], 'Upper A', swaps, joint)
 
     it('names the swap that will happen', () => {
       expect(
-        pain([{ from: 'Barbell row', to: 'Chest-supported row', outcome: 'LESS_TIRING' }]),
+        pain([
+          {
+            exerciseId: 'a',
+            from: 'Barbell row',
+            to: 'Chest-supported row',
+            outcome: 'LESS_TIRING',
+          },
+        ]),
       ).toBe(
         'Volume holds next Upper A. Barbell row is swapped for Chest-supported row. Joint pain is a stop sign.',
       )
     })
 
     it('promises no swap when nothing gentler exists', () => {
-      const text = pain([{ from: 'Back extension', to: null, outcome: 'NOTHING_GENTLER' }])
+      const text = pain([
+        { exerciseId: 'a', from: 'Back extension', to: null, outcome: 'NOTHING_GENTLER' },
+      ])
       expect(text).toBe(
         'Volume holds next Upper A. Back extension stays, because your equipment has no gentler lift for the same muscle at these reps. Joint pain is a stop sign, so skip it if it still hurts.',
       )
@@ -100,8 +109,8 @@ describe('describeVerdict', () => {
 
     it('tells the two apart when only one anchor can be swapped', () => {
       const text = pain([
-        { from: 'Barbell row', to: 'Chest-supported row', outcome: 'LESS_TIRING' },
-        { from: 'Machine press', to: null, outcome: 'NOTHING_GENTLER' },
+        { exerciseId: 'a', from: 'Barbell row', to: 'Chest-supported row', outcome: 'LESS_TIRING' },
+        { exerciseId: 'a', from: 'Machine press', to: null, outcome: 'NOTHING_GENTLER' },
       ])
       expect(text).toContain('Barbell row is swapped for Chest-supported row.')
       expect(text).toContain('Machine press stays')
@@ -110,8 +119,13 @@ describe('describeVerdict', () => {
     it('names the joint when a swap is meant to spare it, and why another lift stays', () => {
       const text = pain(
         [
-          { from: 'Barbell bench press', to: 'Flat dumbbell press', outcome: 'SPARES_JOINT' },
-          { from: 'Barbell row', to: null, outcome: 'NOT_INVOLVED' },
+          {
+            exerciseId: 'a',
+            from: 'Barbell bench press',
+            to: 'Flat dumbbell press',
+            outcome: 'SPARES_JOINT',
+          },
+          { exerciseId: 'a', from: 'Barbell row', to: null, outcome: 'NOT_INVOLVED' },
         ],
         'SHOULDER',
       )
@@ -122,14 +136,24 @@ describe('describeVerdict', () => {
 
     it('makes no claim about the joint when only fatigue chose the swap', () => {
       const text = pain(
-        [{ from: 'Barbell row', to: 'Chest-supported row', outcome: 'LESS_TIRING' }],
+        [
+          {
+            exerciseId: 'a',
+            from: 'Barbell row',
+            to: 'Chest-supported row',
+            outcome: 'LESS_TIRING',
+          },
+        ],
         'ELBOW',
       )
       expect(text).not.toContain('elbow')
     })
 
     it('says so when none of the main lifts load the joint', () => {
-      const text = pain([{ from: 'Barbell row', to: null, outcome: 'NOT_INVOLVED' }], 'LOWER_BACK')
+      const text = pain(
+        [{ exerciseId: 'a', from: 'Barbell row', to: null, outcome: 'NOT_INVOLVED' }],
+        'LOWER_BACK',
+      )
       expect(text).toContain('None of its main lifts ask much of your lower back')
       expect(text).toContain('leave out whatever hurt')
     })

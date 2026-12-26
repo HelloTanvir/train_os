@@ -24,7 +24,7 @@ import {
   type SessionFeedbackInput,
   type SetLogInput,
 } from '@/lib/validation/session'
-import { findJointPainSwap, swapDayAnchors } from './anchor-swap'
+import { findJointPainSwap, swapPainfulLifts } from './joint-pain-swap'
 
 export interface SessionActionResult {
   error: string | null
@@ -91,8 +91,8 @@ export async function abandonSessionAction(sessionId: string): Promise<void> {
  *
  * The adjustment is written against the *next* occurrence of this day, per muscle, because
  * that is what §7.9's output is. Joint pain is handled separately and first: volume holds
- * and the anchors that load the painful joint are replaced with gentler lifts where one exists,
- * which is what the verdict sheet told the user was about to happen.
+ * and the lifts that hurt are replaced with gentler ones where they exist, which is what the
+ * verdict sheet told the user was about to happen.
  */
 export async function finishSessionAction(
   sessionId: string,
@@ -120,6 +120,12 @@ export async function finishSessionAction(
   })
   if (!session) return { error: 'That session does not belong to you.' }
 
+  const exerciseIds = session.programDay.slots.map((slot) => slot.exercise.id)
+  const painfulIds = parsed.data.painfulExerciseIds ?? []
+  if (!painfulIds.every((id) => exerciseIds.includes(id))) {
+    return { error: 'That lift is not part of this session.' }
+  }
+
   const verdict = autoregulate(parsed.data)
 
   const adjustments =
@@ -136,14 +142,16 @@ export async function finishSessionAction(
   await finishSession(user.id, sessionId, parsed.data, adjustments)
 
   if (verdict.volumeHeld) {
-    const { dayIndex, program, slots } = session.programDay
+    const { dayIndex, program } = session.programDay
     const swap = await findJointPainSwap(user.id, {
       rootProgramId: program.rootProgramId ?? program.id,
       dayIndex,
       weekIndex: session.weekIndex,
-      exerciseIds: slots.map((slot) => slot.exercise.id),
+      exerciseIds,
     })
-    if (swap) await swapDayAnchors(user.id, swap, parsed.data.painfulJoint ?? null)
+    if (swap) {
+      await swapPainfulLifts(user.id, swap, parsed.data.painfulJoint ?? null, painfulIds)
+    }
   }
 
   refresh()

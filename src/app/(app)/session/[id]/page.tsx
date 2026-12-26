@@ -3,13 +3,14 @@ import { notFound, redirect } from 'next/navigation'
 import { SessionScreen, type SessionSlotView } from '@/components/session/session-screen'
 import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
+import { JOINT_LOAD_SELECT } from '@/lib/db/programs'
 import { getPersonalBests, getPreviousPerformance, getVolumeAdjustments } from '@/lib/db/sessions'
-import type { AnchorSwap } from '@/lib/program/adjust'
-import type { NamedAnchorSwap } from '@/lib/program/autoregulation'
+import type { JointPainPlan, LiftSwap } from '@/lib/program/adjust'
+import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import { effectiveDay } from '@/lib/program/effective'
 import { progressExercise, weekPrescription } from '@/lib/program/progression'
 import { humanise } from '@/lib/format'
-import { findJointPainSwap } from '@/lib/session/anchor-swap'
+import { findJointPainSwap } from '@/lib/session/joint-pain-swap'
 import { exerciseGuideContentSchema } from '@/lib/validation/guide'
 import {
   BUDGETED_MUSCLES,
@@ -55,6 +56,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
                   equipment: true,
                   secondaryMuscles: true,
                   movementPattern: true,
+                  ...JOINT_LOAD_SELECT,
                   guide: { select: { steps: true, cues: true, commonMistakes: true } },
                 },
               },
@@ -186,26 +188,43 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       rirLabel={weekPrescription(session.weekIndex).label}
       slots={slots}
       muscles={muscles}
-      anchorSwaps={jointPainSwap && namedSwaps(jointPainSwap.anchors)}
+      lifts={session.programDay.slots.map(({ exercise }) => ({
+        id: exercise.id,
+        name: exercise.name,
+        kneeLoad: exercise.kneeLoad,
+        hipLoad: exercise.hipLoad,
+        lowerBackLoad: exercise.lowerBackLoad,
+        shoulderLoad: exercise.shoulderLoad,
+        elbowLoad: exercise.elbowLoad,
+        wristLoad: exercise.wristLoad,
+      }))}
+      jointPainPlans={jointPainSwap && summarisePlans(jointPainSwap.plans)}
       unit={user.unitPreference}
     />
   )
 }
 
 /** The browser needs names and outcomes, not two whole exercises per joint. */
-function namedSwaps(
-  anchors: Record<JointAnswer, AnchorSwap[]>,
-): Record<JointAnswer, NamedAnchorSwap[]> {
+function summarisePlans(
+  plans: Record<JointAnswer, JointPainPlan>,
+): Record<JointAnswer, JointPainPlan<LiftSwapSummary>> {
+  const summarise = (swaps: readonly LiftSwap[]): LiftSwapSummary[] =>
+    swaps.map(({ from, to, outcome }) => ({
+      exerciseId: from.id,
+      from: from.name,
+      to: to?.name ?? null,
+      outcome,
+    }))
+
   return Object.fromEntries(
     JOINT_ANSWERS.map((answer) => [
       answer,
-      anchors[answer].map(({ from, to, outcome }) => ({
-        from: from.name,
-        to: to?.name ?? null,
-        outcome,
-      })),
+      {
+        named: summarise(plans[answer].named),
+        guessed: summarise(plans[answer].guessed),
+      },
     ]),
-  ) as Record<JointAnswer, NamedAnchorSwap[]>
+  ) as Record<JointAnswer, JointPainPlan<LiftSwapSummary>>
 }
 
 /** One cue, shown inline above the grid — the rest live behind the exercise's own page. */

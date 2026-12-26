@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { chooseGentlerLift } from '@/lib/program/adjust'
-import { SPLIT_BY_DAYS, dayTemplate } from '@/lib/program/templates'
+import { ROLE_PRESCRIPTION } from '@/lib/program/patterns'
 import { JOINT_LOAD_FIELD, jointSchema, PROGRAMMABLE_EQUIPMENT } from '@/lib/validation/domain'
 import { importExercises } from '../import'
 import { jointLoadsFor, SCORED_SLUGS } from './joint-load'
@@ -10,19 +10,11 @@ const core = await loadCoreExercises()
 const { exercises: imported } = importExercises(core)
 const programmable = [...core, ...imported.filter((exercise) => exercise.isProgrammable)]
 
-const anchorPatterns = new Set(
-  Object.values(SPLIT_BY_DAYS)
-    .flatMap((split) => split.days)
-    .flatMap((key) => dayTemplate(key).slots)
-    .filter((slot) => slot.role === 'ANCHOR')
-    .map((slot) => slot.pattern),
-)
+const isAnchorSlot = (slot: { repRangeLow: number }) =>
+  slot.repRangeLow === ROLE_PRESCRIPTION.ANCHOR.repLow
 
 describe('joint loads', () => {
   const slugs = programmable.map((exercise) => exercise.slug)
-  const canBeAnchor = programmable
-    .filter((exercise) => exercise.movementPattern && anchorPatterns.has(exercise.movementPattern))
-    .map((exercise) => exercise.slug)
 
   it('scores every lift the engine can choose', () => {
     const scored = new Set(SCORED_SLUGS)
@@ -35,7 +27,7 @@ describe('joint loads', () => {
   })
 
   /** Over the whole library, because the engine's own tests see only the hand-written lifts. */
-  it('never leads a swap to a lift that asks more of the joint, or to a flye', () => {
+  it('never leads a swap to a lift that asks more of the joint, or an anchor to a flye', () => {
     const catalogue = programmable.map((exercise) => ({
       ...exercise,
       id: exercise.slug,
@@ -51,15 +43,22 @@ describe('joint loads', () => {
     const everything = new Set(PROGRAMMABLE_EQUIPMENT)
     const wrong: string[] = []
 
-    for (const exercise of catalogue.filter((entry) => canBeAnchor.includes(entry.slug))) {
+    const slots = catalogue.flatMap((exercise) =>
+      Object.values(ROLE_PRESCRIPTION).map((role) => ({
+        exercise,
+        repRangeLow: role.repLow,
+        repRangeHigh: role.repHigh,
+      })),
+    )
+    for (const slot of slots) {
+      const { exercise } = slot
       for (const joint of jointSchema.options) {
-        const slot = { exercise, repRangeLow: 5, repRangeHigh: 8 }
-        const { to } = chooseGentlerLift(slot, catalogue, everything, joint)
+        const { to } = chooseGentlerLift(slot, catalogue, everything, joint, true)
         if (!to) continue
         const field = JOINT_LOAD_FIELD[joint]
         const after = jointLoadsFor(to.slug)[field] ?? Infinity
         const before = exercise[field] ?? 0
-        if (after > before || /fly/.test(to.slug)) {
+        if (after > before || (isAnchorSlot(slot) && /fly/.test(to.slug))) {
           wrong.push(`${exercise.slug} -> ${to.slug} for ${joint}`)
         }
       }
