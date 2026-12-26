@@ -1,17 +1,28 @@
 import type { Metadata, Viewport } from 'next'
-import { Archivo, JetBrains_Mono } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 
-const archivo = Archivo({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '800'],
+/*
+ * Kept in the repository because Google Fonts now and then answers a build with addresses Turbopack
+ * cannot read, and the build fails. Each file is variable; the weights are listed one by one so that
+ * anything in between still snaps to one of them.
+ */
+const archivo = localFont({
+  src: [
+    { path: './fonts/archivo-latin.woff2', weight: '400' },
+    { path: './fonts/archivo-latin.woff2', weight: '500' },
+    { path: './fonts/archivo-latin.woff2', weight: '600' },
+    { path: './fonts/archivo-latin.woff2', weight: '800' },
+  ],
   variable: '--font-archivo',
   display: 'swap',
 })
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '700'],
+const jetbrainsMono = localFont({
+  src: [
+    { path: './fonts/jetbrains-mono-latin.woff2', weight: '400' },
+    { path: './fonts/jetbrains-mono-latin.woff2', weight: '700' },
+  ],
   variable: '--font-jetbrains-mono',
   display: 'swap',
 })

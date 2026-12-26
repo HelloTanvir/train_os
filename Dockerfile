@@ -20,10 +20,7 @@ ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
     NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 
 COPY . .
-# Tried a few times: now and then Google Fonts answers with addresses that make Turbopack fail with
-# "next/font/google queries have exactly one entry". Asking again gets the usual ones.
-RUN for attempt in 1 2 3 4 5; do npm run build && break; [ "$attempt" != 5 ] || exit 1; done \
-    && chown -R node .next
+RUN npm run build && chown -R node .next
 
 ENV NODE_ENV=production
 USER node
