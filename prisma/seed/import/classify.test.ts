@@ -84,6 +84,13 @@ describe('refinePrimaryMuscle', () => {
   it('leaves the labelling of every other pattern alone', () => {
     expect(refinePrimaryMuscle('CHEST', 'HORIZONTAL_PRESS')).toBe('CHEST')
   })
+
+  it('moves the machine and cable deadlifts to the hamstrings, and no other hinge', () => {
+    expect(refinePrimaryMuscle('QUADS', 'HINGE', 'Leverage Deadlift')).toBe('HAMSTRINGS')
+    expect(refinePrimaryMuscle('QUADS', 'HINGE', 'Cable Deadlifts')).toBe('HAMSTRINGS')
+    expect(refinePrimaryMuscle('QUADS', 'HINGE', 'Trap Bar Deadlift')).toBe('QUADS')
+    expect(refinePrimaryMuscle('GLUTES', 'HINGE', 'Pull Through')).toBe('GLUTES')
+  })
 })
 
 describe('isProgrammable', () => {

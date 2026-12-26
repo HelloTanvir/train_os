@@ -46,6 +46,12 @@ describe('the import', () => {
     expect(report.supersededByCore).toContain('Dumbbell Bench Press')
   })
 
+  it.each(['leverage-deadlift', 'cable-deadlifts'])('still credits the quads for %s', (slug) => {
+    const deadlift = exercises.find((exercise) => exercise.slug === slug)
+    expect(deadlift).toMatchObject({ primaryMuscle: 'HAMSTRINGS', isProgrammable: true })
+    expect(deadlift?.secondaryMuscles).toContain('QUADS')
+  })
+
   it('marks a vetted subset programmable and leaves the rest browsable', () => {
     expect(report.programmable).toBeGreaterThan(150)
     expect(report.programmable).toBeLessThan(report.imported / 2)
