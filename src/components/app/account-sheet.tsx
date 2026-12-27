@@ -54,7 +54,7 @@ export function AccountSheet({ email, displayName, role, unitPreference }: Accou
           )}
 
           <Link href="/settings" className={ROW} onClick={() => setOpen(false)}>
-            <span>Units</span>
+            <span>Settings</span>
             <span className={ROW_META}>{unitPreference.toLowerCase()}</span>
           </Link>
 

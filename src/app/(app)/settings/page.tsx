@@ -1,14 +1,17 @@
 import type { Metadata } from 'next'
 import { AccountSheet } from '@/components/app/account-sheet'
 import { AppHeader } from '@/components/app/app-header'
+import { RestPushToggle } from '@/components/app/rest-push-toggle'
 import { UnitForm } from '@/components/app/unit-form'
 import { Card, CardLabel } from '@/components/ledger/card'
 import { requireUser } from '@/lib/auth/guards'
+import { restPushKey } from '@/lib/session/rest-push'
 
 export const metadata: Metadata = { title: 'Settings · Ledger' }
 
 export default async function SettingsPage() {
   const user = await requireUser()
+  const publicKey = restPushKey()
 
   return (
     <>
@@ -20,6 +23,13 @@ export default async function SettingsPage() {
           <UnitForm current={user.unitPreference} />
         </div>
       </Card>
+
+      {publicKey && (
+        <Card className="mt-4">
+          <CardLabel>Rest alert on a locked phone</CardLabel>
+          <RestPushToggle publicKey={publicKey} />
+        </Card>
+      )}
     </>
   )
 }

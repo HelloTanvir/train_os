@@ -9,6 +9,9 @@ const serverEnvSchema = z.object({
   SUPER_ADMIN_EMAIL: z.email(),
   /** Self-hosting only. See lib/auth/supabase-fetch.ts. */
   SUPABASE_INTERNAL_URL: z.url().optional(),
+  /** Notifications on a locked phone. Without both, they are not offered. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
 })
 
 let cached: z.infer<typeof serverEnvSchema> | undefined

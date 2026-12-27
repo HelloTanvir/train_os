@@ -693,3 +693,17 @@ not sound it. iPhone browsers cannot vibrate either.
 
 `+30s` tapped after rest is up now counts from the tap. It used to be added to the original rest, so
 tapped more than thirty seconds late it did nothing.
+
+### 2026-12-27 — A locked phone is told by notification
+
+A web page stops when the phone locks, and browsers have no local scheduled notification, so the
+server sends a push. The page asks for it when rest starts and cancels it three seconds before the
+end if Ledger is on screen. Asking only when the page is hidden would send less, but a phone being
+locked may not get the request out, and that is the case this exists for.
+
+Nothing is stored. The browser keeps its own subscription and hands over the address with each
+rest; the server holds one waiting rest per user in memory. A table would have needed a migration,
+clean-up of dead subscriptions and handling at sign-out, to survive a restart during a rest.
+
+The cost is that it needs one long-running server, so it is off on Vercel. `web-push` signs the
+requests. The address comes from the client, so only the browser makers' push hosts are accepted.

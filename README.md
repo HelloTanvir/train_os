@@ -220,6 +220,12 @@ The screen stays on while resting, because a locked phone stops the page's timer
 over music rather than pausing it, which also means an iPhone's silent switch mutes it. The bell
 on the timer turns sound and vibration off for that phone.
 
+A locked phone can be told by notification instead, turned on in Settings for each phone. The page
+gives the server its push address when rest starts, and `src/lib/session/rest-push.ts` waits in
+memory and sends the notification unless the page cancels it, which it does when Ledger is on
+screen at the end. The address stays in the browser and nothing goes in the database. It needs
+signal, a single long-running server, and on an iPhone, Ledger opened from the home screen.
+
 Personal records compare against the all-time best rather than last session, which is what
 stops a record being awarded on the way back up from a deload.
 
