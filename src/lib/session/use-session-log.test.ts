@@ -9,7 +9,7 @@ import { deleteSet, finishSession, recordSets, startSession } from '@/lib/db/ses
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { deleteSetAction, syncSetsAction } from './actions'
 import { clearSession, readQueue } from './queue'
-import { useSessionLog } from './use-session-log'
+import { useSessionLog, type SlotInput } from './use-session-log'
 
 const hasDatabase = Boolean(process.env.DATABASE_URL)
 
@@ -67,15 +67,19 @@ const until = (assertion: () => unknown) =>
 
 /**
  * Opens the session the way the page does: the server's rows first, then the hook. `listed` stands
- * in for those rows when the page is an old copy.
+ * in for those rows when the page is an old copy, and `lastTime` for what last session
+ * left behind.
  */
-async function openSession(listed?: Awaited<ReturnType<typeof serverSets>>) {
+async function openSession(
+  listed?: Awaited<ReturnType<typeof serverSets>>,
+  lastTime: Pick<SlotInput, 'previous' | 'suggestedReps'> = { previous: [] },
+) {
   const readSlots = async () => [
     {
       slotId,
       exerciseId,
       targetSets: 3,
-      previous: [],
+      ...lastTime,
       personalBest: { weight: 102, reps: 5, rir: 2 },
       targetRir: 3,
       logged: await serverSets(),
@@ -104,6 +108,11 @@ async function openSession(listed?: Awaited<ReturnType<typeof serverSets>>) {
         expect(hook.completeSet(slotId, index)).toEqual({ ok: true })
       })
     },
+    /** One tap on the tick, with nothing typed. */
+    tap: (index: number) =>
+      act(async () => {
+        expect(hook.completeSet(slotId, index)).toEqual({ ok: true })
+      }),
     undo: (index: number) => act(async () => hook.undoSet(slotId, index)),
     drain: async () => {
       let emptied = false
@@ -192,6 +201,27 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
     await screen.tick(0, 100, '')
     await saved(screen)
     expect((await serverSets()).map((set) => set.rir)).toEqual([3])
+  })
+
+  it('repeats the last set’s weight for a set that last session did not have', async () => {
+    await screen.close()
+    screen = await openSession(undefined, {
+      previous: [
+        { setNumber: 1, weight: 100, reps: 6, rir: 2 },
+        { setNumber: 2, weight: 95, reps: 5, rir: 2 },
+      ],
+      suggestedReps: 6,
+    })
+
+    for (const index of [0, 1, 2]) {
+      await screen.tap(index)
+      await saved(screen)
+    }
+    expect((await serverSets()).map(({ weight, reps }) => [weight, reps])).toEqual([
+      [100, 6],
+      [95, 6],
+      [95, 6],
+    ])
   })
 
   it('takes it off the server when there is signal', async () => {
