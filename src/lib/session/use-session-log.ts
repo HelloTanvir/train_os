@@ -56,6 +56,25 @@ export interface SlotLog {
 export type CompleteResult = { ok: true } | { ok: false; reason: string }
 
 /**
+ * What an empty row stands for: today's prescription, else what was done last time.
+ *
+ * Today can ask for more sets than last session logged, and a set past the end of that list
+ * repeats its last one. Without that the weight fell through to 0, and one tap logged it.
+ *
+ * The grid's placeholders and the tick both read this, so a tap logs the number on screen.
+ */
+export function suggestedSet(
+  slot: SlotInput,
+  index: number,
+): { weight: number | undefined; reps: number | undefined } {
+  const last = slot.previous[index] ?? slot.previous.at(-1)
+  return {
+    weight: slot.suggestedWeight ?? last?.weight,
+    reps: slot.suggestedReps ?? last?.reps,
+  }
+}
+
+/**
  * Builds a slot's rows.
  *
  * A set already on the server wins over a local draft entry for the same position, because
@@ -274,11 +293,9 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
       const current = slotLog?.sets[index]
       if (!slot || !current) return { ok: false, reason: 'That set is no longer here.' }
 
-      const ghost = slot.previous[index]
-      // Falls back to what the app is prescribing today, which is what the placeholder shows,
-      // so a tick with nothing typed logs the number the user was looking at.
-      const weight = Number(current.weight || slot.suggestedWeight || ghost?.weight || 0)
-      const reps = Number(current.reps || slot.suggestedReps || ghost?.reps || 0)
+      const suggested = suggestedSet(slot, index)
+      const weight = Number(current.weight || suggested.weight || 0)
+      const reps = Number(current.reps || suggested.reps || 0)
       const rir = Number(current.rir === '' ? slot.targetRir : current.rir)
 
       // Says why. A first exposure has no history to fall back on, so a tick with the reps

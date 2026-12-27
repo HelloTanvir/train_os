@@ -1,7 +1,7 @@
 'use client'
 
 import { TickFeedback } from '@/components/ledger/tick-feedback'
-import type { LoggedSet, SlotInput } from '@/lib/session/use-session-log'
+import { suggestedSet, type LoggedSet, type SlotInput } from '@/lib/session/use-session-log'
 import type { Unit } from '@/lib/validation/domain'
 
 const COLUMNS = 'grid grid-cols-[18px_1fr_1fr_38px_44px_34px] items-center gap-1.5'
@@ -47,10 +47,9 @@ export function SetGrid({
 
       {sets.map((set, index) => {
         const ghost = slot.previous[index]
-        // §7.8's suggestion, where there is one: the placeholder is what to attempt today,
-        // not what was done last time, so repeating the prescription is still one tap.
-        const suggestedWeight = slot.suggestedWeight ?? ghost?.weight
-        const suggestedReps = slot.suggestedReps ?? ghost?.reps
+        // The placeholder is what to attempt today, not always what was done last time, so
+        // repeating the prescription is still one tap.
+        const suggested = suggestedSet(slot, index)
         const refusal = refusals[`${slot.slotId}:${index}`]
         return (
           <div key={set.clientId}>
@@ -68,7 +67,7 @@ export function SetGrid({
               <NumberField
                 label={`${exerciseName} set ${index + 1} weight`}
                 value={set.weight}
-                placeholder={suggestedWeight === undefined ? '0' : String(suggestedWeight)}
+                placeholder={suggested.weight === undefined ? '0' : String(suggested.weight)}
                 inputMode="decimal"
                 done={set.done}
                 onChange={(weight) => onChange(index, { weight })}
@@ -76,7 +75,7 @@ export function SetGrid({
               <NumberField
                 label={`${exerciseName} set ${index + 1} reps`}
                 value={set.reps}
-                placeholder={suggestedReps === undefined ? '8' : String(suggestedReps)}
+                placeholder={suggested.reps === undefined ? '8' : String(suggested.reps)}
                 inputMode="numeric"
                 done={set.done}
                 onChange={(reps) => onChange(index, { reps })}
