@@ -32,6 +32,8 @@ export interface SlotInput {
   targetSets: number
   previous: { setNumber: number; weight: number; reps: number; rir: number }[]
   personalBest: WorkingSet | null
+  /** This week's effort target, logged when the RIR field is left empty. */
+  targetRir: number
   /** §7.8's prescription for today, where last session earned one. */
   suggestedWeight?: number | undefined
   suggestedReps?: number | undefined
@@ -277,7 +279,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
       // so a tick with nothing typed logs the number the user was looking at.
       const weight = Number(current.weight || slot.suggestedWeight || ghost?.weight || 0)
       const reps = Number(current.reps || slot.suggestedReps || ghost?.reps || 0)
-      const rir = Number(current.rir === '' ? (ghost?.rir ?? 2) : current.rir)
+      const rir = Number(current.rir === '' ? slot.targetRir : current.rir)
 
       // Says why. A first exposure has no history to fall back on, so a tick with the reps
       // field empty used to do nothing at all — no tick, no timer, no message — and the

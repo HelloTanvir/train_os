@@ -1,11 +1,14 @@
 import 'server-only'
 import { z } from 'zod'
+import { effectiveDay } from '@/lib/program/effective'
+import { blockWeeks } from '@/lib/program/progression'
 import type { DayOccurrence } from '@/lib/program/schedule'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { db } from './client'
 import { E1RM_SQL } from './e1rm-sql'
 
 const previousSetRowSchema = z.object({
+  sessionId: z.string(),
   exerciseId: z.string(),
   setNumber: z.number().int(),
   weight: z.number(),
@@ -20,17 +23,34 @@ export interface PreviousSet {
   rir: number
 }
 
+/** Last session's sets for one exercise, and the facts of that session they are judged by. */
+export interface PreviousPerformance {
+  sets: PreviousSet[]
+  /** How many sets that session asked for, after autoregulation. */
+  prescribedSets: number
+  /** Whether the user named the lift as painful the last time it came up, deload included. */
+  hurt: boolean
+}
+
+const DELOAD_WEEKS = blockWeeks()
+  .filter((week) => week.isDeload)
+  .map((week) => week.weekIndex)
+
 /**
- * What the user did last time, per exercise, for the ghost values in the log.
+ * What the user did last time, per exercise: the ghost values in the log, and what the next
+ * load is worked out from.
  *
- * One round trip using DISTINCT ON: find each exercise's most recent completed session, then
- * return that session's working sets. Fetching "the last few hundred rows" and grouping in
- * memory would be simpler and would silently truncate for anyone with a long history.
+ * A deload is passed over while there is a normal week to go on. It is half the volume at low
+ * effort on purpose, so reading it as last time would lose whatever the week before it earned.
+ *
+ * DISTINCT ON finds each exercise's session and returns its working sets in one round trip.
+ * Fetching "the last few hundred rows" and grouping in memory would be simpler and would
+ * silently truncate for anyone with a long history.
  */
 export async function getPreviousPerformance(
   userId: string,
   exerciseIds: readonly string[],
-): Promise<Map<string, PreviousSet[]>> {
+): Promise<Map<string, PreviousPerformance>> {
   if (exerciseIds.length === 0) return new Map()
 
   const rows = await db().$queryRaw`
@@ -42,9 +62,12 @@ export async function getPreviousPerformance(
         AND s."status" = 'COMPLETED'
         AND l."exerciseId" = ANY(${[...exerciseIds]}::text[])
         AND l."isWarmup" = false
-      ORDER BY l."exerciseId", l."completedAt" DESC
+      ORDER BY
+        l."exerciseId",
+        (s."weekIndex" = ANY(${DELOAD_WEEKS}::int[])),
+        l."completedAt" DESC
     )
-    SELECT l."exerciseId", l."setNumber", l."weight", l."reps", l."rir"
+    SELECT l."sessionId", l."exerciseId", l."setNumber", l."weight", l."reps", l."rir"
     FROM "SetLog" l
     JOIN latest ON latest."sessionId" = l."sessionId" AND latest."exerciseId" = l."exerciseId"
     WHERE l."isWarmup" = false
@@ -52,15 +75,103 @@ export async function getPreviousPerformance(
   `
 
   const parsed = z.array(previousSetRowSchema).parse(rows)
-  const byExercise = new Map<string, PreviousSet[]>()
+  const [prescribed, painfulIds] = await Promise.all([
+    getPrescribedSets(userId, [...new Set(parsed.map((row) => row.sessionId))]),
+    getLiftsThatJustHurt(userId, exerciseIds),
+  ])
+  const byExercise = new Map<string, PreviousPerformance>()
 
-  for (const row of parsed) {
-    const sets = byExercise.get(row.exerciseId) ?? []
-    sets.push({ setNumber: row.setNumber, weight: row.weight, reps: row.reps, rir: row.rir })
-    byExercise.set(row.exerciseId, sets)
+  for (const { sessionId, exerciseId, ...set } of parsed) {
+    const performance = byExercise.get(exerciseId) ?? {
+      sets: [],
+      prescribedSets: prescribed.get(sessionId)?.get(exerciseId) ?? 0,
+      hurt: painfulIds.has(exerciseId),
+    }
+    performance.sets.push(set)
+    byExercise.set(exerciseId, performance)
   }
 
   return byExercise
+}
+
+/**
+ * Lifts named as painful in or since the last session they were trained in.
+ *
+ * Asked separately from the sets, because pain counts where the sets do not: in a deload, and
+ * in a session where the lift was skipped because it hurt.
+ */
+async function getLiftsThatJustHurt(
+  userId: string,
+  exerciseIds: readonly string[],
+): Promise<Set<string>> {
+  const rows = await db().$queryRaw`
+    WITH trained AS (
+      SELECT l."exerciseId", MAX(s."startedAt") AS "lastAt"
+      FROM "SetLog" l
+      JOIN "Session" s ON s."id" = l."sessionId"
+      WHERE s."userId" = ${userId}
+        AND s."status" = 'COMPLETED'
+        AND l."exerciseId" = ANY(${[...exerciseIds]}::text[])
+        AND l."isWarmup" = false
+      GROUP BY l."exerciseId"
+    )
+    SELECT DISTINCT p."exerciseId"
+    FROM "PainfulLift" p
+    JOIN "SessionFeedback" f ON f."id" = p."sessionFeedbackId"
+    JOIN "Session" s ON s."id" = f."sessionId"
+    JOIN trained ON trained."exerciseId" = p."exerciseId"
+    WHERE s."userId" = ${userId}
+      AND s."status" = 'COMPLETED'
+      AND s."startedAt" >= trained."lastAt"
+  `
+
+  const parsed = z.array(z.object({ exerciseId: z.string() })).parse(rows)
+  return new Set(parsed.map((row) => row.exerciseId))
+}
+
+/** How many sets each session asked for, per exercise. */
+async function getPrescribedSets(
+  userId: string,
+  sessionIds: readonly string[],
+): Promise<Map<string, Map<string, number>>> {
+  const sessions = await db().session.findMany({
+    where: { userId, id: { in: [...sessionIds] } },
+    select: {
+      id: true,
+      weekIndex: true,
+      programDay: {
+        select: {
+          dayIndex: true,
+          program: { select: { id: true, rootProgramId: true } },
+          slots: {
+            select: {
+              order: true,
+              role: true,
+              targetSets: true,
+              exercise: { select: { id: true, primaryMuscle: true } },
+            },
+          },
+        },
+      },
+    },
+  })
+
+  const entries = await Promise.all(
+    sessions.map(async ({ id, weekIndex, programDay }) => {
+      const { dayIndex, program } = programDay
+      const adjustments = await getVolumeAdjustments(userId, program.rootProgramId ?? program.id, {
+        dayIndex,
+        weekIndex,
+      })
+
+      const sets = new Map<string, number>()
+      for (const slot of effectiveDay(programDay, weekIndex, adjustments).slots) {
+        sets.set(slot.exercise.id, (sets.get(slot.exercise.id) ?? 0) + slot.effectiveSets)
+      }
+      return [id, sets] as const
+    }),
+  )
+  return new Map(entries)
 }
 
 const bestSetRowSchema = z.object({

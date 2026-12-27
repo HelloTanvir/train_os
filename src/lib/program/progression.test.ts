@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { BLOCK_WEEKS } from './generate'
-import { blockWeeks, progressExercise, setsForWeek, weekPrescription } from './progression'
+import {
+  blockWeeks,
+  progressExercise,
+  setsForWeek,
+  weekPrescription,
+  type PerformedSet,
+  type ProgressionInput,
+} from './progression'
 
 describe('the block ramp', () => {
   it('runs for the whole block', () => {
@@ -51,107 +58,62 @@ describe('setsForWeek', () => {
   })
 })
 
-const barbell = { equipment: 'BARBELL' as const, unit: 'KG' as const }
+/** Three sets of 5-8 on a barbell in week 2, unless a test says otherwise. */
+function progress(sets: PerformedSet[], overrides: Partial<ProgressionInput> = {}) {
+  return progressExercise({
+    sets,
+    prescribedSets: sets.length,
+    hurtLastTime: false,
+    repRangeLow: 5,
+    repRangeHigh: 8,
+    week: weekPrescription(2),
+    equipment: 'BARBELL',
+    unit: 'KG',
+    ...overrides,
+  })
+}
 
-describe('double progression', () => {
-  it('adds load once every set fills the range at the target effort', () => {
-    const verdict = progressExercise({
-      sets: [
-        { weight: 100, reps: 8, rir: 2 },
-        { weight: 100, reps: 8, rir: 1 },
-        { weight: 100, reps: 8, rir: 2 },
-      ],
-      repRangeLow: 5,
-      repRangeHigh: 8,
-      targetRir: 2,
-      prescribedSets: 3,
-      ...barbell,
-    })
+const set = (weight: number, reps: number, rir: number): PerformedSet => ({ weight, reps, rir })
+
+describe('raising the load', () => {
+  it('adds load once every set fills the range', () => {
+    const verdict = progress([set(100, 8, 2), set(100, 8, 1), set(100, 8, 2)])
 
     expect(verdict.action).toBe('ADD_LOAD')
     expect(verdict.nextWeight).toBe(102.5)
     expect(verdict.nextRepTarget).toBe(5)
   })
 
-  it('refuses to add load when one set fell short of the top', () => {
-    const verdict = progressExercise({
-      sets: [
-        { weight: 100, reps: 8, rir: 2 },
-        { weight: 100, reps: 8, rir: 2 },
-        { weight: 100, reps: 7, rir: 1 },
-      ],
-      repRangeLow: 5,
-      repRangeHigh: 8,
-      targetRir: 2,
-      prescribedSets: 3,
-      ...barbell,
+  /**
+   * Last week's sets were done to last week's effort. Judging them by this week's harder
+   * target refused the increase to everyone who had followed the plan exactly.
+   */
+  it.each([2, 3, 4, 5])('honours an increase earned the week before week %i', (weekIndex) => {
+    const { rirHigh } = weekPrescription(weekIndex - 1)
+    const verdict = progress([set(100, 8, rirHigh), set(100, 8, rirHigh)], {
+      week: weekPrescription(weekIndex),
     })
+
+    expect(verdict.action).toBe('ADD_LOAD')
+  })
+
+  it('adds load when the range was filled with reps to spare, because the weight is too light', () => {
+    expect(progress([set(100, 8, 4), set(100, 8, 4)]).nextWeight).toBe(102.5)
+  })
+
+  it('refuses when one set fell short of the top', () => {
+    const verdict = progress([set(100, 8, 2), set(100, 8, 2), set(100, 7, 1)])
 
     expect(verdict.action).toBe('ADD_REPS')
     expect(verdict.nextWeight).toBeUndefined()
   })
 
-  it('refuses to add load when the range was filled only by leaving reps in reserve', () => {
-    const verdict = progressExercise({
-      sets: [
-        { weight: 100, reps: 8, rir: 4 },
-        { weight: 100, reps: 8, rir: 4 },
-      ],
-      repRangeLow: 5,
-      repRangeHigh: 8,
-      targetRir: 2,
-      prescribedSets: 2,
-      ...barbell,
-    })
-
-    expect(verdict.action).toBe('ADD_REPS')
-  })
-
   it('aims for one more rep than the weakest set managed', () => {
-    const verdict = progressExercise({
-      sets: [
-        { weight: 100, reps: 7, rir: 1 },
-        { weight: 100, reps: 6, rir: 1 },
-      ],
-      repRangeLow: 5,
-      repRangeHigh: 8,
-      targetRir: 2,
-      prescribedSets: 2,
-      ...barbell,
-    })
-
-    expect(verdict.nextRepTarget).toBe(7)
-  })
-
-  it('holds the weight when a set dropped under the bottom of the range', () => {
-    const verdict = progressExercise({
-      sets: [
-        { weight: 100, reps: 6, rir: 0 },
-        { weight: 100, reps: 4, rir: 0 },
-      ],
-      repRangeLow: 5,
-      repRangeHigh: 8,
-      targetRir: 1,
-      prescribedSets: 2,
-      ...barbell,
-    })
-
-    expect(verdict.action).toBe('HOLD')
-    expect(verdict.reason).toContain('under 5 reps')
+    expect(progress([set(100, 7, 1), set(100, 6, 1)]).nextRepTarget).toBe(7)
   })
 
   it('uses the equipment’s own smallest jump', () => {
-    const machine = progressExercise({
-      sets: [{ weight: 60, reps: 12, rir: 1 }],
-      repRangeLow: 8,
-      repRangeHigh: 12,
-      targetRir: 2,
-      prescribedSets: 1,
-      equipment: 'MACHINE',
-      unit: 'KG',
-    })
-
-    expect(machine.nextWeight).toBe(65)
+    expect(progress([set(60, 8, 1)], { equipment: 'MACHINE' }).nextWeight).toBe(65)
   })
 
   /**
@@ -160,18 +122,7 @@ describe('double progression', () => {
    * weight the lifter had managed exactly once.
    */
   it('refuses to add load off the top set of a drop set', () => {
-    const verdict = progressExercise({
-      sets: [
-        { weight: 100, reps: 12, rir: 1 },
-        { weight: 60, reps: 12, rir: 1 },
-        { weight: 60, reps: 12, rir: 1 },
-      ],
-      repRangeLow: 8,
-      repRangeHigh: 12,
-      targetRir: 2,
-      prescribedSets: 3,
-      ...barbell,
-    })
+    const verdict = progress([set(100, 8, 1), set(60, 8, 1), set(60, 8, 1)])
 
     expect(verdict.action).toBe('HOLD')
     expect(verdict.nextWeight).toBeUndefined()
@@ -179,47 +130,125 @@ describe('double progression', () => {
   })
 
   it('refuses to add load off one set when four were prescribed', () => {
-    const verdict = progressExercise({
-      sets: [{ weight: 100, reps: 12, rir: 0 }],
-      repRangeLow: 8,
-      repRangeHigh: 12,
-      targetRir: 2,
-      prescribedSets: 4,
-      ...barbell,
-    })
+    const verdict = progress([set(100, 8, 0)], { prescribedSets: 4 })
 
     expect(verdict.action).toBe('HOLD')
     expect(verdict.reason).toContain('1 of 4 sets logged')
   })
 
-  it('adds load when every prescribed set was at the same weight', () => {
-    const verdict = progressExercise({
-      sets: [
-        { weight: 60, reps: 12, rir: 1 },
-        { weight: 60, reps: 12, rir: 1 },
-        { weight: 60, reps: 12, rir: 2 },
-      ],
-      repRangeLow: 8,
-      repRangeHigh: 12,
-      targetRir: 2,
-      prescribedSets: 3,
-      ...barbell,
-    })
-
-    expect(verdict.action).toBe('ADD_LOAD')
-    expect(verdict.nextWeight).toBe(62.5)
-  })
-
   it('holds when nothing was logged', () => {
-    const verdict = progressExercise({
-      sets: [],
-      repRangeLow: 8,
-      repRangeHigh: 12,
-      targetRir: 2,
-      prescribedSets: 1,
-      ...barbell,
-    })
+    expect(progress([]).action).toBe('HOLD')
+  })
+})
+
+describe('lowering the load', () => {
+  it('holds when only some sets dropped under the range', () => {
+    const verdict = progress([set(100, 6, 0), set(100, 4, 0)])
 
     expect(verdict.action).toBe('HOLD')
+    expect(verdict.reason).toContain('under 5 reps')
+  })
+
+  it('comes down to a load that fits when every set missed the range', () => {
+    // 3 reps to failure at 100 is an estimated max of 110, and 5 reps at 2 RIR is 81% of it.
+    const verdict = progress([set(100, 3, 0), set(100, 2, 0)])
+
+    expect(verdict.action).toBe('LOWER_LOAD')
+    expect(verdict.nextWeight).toBe(87.5)
+    expect(verdict.nextRepTarget).toBe(5)
+  })
+
+  it('leaves the load alone when the sets were stopped early', () => {
+    expect(progress([set(100, 4, 5), set(100, 4, 5)]).action).toBe('HOLD')
+  })
+
+  it('does not go back above a load the lifter already dropped to', () => {
+    expect(progress([set(110, 4, 0), set(80, 4, 0)]).nextWeight).toBe(80)
+  })
+
+  it('has nothing to take off an unloaded lift', () => {
+    expect(progress([set(0, 3, 0)], { equipment: 'BODYWEIGHT' }).action).toBe('HOLD')
+  })
+
+  it('never goes below the lightest load there is', () => {
+    expect(progress([set(5, 1, 0)], { equipment: 'MACHINE' }).action).toBe('HOLD')
+  })
+})
+
+describe('what overrides the reps', () => {
+  it.each([
+    ['earned an increase', [set(100, 8, 0)]],
+    ['missed the range', [set(100, 2, 0)]],
+  ])('keeps the load through the deload after a week that %s', (_case, sets) => {
+    const verdict = progress(sets, { week: weekPrescription(6) })
+
+    expect(verdict.action).toBe('HOLD')
+    expect(verdict.nextWeight).toBeUndefined()
+  })
+
+  it('adds neither load nor reps to a lift that hurt', () => {
+    const filled = progress([set(100, 8, 2)], { hurtLastTime: true })
+    expect(filled.action).toBe('HOLD')
+    expect(filled.nextRepTarget).toBe(8)
+
+    const partway = progress([set(100, 6, 2)], { hurtLastTime: true })
+    expect(partway.action).toBe('HOLD')
+    expect(partway.nextRepTarget).toBe(6)
+  })
+
+  it('still lowers a lift that hurt and was too heavy', () => {
+    expect(progress([set(100, 3, 0)], { hurtLastTime: true }).action).toBe('LOWER_LOAD')
+  })
+})
+
+/**
+ * Lifters who do what they are told for three blocks. Each stops a set at the week's RIR or at
+ * the top of the range, and logs it honestly.
+ *
+ * Single verdicts all looked right while the load never moved for someone following the plan,
+ * so what is checked here is where the bar ends up.
+ */
+describe('three blocks of following the plan', () => {
+  const PLANNED_SETS = 4
+  const WEEKLY_GAIN = 1.005
+
+  function train({ start, fade }: { start: number; fade: number }): number[] {
+    const loads: number[] = []
+    let load = start
+    let last: PerformedSet[] = []
+
+    for (let elapsed = 0; elapsed < BLOCK_WEEKS * 3; elapsed += 1) {
+      const week = weekPrescription((elapsed % BLOCK_WEEKS) + 1)
+      if (elapsed > 0) {
+        load = progress(last, { week, prescribedSets: PLANNED_SETS }).nextWeight ?? load
+      }
+      loads.push(load)
+      // The caller passes over the deload, so the week before it is still "last time" after it.
+      if (week.isDeload) continue
+
+      const oneRepMax = 136.7 * WEEKLY_GAIN ** elapsed
+      last = Array.from({ length: PLANNED_SETS }, (_, index) => {
+        const toFailure = Math.max(1, Math.floor(30 * (oneRepMax / load - 1) - fade * index))
+        const reps = Math.max(1, Math.min(8, toFailure - week.rirHigh))
+        return set(load, reps, toFailure - reps)
+      })
+    }
+    return loads
+  }
+
+  it.each([
+    ['starts at the right load', { start: 100, fade: 0 }],
+    ['loses reps from set to set', { start: 100, fade: 0.5 }],
+    ['starts far too light', { start: 80, fade: 0.5 }],
+    ['starts far too heavy', { start: 125, fade: 0.5 }],
+  ])('ends near the load they can handle when a lifter %s', (_case, lifter) => {
+    const final = train(lifter).at(-1)
+    expect(final).toBeGreaterThanOrEqual(107.5)
+    expect(final).toBeLessThanOrEqual(117.5)
+  })
+
+  it('never changes the load going into a deload', () => {
+    const loads = train({ start: 80, fade: 0.5 })
+    for (const deload of [5, 11, 17]) expect(loads[deload]).toBe(loads[deload - 1])
   })
 })

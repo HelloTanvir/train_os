@@ -1,4 +1,5 @@
-import { nextLoad } from '@/lib/training/load'
+import { estimateOneRepMax, loadForReps } from '@/lib/training/e1rm'
+import { loadIncrement, nextLoad, roundDownToIncrement } from '@/lib/training/load'
 import type { Equipment, Unit } from '@/lib/validation/domain'
 import { BLOCK_WEEKS } from './generate'
 
@@ -50,11 +51,11 @@ export interface PerformedSet {
   rir: number
 }
 
-export type ProgressionAction = 'ADD_LOAD' | 'ADD_REPS' | 'HOLD'
+export type ProgressionAction = 'ADD_LOAD' | 'LOWER_LOAD' | 'ADD_REPS' | 'HOLD'
 
 export interface ProgressionVerdict {
   action: ProgressionAction
-  /** Present only when the action is ADD_LOAD. */
+  /** Present only when the load changes. */
   nextWeight?: number
   /** The rep count to aim for next session. */
   nextRepTarget: number
@@ -62,14 +63,16 @@ export interface ProgressionVerdict {
 }
 
 export interface ProgressionInput {
-  /** Working sets only, in the order they were performed. */
+  /** Last session's working sets, in the order they were performed. */
   sets: readonly PerformedSet[]
+  /** How many sets *that* session asked for. Fewer performed means the range was not filled. */
+  prescribedSets: number
+  /** The user named this lift as painful after that session. */
+  hurtLastTime: boolean
   repRangeLow: number
   repRangeHigh: number
-  /** The week's RIR target. A set at more RIR than this was not hard enough to count. */
-  targetRir: number
-  /** How many sets were prescribed. Fewer performed means the range was not filled. */
-  prescribedSets: number
+  /** The week being prescribed for, which is not always the week the sets were done in. */
+  week: WeekPrescription
   equipment: Equipment
   unit: Unit
 }
@@ -77,25 +80,58 @@ export interface ProgressionInput {
 /**
  * Double progression, per §7.8.
  *
- * Reps climb inside the range at a fixed load until every set reaches the top of the range
- * at the target effort; only then does the load go up, and the reps drop back to the bottom.
- * Adding load before the range is filled means never actually accumulating reps at a given
- * weight, which is what makes progression unreadable.
+ * Reps climb inside the range at a fixed load until every set reaches the top of the range;
+ * only then does the load go up, and the reps drop back to the bottom. Adding load before the
+ * range is filled means never actually accumulating reps at a given weight, which is what
+ * makes progression unreadable.
  *
  * "Every set" is deliberate. One set at the top of the range and three below it is not a
  * session that earned more weight.
+ *
+ * Effort is not part of that test. It used to be, and it refused the lifters who needed the
+ * increase most: a set that reaches the top of the range with reps to spare is a weight that is
+ * too light, and the first set of four always has more in reserve than the last.
  */
 export function progressExercise(input: ProgressionInput): ProgressionVerdict {
-  const working = input.sets
-  if (working.length === 0) {
+  const { sets, repRangeLow, repRangeHigh, week } = input
+  if (sets.length === 0) {
     return {
       action: 'HOLD',
-      nextRepTarget: input.repRangeLow,
+      nextRepTarget: repRangeLow,
       reason: 'Nothing logged for this lift last time.',
     }
   }
 
-  const weights = working.map((set) => set.weight)
+  // The deload sheds fatigue through volume. Whatever last week earned waits for the next block.
+  if (week.isDeload) {
+    return {
+      action: 'HOLD',
+      nextRepTarget: repRangeLow,
+      reason: 'Deload week. Same weight, fewer sets, and stop well short of failure.',
+    }
+  }
+
+  const lowerWeight = lighterLoad(input)
+  if (lowerWeight !== null) {
+    return {
+      action: 'LOWER_LOAD',
+      nextWeight: lowerWeight,
+      nextRepTarget: repRangeLow,
+      reason: `Every set came in under ${repRangeLow} reps, so the weight comes down to one that fits the range.`,
+    }
+  }
+
+  const lowestReps = Math.min(...sets.map((set) => set.reps))
+
+  if (input.hurtLastTime) {
+    return {
+      action: 'HOLD',
+      nextRepTarget: Math.min(Math.max(lowestReps, repRangeLow), repRangeHigh),
+      reason: 'This lift hurt last time, so nothing goes up. Skip it if it still hurts.',
+    }
+  }
+
+  const weights = sets.map((set) => set.weight)
   const workingLoad = Math.min(...weights)
   /*
    * Double progression compares like with like, so every set has to have been at the same
@@ -104,49 +140,70 @@ export function progressExercise(input: ProgressionInput): ProgressionVerdict {
    * the lifter had managed exactly once.
    */
   const oneLoadThroughout = weights.every((weight) => weight === workingLoad)
-  const performedEnough = working.length >= input.prescribedSets
-  const filledTheRange = working.every(
-    (set) => set.reps >= input.repRangeHigh && set.rir <= input.targetRir,
-  )
+  const performedEnough = sets.length >= input.prescribedSets
 
-  if (filledTheRange && oneLoadThroughout && performedEnough) {
+  if (lowestReps >= repRangeHigh) {
+    if (!oneLoadThroughout) {
+      return {
+        action: 'HOLD',
+        nextRepTarget: repRangeHigh,
+        reason: `The sets were not all at the same weight, so there is nothing to compare. Run ${workingLoad} across every set first.`,
+      }
+    }
+    if (!performedEnough) {
+      return {
+        action: 'HOLD',
+        nextRepTarget: repRangeHigh,
+        reason: `${sets.length} of ${input.prescribedSets} sets logged. The load moves when the whole prescription is filled.`,
+      }
+    }
     return {
       action: 'ADD_LOAD',
       nextWeight: nextLoad(workingLoad, input.equipment, input.unit),
-      nextRepTarget: input.repRangeLow,
-      reason: `All ${working.length} sets hit ${input.repRangeHigh} reps at ${input.targetRir} RIR, so the load goes up and the reps reset.`,
+      nextRepTarget: repRangeLow,
+      reason:
+        sets.length === 1
+          ? `Your set hit ${repRangeHigh} reps, so the load goes up and the reps reset.`
+          : `All ${sets.length} sets hit ${repRangeHigh} reps, so the load goes up and the reps reset.`,
     }
   }
 
-  if (filledTheRange && !oneLoadThroughout) {
+  if (lowestReps < repRangeLow) {
     return {
       action: 'HOLD',
-      nextRepTarget: input.repRangeHigh,
-      reason: `The sets were not all at the same weight, so there is nothing to compare. Run ${workingLoad} across every set first.`,
+      nextRepTarget: repRangeLow,
+      reason: `A set came in under ${repRangeLow} reps. Same weight again until the range is clean.`,
     }
   }
 
-  if (filledTheRange && !performedEnough) {
-    return {
-      action: 'HOLD',
-      nextRepTarget: input.repRangeHigh,
-      reason: `${working.length} of ${input.prescribedSets} sets logged. The load moves when the whole prescription is filled.`,
-    }
-  }
-
-  const belowTheRange = working.some((set) => set.reps < input.repRangeLow)
-  if (belowTheRange) {
-    return {
-      action: 'HOLD',
-      nextRepTarget: input.repRangeLow,
-      reason: `A set came in under ${input.repRangeLow} reps. Same weight again until the range is clean.`,
-    }
-  }
-
-  const lowestReps = Math.min(...working.map((set) => set.reps))
   return {
     action: 'ADD_REPS',
-    nextRepTarget: Math.min(lowestReps + 1, input.repRangeHigh),
-    reason: `Same weight, one more rep where you can. The load moves when every set reaches ${input.repRangeHigh}.`,
+    nextRepTarget: Math.min(lowestReps + 1, repRangeHigh),
+    reason: `Same weight, one more rep where you can. The load moves when every set reaches ${repRangeHigh}.`,
   }
+}
+
+/**
+ * The load to come down to when even the best set missed the range, or null when the load is
+ * not the problem.
+ *
+ * Sized from the best set's estimated max, because a weight that allowed three reps of a
+ * five-rep minimum is usually more than one plate too heavy. Reps left in reserve count, so a
+ * set stopped early at a load that does fit the range changes nothing.
+ */
+function lighterLoad(input: ProgressionInput): number | null {
+  const { sets, repRangeLow, week, equipment, unit } = input
+  if (!sets.every((set) => set.reps < repRangeLow)) return null
+
+  const weights = sets.map((set) => set.weight)
+  const increment = loadIncrement(equipment, unit)
+  const bestMax = Math.max(...sets.map(estimateOneRepMax))
+  const fitting = roundDownToIncrement(
+    loadForReps(bestMax, { reps: repRangeLow, rir: week.rirHigh }),
+    increment,
+  )
+  // Never above a load the lifter already dropped to and still missed the range with.
+  const next = Math.min(Math.max(fitting, increment), ...weights)
+
+  return next < Math.max(...weights) ? next : null
 }

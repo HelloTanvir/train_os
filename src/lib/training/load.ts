@@ -28,6 +28,11 @@ export function roundToIncrement(weight: number, increment: number): number {
   return Number((Math.round(weight / increment) * increment).toFixed(2))
 }
 
+/** As above, but never up: for a load that has to be light enough. */
+export function roundDownToIncrement(weight: number, increment: number): number {
+  return Number((Math.floor(weight / increment) * increment).toFixed(2))
+}
+
 /**
  * The load to attempt next time. Snapping after adding means a hand-typed 93 kg becomes
  * 95 kg rather than 95.5 kg — the grid wins, because that is what is on the rack.

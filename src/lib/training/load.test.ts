@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadIncrement, nextLoad, roundToIncrement } from './load'
+import { loadIncrement, nextLoad, roundDownToIncrement, roundToIncrement } from './load'
 
 describe('loadIncrement', () => {
   it('uses a pair of the smallest plates for a barbell', () => {
@@ -24,6 +24,13 @@ describe('roundToIncrement', () => {
 
   it('does not leak floating point noise', () => {
     expect(roundToIncrement(0.1 + 0.2, 0.1)).toBe(0.3)
+  })
+})
+
+describe('roundDownToIncrement', () => {
+  it('never rounds up', () => {
+    expect(roundDownToIncrement(94.9, 2.5)).toBe(92.5)
+    expect(roundDownToIncrement(95, 2.5)).toBe(95)
   })
 })
 

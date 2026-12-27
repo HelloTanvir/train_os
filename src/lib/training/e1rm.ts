@@ -29,6 +29,11 @@ export function estimateOneRepMax(set: WorkingSet): number {
   return set.weight * (1 + effectiveReps(set) / EPLEY_DIVISOR)
 }
 
+/** The load that would allow this many reps at this RIR: `estimateOneRepMax` run backwards. */
+export function loadForReps(oneRepMax: number, target: { reps: number; rir: number }): number {
+  return oneRepMax / (1 + (target.reps + target.rir) / EPLEY_DIVISOR)
+}
+
 /**
  * Ranks two sets of the *same* exercise by the strength they demonstrate. Negative when
  * `a` is the weaker set.
