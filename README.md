@@ -210,6 +210,11 @@ Undo goes through the same queue: the latest intention for each `clientId` repla
 before it, and an undo made with no signal is retried until the server has it.
 Where the browser refuses IndexedDB the queue is held in memory instead, so sets still reach the
 server, and the badge says "Not saved" rather than "Saved on this phone" while they have not.
+
+Above the grid, heavy lifts list their warm-up sets and barbell lifts the plates for each side.
+Both follow the weight on screen and neither is logged. The logged weight includes the bar; which
+bar a lift uses is remembered on the phone.
+
 Personal records compare against the all-time best rather than last session, which is what
 stops a record being awarded on the way back up from a deload.
 
