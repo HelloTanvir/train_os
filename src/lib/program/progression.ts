@@ -1,5 +1,4 @@
-import { estimateOneRepMax, loadForReps } from '@/lib/training/e1rm'
-import { loadIncrement, nextLoad, roundDownToIncrement } from '@/lib/training/load'
+import { fittingLoad, loadIncrement, nextLoad } from '@/lib/training/load'
 import type { Equipment, Unit } from '@/lib/validation/domain'
 import { BLOCK_WEEKS } from './generate'
 
@@ -55,7 +54,7 @@ export type ProgressionAction = 'ADD_LOAD' | 'LOWER_LOAD' | 'ADD_REPS' | 'HOLD'
 
 export interface ProgressionVerdict {
   action: ProgressionAction
-  /** Present only when the load changes. */
+  /** Present only when the load changes, or when last session's sets were not all at it. */
   nextWeight?: number
   /** The rep count to aim for next session. */
   nextRepTarget: number
@@ -93,6 +92,33 @@ export interface ProgressionInput {
  * too light, and the first set of four always has more in reserve than the last.
  */
 export function progressExercise(input: ProgressionInput): ProgressionVerdict {
+  const settled = settledSets(input)
+  if (!settled) return judge(input)
+
+  return { nextWeight: settled.weight, ...judge({ ...input, sets: settled.sets }) }
+}
+
+/**
+ * The sets at the weight a session ended on, when the lifter raised it on the way there.
+ *
+ * That is what finding the weight of a new lift looks like: 40, then 60, 60. Judged whole, the
+ * sets do not share a weight, and next session would open on 40 again.
+ *
+ * Null when the weight never rose, which leaves a drop set to be judged as it was, and when no
+ * set filled the range, which leaves the load to come down.
+ */
+function settledSets({
+  sets,
+  repRangeLow,
+}: ProgressionInput): { weight: number; sets: PerformedSet[] } | null {
+  const rose = sets.some((set, index) => set.weight > (sets[index - 1]?.weight ?? set.weight))
+  const last = sets.at(-1)
+  if (!last || !rose || sets.every((set) => set.reps < repRangeLow)) return null
+
+  return { weight: last.weight, sets: sets.filter((set) => set.weight === last.weight) }
+}
+
+function judge(input: ProgressionInput): ProgressionVerdict {
   const { sets, repRangeLow, repRangeHigh, week } = input
   if (sets.length === 0) {
     return {
@@ -154,7 +180,7 @@ export function progressExercise(input: ProgressionInput): ProgressionVerdict {
       return {
         action: 'HOLD',
         nextRepTarget: repRangeHigh,
-        reason: `${sets.length} of ${input.prescribedSets} sets logged. The load moves when the whole prescription is filled.`,
+        reason: `${sets.length} of ${input.prescribedSets} sets logged at this weight. The load moves when the whole prescription is filled.`,
       }
     }
     return {
@@ -197,13 +223,10 @@ function lighterLoad(input: ProgressionInput): number | null {
 
   const weights = sets.map((set) => set.weight)
   const increment = loadIncrement(equipment, unit)
-  const bestMax = Math.max(...sets.map(estimateOneRepMax))
-  const fitting = roundDownToIncrement(
-    loadForReps(bestMax, { reps: repRangeLow, rir: week.rirHigh }),
-    increment,
-  )
+  const target = { reps: repRangeLow, rir: week.rirHigh }
+  const fitting = Math.max(...sets.map((set) => fittingLoad(set, target, increment)))
   // Never above a load the lifter already dropped to and still missed the range with.
-  const next = Math.min(Math.max(fitting, increment), ...weights)
+  const next = Math.min(fitting, ...weights)
 
   return next < Math.max(...weights) ? next : null
 }

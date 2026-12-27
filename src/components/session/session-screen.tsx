@@ -9,7 +9,13 @@ import { FinishSheet, type LiftChoice } from '@/components/session/finish-sheet'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
 import { SetGrid } from '@/components/session/set-grid'
 import { useOfflineCopy } from '@/lib/offline/use-offline-copy'
-import { useSessionLog, type SlotInput } from '@/lib/session/use-session-log'
+import {
+  isFindingLoad,
+  suggestedSet,
+  useSessionLog,
+  type LoggedSet,
+  type SlotInput,
+} from '@/lib/session/use-session-log'
 import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
@@ -21,8 +27,6 @@ import type { BudgetedMuscle, JointAnswer, Unit } from '@/lib/validation/domain'
 export interface SessionSlotView extends SlotInput {
   name: string
   slug: string
-  repRangeLow: number
-  repRangeHigh: number
   restSeconds: number
   supersetGroup: string | null
   firstCue: string | null
@@ -170,6 +174,8 @@ export function SessionScreen({
                 >
                   {slot.progression.reason}
                 </p>
+              ) : isFindingLoad(slot) ? (
+                <StartingNote slot={slot} sets={slotLog.sets} />
               ) : (
                 slot.firstCue && (
                   <p className="text-faint mb-2 text-[11px] leading-[1.45]">{slot.firstCue}</p>
@@ -234,6 +240,35 @@ export function SessionScreen({
         flushQueue={drain}
       />
     </>
+  )
+}
+
+/** What to lift on a new lift, and why the weight just moved. */
+function StartingNote({ slot, sets }: { slot: SlotInput; sets: readonly LoggedSet[] }) {
+  const { repRangeLow, repRangeHigh, targetRir, unit } = slot
+  const next = sets.findIndex((set) => !set.done)
+  const started = sets.some((set) => set.done)
+  if (next === -1) return null
+
+  const { weight, fit } = suggestedSet(slot, sets, next)
+  const moved = `${weight} ${unit.toLowerCase()}`
+  const change =
+    fit === 'TOO_LIGHT'
+      ? `That was light for ${repRangeLow}-${repRangeHigh} reps. Go up to ${moved}.`
+      : fit === 'TOO_HEAVY'
+        ? `That was heavy for ${repRangeLow}-${repRangeHigh} reps. Come down to ${moved}.`
+        : null
+
+  return (
+    <p
+      className={`mb-2 text-[11px] leading-[1.45] ${change ? 'text-signal' : 'text-dim'}`}
+      role="status"
+    >
+      {change ??
+        (started
+          ? 'That weight suits. Stay there.'
+          : `New lift. Pick a weight you could lift ${repRangeLow + targetRir} to ${repRangeHigh + targetRir} times, and stop ${targetRir} ${targetRir === 1 ? 'rep' : 'reps'} short.`)}
+    </p>
   )
 }
 

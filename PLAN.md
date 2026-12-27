@@ -665,3 +665,19 @@ guess should not bar a lift for months.
 The 26 weeks are a product choice, not a recovery time. The lift comes back sooner only when its
 movement has nothing else, and an anchor with nothing gentler still carries over with the advice to
 skip it. The engine notes name what is left out. There is no way to clear a lift early yet.
+
+### 2026-12-27 — The first set decides a new lift's weight
+
+A lift with no history opened at 0, and a tick saved it. Now a loaded lift asks for a weight, and
+each set sizes the next until the lift has a history: see `nextStartingLoad`. Nothing is stored for
+it, so there is no migration, and a number the user types always wins.
+
+Considered and not used: estimating from similar lifts, because 13 of the 17 new lifts in a second
+default block would need a conversion between lifts that we have no sourced figures for; and asking
+for body weight and experience, which adds questions and still needs a set to correct the answer.
+
+`progressExercise` now judges a session whose weight rose by the sets at its last weight. Without
+that, 40, 60, 60 opened the next session on 40. Drop sets are judged as before.
+
+Accepted for now: a first weight of about half the right one, on a three-set lift, is not fully
+corrected in one session, and ordinary progression takes it from there.

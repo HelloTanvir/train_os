@@ -167,6 +167,12 @@ bottom of the range, the load comes down to one the estimated max says will fit.
 named as painful in its last session never goes up. The next block carries on from the last normal
 week, not from the deload.
 
+**Starting weights.** Nothing suggests a weight for a lift with no history: a figure converted from
+another lift or from body weight would still need a set to correct it. The first set does that. Each
+set logged sizes the next, staying put when it landed in the range and otherwise moving to a weight
+that fits the bottom of it, rounded down. The next session opens on the weight that one ended on.
+It all runs on the phone, so it works with no signal.
+
 **Autoregulation.** Four taps after a session become a set-count change for the muscles trained
 that day, clamped to ±2. Joint pain _overrides_ rather than outweighs: volume holds, and real pain
 asks two more questions: where, and which lift. A lift that is named, anchor or accessory, is
@@ -198,7 +204,7 @@ times a week, frequently with no signal at all. The ordering is the feature.
    blocked interface.
 
 Empty fields fall back to last session's numbers, so repeating what you did is one tap and
-nothing typed. A `clientId` generated on the device makes replaying the queue idempotent —
+nothing typed. On a new lift they fall back to what the set before suggests, and a tick with no weight is refused. A `clientId` generated on the device makes replaying the queue idempotent —
 the database refuses the duplicate, so the client never has to remember what it already sent.
 Undo goes through the same queue: the latest intention for each `clientId` replaces the one
 before it, and an undo made with no signal is retried until the server has it.

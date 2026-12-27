@@ -49,7 +49,7 @@ export function SetGrid({
         const ghost = slot.previous[index]
         // The placeholder is what to attempt today, not always what was done last time, so
         // repeating the prescription is still one tap.
-        const suggested = suggestedSet(slot, index)
+        const suggested = suggestedSet(slot, sets, index)
         const refusal = refusals[`${slot.slotId}:${index}`]
         return (
           <div key={set.clientId}>
@@ -67,7 +67,7 @@ export function SetGrid({
               <NumberField
                 label={`${exerciseName} set ${index + 1} weight`}
                 value={set.weight}
-                placeholder={suggested.weight === undefined ? '0' : String(suggested.weight)}
+                placeholder={String(suggested.weight ?? '–')}
                 inputMode="decimal"
                 done={set.done}
                 onChange={(weight) => onChange(index, { weight })}
@@ -75,7 +75,7 @@ export function SetGrid({
               <NumberField
                 label={`${exerciseName} set ${index + 1} reps`}
                 value={set.reps}
-                placeholder={suggested.reps === undefined ? '8' : String(suggested.reps)}
+                placeholder={String(suggested.reps ?? '–')}
                 inputMode="numeric"
                 done={set.done}
                 onChange={(reps) => onChange(index, { reps })}

@@ -68,17 +68,21 @@ const until = (assertion: () => unknown) =>
 /**
  * Opens the session the way the page does: the server's rows first, then the hook. `listed` stands
  * in for those rows when the page is an old copy, and `lastTime` for what last session
- * left behind.
+ * left behind, on a lift of another kind where the test needs one.
  */
 async function openSession(
   listed?: Awaited<ReturnType<typeof serverSets>>,
-  lastTime: Pick<SlotInput, 'previous' | 'suggestedReps'> = { previous: [] },
+  lastTime: Pick<SlotInput, 'previous' | 'suggestedReps'> & Partial<SlotInput> = { previous: [] },
 ) {
   const readSlots = async () => [
     {
       slotId,
       exerciseId,
       targetSets: 3,
+      repRangeLow: 5,
+      repRangeHigh: 8,
+      equipment: 'BARBELL' as const,
+      unit: 'KG' as const,
       ...lastTime,
       personalBest: { weight: 102, reps: 5, rir: 2 },
       targetRir: 3,
@@ -113,6 +117,7 @@ async function openSession(
       act(async () => {
         expect(hook.completeSet(slotId, index)).toEqual({ ok: true })
       }),
+    complete: (index: number) => hook.completeSet(slotId, index),
     undo: (index: number) => act(async () => hook.undoSet(slotId, index)),
     drain: async () => {
       let emptied = false
@@ -123,6 +128,7 @@ async function openSession(
     },
     type: (index: number, weight: string) =>
       act(async () => hook.update(slotId, index, { weight })),
+    reps: (index: number, reps: string) => act(async () => hook.update(slotId, index, { reps })),
     records: () => hook.log[0]?.sets.map((set) => set.isPersonalRecord),
     /** What the realtime handler does. `meanwhile` runs after the server has answered. */
     refresh: async (meanwhile?: () => Promise<void>) => {
@@ -222,6 +228,58 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
       [95, 6],
       [95, 6],
     ])
+  })
+
+  describe('on a lift with no history', () => {
+    const loggedSets = async () => (await serverSets()).map(({ weight, reps }) => [weight, reps])
+
+    it('sizes the next set from the first, offline too', async () => {
+      network = 'offline'
+      // Five reps with ten left is far too light for 5-8: 60 x 1.5 is a max of 90.
+      await screen.tick(0, 60, '10')
+      await stuck(screen)
+      await screen.tap(1)
+
+      network = 'online'
+      await until(async () => expect(await screen.drain()).toBe(true))
+      expect(await loggedSets()).toEqual([
+        [60, 5],
+        [70, 5],
+      ])
+    })
+
+    it('goes back to asking when the first set is undone', async () => {
+      await screen.tick(0, 60)
+      await saved(screen)
+      await screen.undo(0)
+      await saved(screen)
+
+      expect(screen.complete(1)).toMatchObject({ ok: false })
+    })
+
+    it('asks for a weight instead of logging 0', async () => {
+      expect(screen.complete(0)).toEqual({ ok: false, reason: expect.stringContaining('Weight') })
+      expect(await serverSets()).toEqual([])
+    })
+
+    it('starts a bodyweight lift at 0', async () => {
+      await screen.close()
+      screen = await openSession(undefined, {
+        previous: [],
+        equipment: 'BODYWEIGHT',
+      })
+      await screen.type(0, '')
+      expect(screen.complete(0)).toMatchObject({ reason: expect.stringContaining('Reps') })
+      await screen.reps(0, '9')
+      await screen.tap(0)
+      await saved(screen)
+      await screen.tap(1)
+      await saved(screen)
+      expect(await loggedSets()).toEqual([
+        [0, 9],
+        [0, 9],
+      ])
+    })
   })
 
   it('takes it off the server when there is signal', async () => {
