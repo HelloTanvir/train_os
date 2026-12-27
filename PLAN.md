@@ -681,3 +681,15 @@ that, 40, 60, 60 opened the next session on 40. Drop sets are judged as before.
 
 Accepted for now: a first weight of about half the right one, on a three-set lift, is not fully
 corrected in one session, and ordinary progression takes it from there.
+
+### 2026-12-27 — The phone says when rest ends
+
+The timer only changed colour, so a phone on the bench went dark before a long rest was over. It now
+beeps, vibrates and holds the screen on while resting, all in the browser and all optional.
+
+The beep is not declared as media playback. That would get past an iPhone's silent switch, but it
+risks stopping the user's music on every rest, so a silenced iPhone shows the end of rest and does
+not sound it. iPhone browsers cannot vibrate either.
+
+`+30s` tapped after rest is up now counts from the tap. It used to be added to the original rest, so
+tapped more than thirty seconds late it did nothing.

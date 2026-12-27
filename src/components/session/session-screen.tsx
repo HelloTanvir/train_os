@@ -17,6 +17,7 @@ import {
   type LoggedSet,
   type SlotInput,
 } from '@/lib/session/use-session-log'
+import { prepareRestSound } from '@/lib/session/rest-alert'
 import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
@@ -138,6 +139,7 @@ export function SessionScreen({
 
   const startRest = (slot: SessionSlotView) => {
     const paired = slot.supersetGroup !== null
+    prepareRestSound()
     setRestId((current) => current + 1)
     setRest({
       seconds: paired ? SUPERSET_TRANSITION_SECONDS : slot.restSeconds,

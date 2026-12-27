@@ -215,6 +215,11 @@ Above the grid, heavy lifts list their warm-up sets and barbell lifts the plates
 Both follow the weight on screen and neither is logged. The logged weight includes the bar; which
 bar a lift uses is remembered on the phone.
 
+When rest ends the phone beeps, vibrates where the browser can, and the timer bar changes colour.
+The screen stays on while resting, because a locked phone stops the page's timer. The beep plays
+over music rather than pausing it, which also means an iPhone's silent switch mutes it. The bell
+on the timer turns sound and vibration off for that phone.
+
 Personal records compare against the all-time best rather than last session, which is what
 stops a record being awarded on the way back up from a deload.
 
