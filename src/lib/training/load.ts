@@ -1,4 +1,5 @@
 import type { Equipment, Unit } from '@/lib/validation/domain'
+import { estimateOneRepMax, loadForReps, type WorkingSet } from './e1rm'
 
 /**
  * The smallest load step you can actually make on a given piece of equipment, which is
@@ -31,6 +32,19 @@ export function roundToIncrement(weight: number, increment: number): number {
 /** As above, but never up: for a load that has to be light enough. */
 export function roundDownToIncrement(weight: number, increment: number): number {
   return Number((Math.floor(weight / increment) * increment).toFixed(2))
+}
+
+/**
+ * The heaviest load on the grid that this set says would allow the target reps, never lighter
+ * than the lightest one there is.
+ */
+export function fittingLoad(
+  set: WorkingSet,
+  target: { reps: number; rir: number },
+  increment: number,
+): number {
+  const load = loadForReps(estimateOneRepMax(set), target)
+  return Math.max(roundDownToIncrement(load, increment), increment)
 }
 
 /**

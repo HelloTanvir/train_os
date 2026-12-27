@@ -1,6 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  hasStartingLoad,
+  nextStartingLoad,
+  type StartingLoadFit,
+  type StartingLoadTarget,
+} from '@/lib/program/starting-load'
 import { isPersonalRecord, type WorkingSet } from '@/lib/training/e1rm'
 import { isOfflineCopy } from '@/lib/offline/copies'
 import { volumeLoad } from '@/lib/training/volume'
@@ -26,14 +32,12 @@ export interface LoggedSet {
   isPersonalRecord: boolean
 }
 
-export interface SlotInput {
+export interface SlotInput extends StartingLoadTarget {
   slotId: string
   exerciseId: string
   targetSets: number
   previous: { setNumber: number; weight: number; reps: number; rir: number }[]
   personalBest: WorkingSet | null
-  /** This week's effort target, logged when the RIR field is left empty. */
-  targetRir: number
   /** §7.8's prescription for today, where last session earned one. */
   suggestedWeight?: number | undefined
   suggestedReps?: number | undefined
@@ -55,8 +59,22 @@ export interface SlotLog {
 /** Why a tick did not take, so the interface can say so instead of appearing broken. */
 export type CompleteResult = { ok: true } | { ok: false; reason: string }
 
+export interface SuggestedSet {
+  /** Undefined when only the lifter can say, which is the first set of a new loaded lift. */
+  weight: number | undefined
+  reps: number | undefined
+  /** How the set before suited a lift with no history. Null when there is nothing to say. */
+  fit: StartingLoadFit | null
+}
+
+/** Whether this lift still has to find its weight. Once it has a history, that decides. */
+export function isFindingLoad(slot: SlotInput): boolean {
+  return slot.previous.length === 0 && hasStartingLoad(slot.equipment)
+}
+
 /**
- * What an empty row stands for: today's prescription, else what was done last time.
+ * What an empty row stands for: today's prescription, else what was done last time, else what
+ * the set before it says.
  *
  * Today can ask for more sets than last session logged, and a set past the end of that list
  * repeats its last one. Without that the weight fell through to 0, and one tap logged it.
@@ -65,12 +83,33 @@ export type CompleteResult = { ok: true } | { ok: false; reason: string }
  */
 export function suggestedSet(
   slot: SlotInput,
+  sets: readonly LoggedSet[],
   index: number,
-): { weight: number | undefined; reps: number | undefined } {
+): SuggestedSet {
   const last = slot.previous[index] ?? slot.previous.at(-1)
+  if (last) {
+    return {
+      weight: slot.suggestedWeight ?? last.weight,
+      reps: slot.suggestedReps ?? last.reps,
+      fit: null,
+    }
+  }
+
+  const before = sets.slice(0, index).findLast((set) => set.done)
+  if (!before) {
+    return { weight: isFindingLoad(slot) ? undefined : 0, reps: undefined, fit: null }
+  }
+
+  const performed = {
+    weight: Number(before.weight),
+    reps: Number(before.reps),
+    rir: Number(before.rir),
+  }
+  const { weight, fit } = nextStartingLoad(performed, slot)
   return {
-    weight: slot.suggestedWeight ?? last?.weight,
-    reps: slot.suggestedReps ?? last?.reps,
+    weight,
+    reps: fit === 'FITS' ? performed.reps : slot.repRangeLow,
+    fit: isFindingLoad(slot) ? fit : null,
   }
 }
 
@@ -293,8 +332,14 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
       const current = slotLog?.sets[index]
       if (!slot || !current) return { ok: false, reason: 'That set is no longer here.' }
 
-      const suggested = suggestedSet(slot, index)
-      const weight = Number(current.weight || suggested.weight || 0)
+      const suggested = suggestedSet(slot, slotLog.sets, index)
+      if (current.weight === '' && suggested.weight === undefined) {
+        return {
+          ok: false,
+          reason: 'Weight first — this lift is new, so there is nothing to go on yet.',
+        }
+      }
+      const weight = Number(current.weight || suggested.weight)
       const reps = Number(current.reps || suggested.reps || 0)
       const rir = Number(current.rir === '' ? slot.targetRir : current.rir)
 

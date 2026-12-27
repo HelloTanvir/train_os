@@ -175,6 +175,43 @@ describe('lowering the load', () => {
   })
 })
 
+/** What the first session of a new lift leaves behind once its weight has been found. */
+describe('after a session that worked up to its weight', () => {
+  it('opens on the weight it ended on, not the one it started on', () => {
+    const verdict = progress([set(40, 8, 6), set(60, 6, 2), set(60, 6, 2)])
+
+    expect(verdict.action).toBe('ADD_REPS')
+    expect(verdict.nextWeight).toBe(60)
+    expect(verdict.nextRepTarget).toBe(7)
+  })
+
+  it('does not raise a weight the whole session was not done at', () => {
+    const verdict = progress([set(40, 8, 6), set(60, 8, 2), set(60, 8, 2)])
+
+    expect(verdict.action).toBe('HOLD')
+    expect(verdict.nextWeight).toBe(60)
+    expect(verdict.reason).toContain('2 of 3 sets logged at this weight')
+  })
+
+  it('comes back down when the last weight was too much', () => {
+    const verdict = progress([set(40, 8, 6), set(80, 3, 0), set(80, 2, 0)])
+
+    expect(verdict.action).toBe('LOWER_LOAD')
+    expect(verdict.nextWeight).toBe(70)
+  })
+
+  it('keeps that weight through a deload, and for a lift that hurt', () => {
+    const sets = [set(40, 8, 6), set(60, 8, 2)]
+
+    expect(progress(sets, { week: weekPrescription(6) }).nextWeight).toBe(60)
+    expect(progress(sets, { hurtLastTime: true })).toMatchObject({ action: 'HOLD', nextWeight: 60 })
+  })
+
+  it('leaves a session that only went down as it was', () => {
+    expect(progress([set(100, 6, 1), set(80, 6, 1)]).nextWeight).toBeUndefined()
+  })
+})
+
 describe('what overrides the reps', () => {
   it.each([
     ['earned an increase', [set(100, 8, 0)]],

@@ -107,8 +107,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const slots: SessionSlotView[] = week.slots.map((slot) => {
     const last = previous.get(slot.exercise.id)
 
-    // §7.8's verdict on last session. Null on the first exposure — there is nothing to
-    // progress from, and inventing a suggestion would be worse than offering none.
+    // §7.8's verdict on last session. Null on the first exposure: there is nothing to progress
+    // from, so the first set decides the rest as it is logged. See nextStartingLoad.
     const verdict = last
       ? progressExercise({
           sets: last.sets,
@@ -130,6 +130,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       targetSets: slot.effectiveSets,
       repRangeLow: slot.repRangeLow,
       repRangeHigh: slot.repRangeHigh,
+      equipment: slot.exercise.equipment,
+      unit: user.unitPreference,
       restSeconds: slot.restSeconds,
       supersetGroup: slot.supersetGroup,
       previous: last?.sets ?? [],
