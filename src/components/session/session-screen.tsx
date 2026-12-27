@@ -6,6 +6,7 @@ import { Button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
 import { ExerciseSheet, type SheetGuide } from '@/components/session/exercise-sheet'
 import { FinishSheet, type LiftChoice } from '@/components/session/finish-sheet'
+import { LoadGuide } from '@/components/session/load-guide'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
 import { SetGrid } from '@/components/session/set-grid'
 import { useOfflineCopy } from '@/lib/offline/use-offline-copy'
@@ -21,6 +22,7 @@ import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
 import type { JointPainPlan } from '@/lib/program/adjust'
 import type { ProgressionAction } from '@/lib/program/progression'
+import type { WarmupRamp } from '@/lib/program/warmup'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import type { BudgetedMuscle, JointAnswer, Unit } from '@/lib/validation/domain'
 
@@ -30,6 +32,7 @@ export interface SessionSlotView extends SlotInput {
   restSeconds: number
   supersetGroup: string | null
   firstCue: string | null
+  warmup: WarmupRamp
   guide: SheetGuide
   /** §7.8's verdict on last session, and what it means for today's numbers. */
   progression: {
@@ -181,6 +184,13 @@ export function SessionScreen({
                   <p className="text-faint mb-2 text-[11px] leading-[1.45]">{slot.firstCue}</p>
                 )
               )}
+
+              <LoadGuide
+                slot={slot}
+                sets={slotLog.sets}
+                exerciseName={slot.name}
+                ramp={slot.warmup}
+              />
 
               <SetGrid
                 slot={slot}

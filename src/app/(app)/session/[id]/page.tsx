@@ -9,6 +9,7 @@ import type { JointPainPlan, LiftSwap } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import { effectiveDay } from '@/lib/program/effective'
 import { progressExercise, weekPrescription } from '@/lib/program/progression'
+import { warmupRamps } from '@/lib/program/warmup'
 import { humanise } from '@/lib/format'
 import { findJointPainSwap } from '@/lib/session/joint-pain-swap'
 import { exerciseGuideContentSchema } from '@/lib/validation/guide'
@@ -104,7 +105,9 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
 
   const prescription = weekPrescription(session.weekIndex)
 
-  const slots: SessionSlotView[] = week.slots.map((slot) => {
+  const ramps = warmupRamps(week.slots)
+
+  const slots: SessionSlotView[] = week.slots.map((slot, index) => {
     const last = previous.get(slot.exercise.id)
 
     // §7.8's verdict on last session. Null on the first exposure: there is nothing to progress
@@ -140,6 +143,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       logged: logged
         .filter((entry) => entry.programSlotId === slot.id)
         .map(({ programSlotId: _slot, ...entry }) => entry),
+      warmup: ramps[index] ?? null,
       firstCue: firstCue(slot.exercise.guide?.cues),
       // Loaded with the session so the guide opens over it rather than navigating away and
       // taking the rest timer with it.
