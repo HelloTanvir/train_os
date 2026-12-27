@@ -64,6 +64,10 @@ export function LoadGuide({
       {isBarbell && (
         <span className={LINE}>
           Each side <span className={NUMBERS}>{describePlates(weight, bar, unit)}</span>
+          {' · '}
+          <span className="underline decoration-dotted underline-offset-2">
+            {bar} {unit.toLowerCase()} bar
+          </span>
         </span>
       )}
     </>
@@ -73,7 +77,7 @@ export function LoadGuide({
 
   return (
     <Sheet>
-      <SheetTrigger className="mb-2 block w-full text-left">{lines}</SheetTrigger>
+      <SheetTrigger className="mb-1 block w-full py-1 text-left">{lines}</SheetTrigger>
 
       <SheetContent
         side="bottom"
@@ -82,7 +86,7 @@ export function LoadGuide({
         <SheetHeader>
           <SheetTitle className="text-lg font-extrabold">Loading the bar</SheetTitle>
           <SheetDescription className="text-dim text-xs">
-            {exerciseName}. Weights include the bar.
+            {exerciseName}. Weights include the bar, and plates are for each side.
           </SheetDescription>
         </SheetHeader>
 
@@ -138,8 +142,8 @@ function PlateRow({
 
 function describePlates(weight: number, bar: number, unit: Unit): string {
   const load = platesFor(weight, bar, unit)
-  if (!load) return `lighter than the ${bar} ${unit.toLowerCase()} bar`
+  if (!load) return 'lighter than the bar'
 
-  const plates = load.perSide.length > 0 ? load.perSide.join(' + ') : 'just the bar'
+  const plates = load.perSide.length > 0 ? load.perSide.join(' + ') : 'no plates'
   return load.total === weight ? plates : `${plates} (makes ${load.total})`
 }
