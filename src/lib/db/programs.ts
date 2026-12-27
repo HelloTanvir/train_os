@@ -1,12 +1,15 @@
 import 'server-only'
 import { DEFAULT_MUSCLE_BUDGETS, type MuscleBudget } from '@/lib/program/budget'
 import type { CatalogueExercise, SwapCandidate } from '@/lib/program/catalogue'
+import { PAINFUL_LIFT_WEEKS } from '@/lib/program/autoregulation'
 import { previousBlockOf, type PreviousBlock } from '@/lib/program/compose'
 import type { Constraints } from '@/lib/program/constraints'
 import { constraintsSchema } from '@/lib/program/constraints'
 import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
 import { parseProgramReport, type ProgramReport } from '@/lib/validation/program-report'
 import { db } from './client'
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 const PROGRAMMABLE = {
   status: 'PUBLISHED',
@@ -187,15 +190,23 @@ export async function getActiveProgram(userId: string): Promise<StoredProgram | 
  * The active block as the next one needs to see it. The rebuild preview and the save both read
  * it from here, so they rotate away from the same thing.
  *
- * Joint pain is the only change that replaces an anchor inside a block, so an anchor from
- * earlier in the lineage that is no longer one is a lift that hurt.
+ * Lifts the user named as painful are remembered for `PAINFUL_LIFT_WEEKS`. One swapped because
+ * they were not sure which hurt is remembered for this block only, since it was a guess. Joint
+ * pain is the only change that replaces an anchor inside a block, so an anchor from earlier in
+ * the lineage that is no longer one is such a lift.
  */
 export async function getPreviousBlock(
   userId: string,
   program: StoredProgram,
 ): Promise<PreviousBlock> {
   const block = previousBlockOf(program.days)
-  const replaced = await db().programSlot.findMany({
+  const since = new Date(Date.now() - PAINFUL_LIFT_WEEKS * WEEK_MS)
+  const named = db().painfulLift.findMany({
+    where: { sessionFeedback: { session: { userId, endedAt: { gte: since } } } },
+    distinct: ['exerciseId'],
+    select: { exerciseId: true },
+  })
+  const replaced = db().programSlot.findMany({
     where: {
       role: 'ANCHOR',
       exerciseId: { notIn: [...block.anchorIds] },
@@ -210,7 +221,8 @@ export async function getPreviousBlock(
     select: { exerciseId: true },
   })
 
-  return { ...block, painfulIds: replaced.map((slot) => slot.exerciseId) }
+  const painful = (await Promise.all([named, replaced])).flat()
+  return { ...block, painfulIds: [...new Set(painful.map((entry) => entry.exerciseId))] }
 }
 
 /**

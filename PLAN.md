@@ -653,3 +653,15 @@ worked out again. Nothing is cut to fit the clock: losing a second lift is no an
 
 Accepted for now: the report still changes only the day it was made on, and a lift with nothing
 gentler stays with the advice to skip it.
+
+### 2026-12-26 — A lift that hurt is remembered for 26 weeks
+
+A painful anchor used to be avoided for one block, inferred from its disappearance from the lineage.
+That cannot work for accessories, because rotation replaces them too. Lifts the user names are now
+read from `PainfulLift` for 26 weeks after the session, by new blocks, mid-block accessory swaps and
+joint-pain swaps. The inference stays for anchors swapped on a "Not sure", for one block, since a
+guess should not bar a lift for months.
+
+The 26 weeks are a product choice, not a recovery time. The lift comes back sooner only when its
+movement has nothing else, and an anchor with nothing gentler still carries over with the advice to
+skip it. The engine notes name what is left out. There is no way to clear a lift early yet.

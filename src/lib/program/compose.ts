@@ -57,7 +57,7 @@ export interface UncoveredPattern {
 export interface PreviousBlock {
   anchorIds: readonly string[]
   accessoryIds: readonly string[]
-  /** Anchors the block started with and lost to joint pain. */
+  /** Lifts that hurt: named by the user lately, or anchors this block lost to joint pain. */
   painfulIds: readonly string[]
 }
 

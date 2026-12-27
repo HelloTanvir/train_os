@@ -174,4 +174,91 @@ describe.skipIf(!hasDatabase).sequential('building the next block', () => {
       'dumbbell-bench-press',
     )
   })
+
+  describe('a lift the user named', () => {
+    const CURL = 'barbell-curl'
+    const all = (program: StoredProgram) => [...slugs(program, true), ...slugs(program, false)]
+
+    async function reportCurlPain(): Promise<string> {
+      const day = (await activeProgram()).days[0]!
+      const curl = day.slots.find((slot) => slot.exercise.slug === CURL)!
+      const sessionId = await startSession(caller.id, day.id, 1)
+      const result = await finishSessionAction(sessionId, {
+        pump: 1,
+        soreness: 1,
+        jointPain: 2,
+        workload: 1,
+        painfulJoint: 'WRIST',
+        painfulExerciseIds: [curl.exercise.id],
+      })
+      expect(result).toEqual({ error: null })
+      return sessionId
+    }
+
+    it('stays out of the rest of this block and the ones after it, and the notes say so', async () => {
+      await reportCurlPain()
+      expect(all(await activeProgram())).not.toContain(CURL)
+
+      await swapAccessoriesAction()
+      expect(all(await activeProgram())).not.toContain(CURL)
+
+      for (let block = 0; block < 3; block += 1) {
+        await expect(submit((await activeProgram()).id)).rejects.toThrow(BUILT)
+        const program = await activeProgram()
+        expect(all(program)).not.toContain(CURL)
+        expect(program.report?.notes.map((note) => note.text)).toContain(
+          'Left out because they hurt: Barbell curl.',
+        )
+      }
+    })
+
+    it('is forgotten after 26 weeks, and only for the user who reported it', async () => {
+      const sessionId = await reportCurlPain()
+      const remembered = async (userId = caller.id) =>
+        (await getPreviousBlock(userId, await activeProgram())).painfulIds.length
+      const endedDaysAgo = (days: number) =>
+        db().session.update({
+          where: { id: sessionId },
+          data: { endedAt: new Date(Date.now() - days * 24 * 60 * 60 * 1000) },
+        })
+
+      await endedDaysAgo(26 * 7 - 1)
+      expect(await remembered()).toBe(1)
+      expect(await remembered((await createTestUser('rebuild-stranger')).id)).toBe(0)
+
+      await endedDaysAgo(26 * 7 + 1)
+      expect(await remembered()).toBe(0)
+    })
+
+    it('is never offered as the gentler lift for something else', async () => {
+      const dumbbell = await db().exercise.findUniqueOrThrow({
+        where: { slug: 'dumbbell-biceps-curl' },
+        select: { id: true },
+      })
+      const earlier = await db().session.create({
+        data: {
+          userId: caller.id,
+          programDayId: (await activeProgram()).days[1]!.id,
+          weekIndex: 1,
+          status: 'COMPLETED',
+          endedAt: new Date(),
+          feedback: {
+            create: {
+              pump: 1,
+              soreness: 1,
+              jointPain: 2,
+              workload: 1,
+              painfulLifts: { create: { exerciseId: dumbbell.id } },
+            },
+          },
+        },
+      })
+      expect(earlier.status).toBe('COMPLETED')
+
+      await reportCurlPain()
+      const after = all(await activeProgram())
+      expect(after).not.toContain(CURL)
+      expect(after).not.toContain('dumbbell-biceps-curl')
+    })
+  })
 })

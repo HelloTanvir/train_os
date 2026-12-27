@@ -15,6 +15,12 @@ export interface SessionFeedbackScores {
 
 export const MAX_SET_DELTA = 2
 
+/**
+ * How long a lift the user said hurt is kept out of new plans. A product choice, a little over
+ * four blocks, and not a recovery time: nothing here knows whether a joint has healed.
+ */
+export const PAINFUL_LIFT_WEEKS = 26
+
 export interface AutoregulationVerdict {
   /** Sets to add or remove from the muscles trained that day, at their next occurrence. */
   setDelta: number

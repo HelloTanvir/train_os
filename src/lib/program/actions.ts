@@ -20,7 +20,7 @@ import { getProgramProgress } from '@/lib/db/sessions'
 import type { Split } from '@/lib/validation/domain'
 import type { ProgramReport } from '@/lib/validation/program-report'
 import { constraintsSchema, type Constraints } from './constraints'
-import { generateProgram, type GeneratedProgram } from './generate'
+import { generateProgram, painNotes, type GeneratedProgram } from './generate'
 import { buildVolumeLedger } from './ledger'
 import { weeklyTargets } from './budget'
 import { estimateSessionMinutes } from './time'
@@ -194,6 +194,7 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
           kind: 'REDISTRIBUTED',
           text: `${rotated} accessory ${rotated === 1 ? 'lift' : 'lifts'} swapped. The anchors and their progression are untouched.`,
         },
+        ...painNotes(painfulIds, after, catalogue),
         ...(trimmed.length > 0
           ? [
               {
