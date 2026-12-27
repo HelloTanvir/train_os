@@ -180,10 +180,10 @@ describe('chooseGentlerLift', () => {
   const choose = (
     exercise: Candidate,
     joint: Joint | null,
-    { from = catalogue, equipment = everything as ReadonlySet<Equipment> } = {},
+    { from = catalogue, equipment = everything as ReadonlySet<Equipment>, isNamed = false } = {},
   ) => {
     const slot = { exercise, repRangeLow: 5, repRangeHigh: 8 }
-    const { to, outcome } = chooseGentlerLift(slot, from, equipment, joint)
+    const { to, outcome } = chooseGentlerLift(slot, from, equipment, joint, isNamed)
     return [to?.slug ?? null, outcome]
   }
   const rescored = (slug: string, loads: Partial<JointLoads>) =>
@@ -196,6 +196,13 @@ describe('chooseGentlerLift', () => {
 
   it('leaves a lift alone when it asks little of the joint', () => {
     expect(choose(lift('barbell-row'), 'SHOULDER')).toEqual([null, 'NOT_INVOLVED'])
+  })
+
+  it('never waves off a lift the user named, whatever it scores', () => {
+    expect(choose(lift('barbell-row'), 'SHOULDER', { isNamed: true })).toEqual([
+      'single-arm-dumbbell-row',
+      'LESS_TIRING',
+    ])
   })
 
   it('can move sideways in fatigue, but never to a more tiring lift', () => {

@@ -70,9 +70,23 @@ model SessionFeedback {
   /// Where it hurt. Only set alongside real pain, and null even then when the user was not sure.
   painfulJoint Joint?
 
-  adjustments VolumeAdjustment[]
+  adjustments  VolumeAdjustment[]
+  painfulLifts PainfulLift[]
 
   createdAt DateTime @default(now())
+}
+
+/// A lift the user said hurt, alongside real joint pain. Rows here are only what was named: a
+/// lift the app swapped on a guess has none.
+model PainfulLift {
+  sessionFeedbackId String
+  sessionFeedback   SessionFeedback @relation(fields: [sessionFeedbackId], references: [id], onDelete: Cascade)
+
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  @@id([sessionFeedbackId, exerciseId])
+  @@index([exerciseId])
 }
 
 model BodyMetric {

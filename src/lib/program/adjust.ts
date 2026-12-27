@@ -161,8 +161,8 @@ function bySlotFit(a: SwapCandidate, b: SwapCandidate, slot: SwappableSlot): num
   )
 }
 
-/** Why an anchor was swapped or kept, which is what the finish sheet has to explain. */
-export type AnchorSwapOutcome =
+/** Why a lift was swapped or kept, which is what the finish sheet has to explain. */
+export type LiftSwapOutcome =
   /** Replaced by a lift that asks less of the joint that hurts. */
   | 'SPARES_JOINT'
   /** Replaced by a less tiring lift, with no claim about the joint. */
@@ -172,34 +172,57 @@ export type AnchorSwapOutcome =
   /** Kept: it may well be the problem, and there is nothing gentler to offer. */
   | 'NOTHING_GENTLER'
 
-/** What joint pain does to one anchor. `to` is null when the lift stays. */
-export interface AnchorSwap {
-  /** The slot's position in the day. */
-  order: number
+/** What joint pain does to one lift. `to` is null when the lift stays. */
+export interface LiftSwap {
   from: CatalogueExercise
   to: CatalogueExercise | null
-  outcome: AnchorSwapOutcome
+  outcome: LiftSwapOutcome
+}
+
+/** What pain in one joint would do to a day. */
+export interface JointPainPlan<Swap = LiftSwap> {
+  /** Every lift on the day, for the user to say which ones hurt. */
+  named: Swap[]
+  /** For a user who is not sure which lift hurt. Anchors only: accessories are not guessed at. */
+  guessed: Swap[]
 }
 
 /**
- * Every anchor on a day, with the gentler lift that would replace it.
+ * Every lift on a day, with the gentler one that would replace it.
  *
  * The finish sheet shows this and the server applies it, so the sheet cannot promise a swap
  * the server then finds it has no lift for.
  */
-export function planAnchorSwaps(
-  slots: readonly (SwappableSlot & { order: number; role: SlotRole })[],
+export function planJointPainSwaps(
+  slots: readonly (SwappableSlot & { role: SlotRole })[],
   catalogue: readonly SwapCandidate[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
   joint: Joint | null,
-): AnchorSwap[] {
-  return slots
-    .filter((slot) => slot.role === 'ANCHOR')
-    .map((slot) => ({
-      order: slot.order,
+): JointPainPlan {
+  const plan = (chosen: typeof slots, isNamed: boolean): LiftSwap[] =>
+    chosen.map((slot) => ({
       from: slot.exercise,
-      ...chooseGentlerLift(slot, catalogue, availableEquipment, joint),
+      ...chooseGentlerLift(slot, catalogue, availableEquipment, joint, isNamed),
     }))
+
+  return {
+    named: plan(slots, true),
+    guessed: plan(
+      slots.filter((slot) => slot.role === 'ANCHOR'),
+      false,
+    ),
+  }
+}
+
+/** The part of a plan the user's answer picks out. No lift named means they were not sure. */
+export function swapsFor<Swap>(
+  plan: JointPainPlan<Swap>,
+  painfulIds: readonly string[],
+  idOf: (swap: Swap) => string,
+): readonly Swap[] {
+  return painfulIds.length > 0
+    ? plan.named.filter((swap) => painfulIds.includes(idOf(swap)))
+    : plan.guessed
 }
 
 /** A joint load that is no reason to change the lift. */
@@ -216,17 +239,21 @@ const LITTLE_LOAD = 1
  *
  * With no joint named, or a lift nobody has scored, there is only fatigue to go on. An
  * unscored substitute is never offered for a named joint: unknown is not gentle.
+ *
+ * A lift the user named is never waved off as uninvolved. They felt it, and the score is only
+ * a judgement.
  */
 export function chooseGentlerLift(
   slot: SwappableSlot,
   catalogue: readonly SwapCandidate[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
   joint: Joint | null,
-): Pick<AnchorSwap, 'to' | 'outcome'> {
+  isNamed: boolean,
+): Pick<LiftSwap, 'to' | 'outcome'> {
   const field = joint && JOINT_LOAD_FIELD[joint]
   const load = field && catalogue.find((entry) => entry.id === slot.exercise.id)?.[field]
   if (!field || !load) return lessTiring(slot, catalogue, availableEquipment)
-  if (load <= LITTLE_LOAD) return { to: null, outcome: 'NOT_INVOLVED' }
+  if (load <= LITTLE_LOAD && !isNamed) return { to: null, outcome: 'NOT_INVOLVED' }
 
   const loadOf = (candidate: SwapCandidate) => candidate[field] ?? Infinity
   const kinder = substitutesFor(slot, catalogue, availableEquipment)
@@ -244,7 +271,7 @@ function lessTiring(
   slot: SwappableSlot,
   catalogue: readonly SwapCandidate[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
-): Pick<AnchorSwap, 'to' | 'outcome'> {
+): Pick<LiftSwap, 'to' | 'outcome'> {
   const to = findLowerFatigueVariant(slot, catalogue, availableEquipment)
   return { to, outcome: to ? 'LESS_TIRING' : 'NOTHING_GENTLER' }
 }

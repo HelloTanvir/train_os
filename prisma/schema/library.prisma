@@ -55,6 +55,7 @@ model Exercise {
   media        ExerciseMedia[]
   programSlots ProgramSlot[]
   setLogs      SetLog[]
+  painReports  PainfulLift[]
 
   @@index([status, isProgrammable])
   @@index([primaryMuscle])

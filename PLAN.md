@@ -636,3 +636,20 @@ of letting it fail, which the sync badge and the finish button rely on.
 
 Accepted for now: starting a session offline is not possible, because the server creates it and
 enforces one at a time. Safari on an iPhone has not been tested.
+
+### 2026-12-26 — Joint-pain swaps ask which lift hurt, and reach accessories
+
+This replaces the 2026-12-25 entry's "accessories are still never swapped for pain". Every
+programmable lift now has joint scores, but scores alone cannot find the culprit: on the default
+Upper A, five of six lifts ask at least a moderate amount of the elbow. So the finish sheet asks.
+
+A named lift is swapped by the same rules as before, whatever its score, and the others stay.
+"Not sure" keeps the old behaviour: anchors only, because swapping accessories on a guess would
+change most of a day. Named lifts are stored in `PainfulLift`, beside the feedback and in its
+transaction, so finishing again with other answers replaces them. The frozen program is untouched.
+
+A swap can pair supersets differently and take longer, so pairs, minutes and the volume ledger are
+worked out again. Nothing is cut to fit the clock: losing a second lift is no answer to one that hurt.
+
+Accepted for now: the report still changes only the day it was made on, and a lift with nothing
+gentler stays with the advice to skip it.

@@ -14,14 +14,24 @@ import { humanise } from '@/lib/format'
 import {
   autoregulate,
   describeVerdict,
-  type NamedAnchorSwap,
+  type LiftSwapSummary,
   type SessionFeedbackScores,
 } from '@/lib/program/autoregulation'
+import { swapsFor, type JointPainPlan } from '@/lib/program/adjust'
 import { weekPrescription } from '@/lib/program/progression'
 import { finishSessionAction } from '@/lib/session/actions'
 import { clearSession } from '@/lib/session/queue'
 import { cn } from '@/lib/utils'
-import { JOINT_ANSWERS, type BudgetedMuscle, type JointAnswer } from '@/lib/validation/domain'
+import {
+  JOINT_ANSWERS,
+  JOINT_LOAD_FIELD,
+  type BudgetedMuscle,
+  type JointAnswer,
+  type JointLoads,
+} from '@/lib/validation/domain'
+
+/** A lift the user can say hurt, and what it asks of each joint. */
+export type LiftChoice = { id: string; name: string } & JointLoads
 
 type Answers = Partial<SessionFeedbackScores>
 
@@ -41,7 +51,7 @@ const QUESTIONS = [
 }[]
 
 /**
- * Four taps, then the consequence, then the commit. Real joint pain asks one more: where.
+ * Four taps, then the consequence, then the commit. Real joint pain asks two more: where, and which lift.
  *
  * The verdict is shown before it is applied because the adjustment is the app doing
  * something to next week on the user's behalf — and the same pure function computes what is
@@ -54,7 +64,8 @@ export function FinishSheet({
   sessionId,
   dayName,
   muscles,
-  anchorSwaps,
+  lifts,
+  jointPainPlans,
   weekIndex,
   totalWeeks,
   flushQueue,
@@ -64,8 +75,10 @@ export function FinishSheet({
   sessionId: string
   dayName: string
   muscles: BudgetedMuscle[]
-  /** What pain in each joint would do to the anchors. Null when the block has no later session. */
-  anchorSwaps: Record<JointAnswer, NamedAnchorSwap[]> | null
+  /** The lifts in this session. */
+  lifts: LiftChoice[]
+  /** What pain in each joint would do to them. Null when the block has no later session. */
+  jointPainPlans: Record<JointAnswer, JointPainPlan<LiftSwapSummary>> | null
   weekIndex: number
   totalWeeks: number
   /** Sends anything still queued. Resolves false if it could not. */
@@ -74,6 +87,8 @@ export function FinishSheet({
   const router = useRouter()
   const [answers, setAnswers] = useState<Answers>({})
   const [where, setWhere] = useState<JointAnswer>()
+  /** Empty when the user is not sure which lift it was. */
+  const [hurtIds, setHurtIds] = useState<string[]>()
   const [showVerdict, setShowVerdict] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -81,10 +96,11 @@ export function FinishSheet({
   const hurts = answers.jointPain === 2
   const complete =
     QUESTIONS.every((question) => answers[question.key] !== undefined) &&
-    (!hurts || where !== undefined)
+    (!hurts || (where !== undefined && hurtIds !== undefined))
   // Left out unless there is real pain, so an answer given before a change of mind is not sent.
   const painfulJoint = hurts && where && where !== 'UNSURE' ? where : null
-  const feedback = { ...(answers as SessionFeedbackScores), painfulJoint }
+  const painfulExerciseIds = hurts ? (hurtIds ?? []) : []
+  const feedback = { ...(answers as SessionFeedbackScores), painfulJoint, painfulExerciseIds }
   const verdict = complete ? autoregulate(feedback) : null
   // Null in the final week: there is no week after the deload, and promising one was a lie
   // the sheet told every user who finished a block.
@@ -92,6 +108,15 @@ export function FinishSheet({
 
   const answer = (key: keyof SessionFeedbackScores, value: number) => {
     setAnswers((current) => ({ ...current, [key]: value }))
+    setShowVerdict(false)
+  }
+
+  const toggleLift = (id: string) => {
+    setHurtIds((current = []) => {
+      if (!current.includes(id)) return [...current, id]
+      const rest = current.filter((entry) => entry !== id)
+      return rest.length > 0 ? rest : undefined
+    })
     setShowVerdict(false)
   }
 
@@ -164,6 +189,24 @@ export function FinishSheet({
                   className="grid-cols-4"
                 />
               )}
+              {question.key === 'jointPain' && hurts && where && (
+                <Choices
+                  name="painfulLifts"
+                  prompt="Which lift? Pick any that hurt."
+                  multiple
+                  options={[
+                    ...byLoadOn(where, lifts).map(({ id, name }) => ({ label: name, value: id })),
+                    { label: 'Not sure', value: NOT_SURE },
+                  ]}
+                  selected={hurtIds?.length === 0 ? NOT_SURE : hurtIds}
+                  onSelect={(value) => {
+                    if (value !== NOT_SURE) return toggleLift(value)
+                    setHurtIds([])
+                    setShowVerdict(false)
+                  }}
+                  className="grid-cols-2"
+                />
+              )}
             </Fragment>
           ))}
 
@@ -185,7 +228,13 @@ export function FinishSheet({
                   verdict,
                   muscles,
                   dayName,
-                  anchorSwaps?.[painfulJoint ?? 'UNSURE'] ?? [],
+                  jointPainPlans
+                    ? swapsFor(
+                        jointPainPlans[painfulJoint ?? 'UNSURE'],
+                        painfulExerciseIds,
+                        (swap) => swap.exerciseId,
+                      )
+                    : [],
                   painfulJoint,
                 )}
               </p>
@@ -211,20 +260,31 @@ export function FinishSheet({
   )
 }
 
-/** One question's row of taps. */
+const NOT_SURE = 'NOT_SURE'
+
+/** The likeliest culprits first. A lift nobody has scored goes last, in plan order. */
+function byLoadOn(where: JointAnswer, lifts: readonly LiftChoice[]): readonly LiftChoice[] {
+  if (where === 'UNSURE') return lifts
+  const field = JOINT_LOAD_FIELD[where]
+  return [...lifts].sort((a, b) => (b[field] ?? 0) - (a[field] ?? 0))
+}
+
+/** One question's taps. */
 function Choices<Value extends string | number>({
   name,
   prompt,
   options,
   selected,
   onSelect,
+  multiple = false,
   className = 'grid-cols-3',
 }: {
   name: string
   prompt: string
   options: readonly { label: string; value: Value }[]
-  selected: Value | undefined
+  selected: Value | readonly Value[] | undefined
   onSelect: (value: Value) => void
+  multiple?: boolean
   className?: string
 }) {
   return (
@@ -232,12 +292,12 @@ function Choices<Value extends string | number>({
       <legend className="mb-1.5 text-[12.5px] font-semibold">{prompt}</legend>
       <div className={cn('grid gap-1.5', className)}>
         {options.map(({ label, value }) => (
-          <label key={label}>
+          <label key={value}>
             <input
-              type="radio"
+              type={multiple ? 'checkbox' : 'radio'}
               name={name}
               value={value}
-              checked={selected === value}
+              checked={Array.isArray(selected) ? selected.includes(value) : selected === value}
               onChange={() => onSelect(value)}
               className="peer sr-only"
             />

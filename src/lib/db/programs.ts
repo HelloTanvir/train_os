@@ -30,6 +30,15 @@ const CATALOGUE_SELECT = {
   defaultRepHigh: true,
 } as const
 
+export const JOINT_LOAD_SELECT = {
+  kneeLoad: true,
+  hipLoad: true,
+  lowerBackLoad: true,
+  shoulderLoad: true,
+  elbowLoad: true,
+  wristLoad: true,
+} as const
+
 /**
  * Everything the engine may select from: published, programmable, and nothing else.
  *
@@ -54,12 +63,7 @@ export async function getSwapCandidates(): Promise<SwapCandidate[]> {
     where: PROGRAMMABLE,
     select: {
       ...CATALOGUE_SELECT,
-      kneeLoad: true,
-      hipLoad: true,
-      lowerBackLoad: true,
-      shoulderLoad: true,
-      elbowLoad: true,
-      wristLoad: true,
+      ...JOINT_LOAD_SELECT,
     },
   })
 

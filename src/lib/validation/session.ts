@@ -37,10 +37,16 @@ export const sessionFeedbackSchema = z
     workload: z.int().min(0).max(2),
     /** Asked only after real pain. Null when the user was not sure which joint it was. */
     painfulJoint: jointSchema.nullish(),
+    /** The lifts that hurt. Empty when the user was not sure which. */
+    painfulExerciseIds: z.array(z.string().min(1)).max(20).optional(),
   })
   .refine((feedback) => !feedback.painfulJoint || feedback.jointPain === 2, {
     message: 'A joint only goes with real pain.',
     path: ['painfulJoint'],
+  })
+  .refine((feedback) => !feedback.painfulExerciseIds?.length || feedback.jointPain === 2, {
+    message: 'A lift only goes with real pain.',
+    path: ['painfulExerciseIds'],
   })
 
 export type SessionFeedbackInput = z.infer<typeof sessionFeedbackSchema>
