@@ -102,25 +102,25 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   ])
   const week = effectiveDay(session.programDay, session.weekIndex, adjustments)
 
-  const targetRir = weekPrescription(session.weekIndex).rirLow
+  const prescription = weekPrescription(session.weekIndex)
 
   const slots: SessionSlotView[] = week.slots.map((slot) => {
-    const previousSets = previous.get(slot.exercise.id) ?? []
+    const last = previous.get(slot.exercise.id)
 
     // §7.8's verdict on last session. Null on the first exposure — there is nothing to
     // progress from, and inventing a suggestion would be worse than offering none.
-    const verdict =
-      previousSets.length > 0
-        ? progressExercise({
-            sets: previousSets,
-            repRangeLow: slot.repRangeLow,
-            repRangeHigh: slot.repRangeHigh,
-            targetRir,
-            prescribedSets: slot.effectiveSets,
-            equipment: slot.exercise.equipment,
-            unit: user.unitPreference,
-          })
-        : null
+    const verdict = last
+      ? progressExercise({
+          sets: last.sets,
+          prescribedSets: last.prescribedSets,
+          hurtLastTime: last.hurt,
+          repRangeLow: slot.repRangeLow,
+          repRangeHigh: slot.repRangeHigh,
+          week: prescription,
+          equipment: slot.exercise.equipment,
+          unit: user.unitPreference,
+        })
+      : null
 
     return {
       slotId: slot.id,
@@ -132,7 +132,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       repRangeHigh: slot.repRangeHigh,
       restSeconds: slot.restSeconds,
       supersetGroup: slot.supersetGroup,
-      previous: previousSets,
+      previous: last?.sets ?? [],
+      targetRir: prescription.rirHigh,
       personalBest: bests.get(slot.exercise.id) ?? null,
       logged: logged
         .filter((entry) => entry.programSlotId === slot.id)
@@ -185,7 +186,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       dayName={session.programDay.name}
       weekIndex={session.weekIndex}
       totalWeeks={session.programDay.program.weeks}
-      rirLabel={weekPrescription(session.weekIndex).label}
+      rirLabel={prescription.label}
       slots={slots}
       muscles={muscles}
       lifts={session.programDay.slots.map(({ exercise }) => ({

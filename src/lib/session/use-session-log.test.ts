@@ -77,6 +77,7 @@ async function openSession(listed?: Awaited<ReturnType<typeof serverSets>>) {
       targetSets: 3,
       previous: [],
       personalBest: { weight: 102, reps: 5, rir: 2 },
+      targetRir: 3,
       logged: await serverSets(),
     },
   ]
@@ -97,10 +98,8 @@ async function openSession(listed?: Awaited<ReturnType<typeof serverSets>>) {
     ticked: () => hook.log[0]?.sets.map((set) => (set.done ? Number(set.weight) : null)),
     typed: () => hook.log[0]?.sets.map((set) => set.weight),
     syncState: () => hook.syncState,
-    tick: async (index: number, weight: number) => {
-      await act(async () =>
-        hook.update(slotId, index, { weight: String(weight), reps: '5', rir: '2' }),
-      )
+    tick: async (index: number, weight: number, rir = '2') => {
+      await act(async () => hook.update(slotId, index, { weight: String(weight), reps: '5', rir }))
       await act(async () => {
         expect(hook.completeSet(slotId, index)).toEqual({ ok: true })
       })
@@ -187,6 +186,12 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
   afterAll(async () => {
     vi.unstubAllGlobals()
     await deleteTestUsers()
+  })
+
+  it('logs this week’s effort target when the RIR field is left empty', async () => {
+    await screen.tick(0, 100, '')
+    await saved(screen)
+    expect((await serverSets()).map((set) => set.rir)).toEqual([3])
   })
 
   it('takes it off the server when there is signal', async () => {

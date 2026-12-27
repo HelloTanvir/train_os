@@ -161,7 +161,11 @@ existed and was cut), then days.
 
 **Progression.** Six weeks: 3 → 2 → 2 → 1 → 0-1 RIR, then a deload that halves the volume and
 leaves the loads exactly where they are. Per exercise, double progression — when _every_ set
-reaches the top of the rep range at the target effort, the load goes up and the reps reset.
+reaches the top of the rep range, the load goes up and the reps reset, however hard the sets were:
+reps to spare at the top of the range mean the weight is too light. When every set misses the
+bottom of the range, the load comes down to one the estimated max says will fit. A lift the user
+named as painful in its last session never goes up. The next block carries on from the last normal
+week, not from the deload.
 
 **Autoregulation.** Four taps after a session become a set-count change for the muscles trained
 that day, clamped to ±2. Joint pain _overrides_ rather than outweighs: volume holds, and real pain

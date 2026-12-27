@@ -14,6 +14,7 @@ import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
 import type { JointPainPlan } from '@/lib/program/adjust'
+import type { ProgressionAction } from '@/lib/program/progression'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import type { BudgetedMuscle, JointAnswer, Unit } from '@/lib/validation/domain'
 
@@ -28,7 +29,7 @@ export interface SessionSlotView extends SlotInput {
   guide: SheetGuide
   /** §7.8's verdict on last session, and what it means for today's numbers. */
   progression: {
-    action: 'ADD_LOAD' | 'ADD_REPS' | 'HOLD'
+    action: ProgressionAction
     nextWeight: number | null
     nextRepTarget: number
     reason: string
@@ -163,8 +164,10 @@ export function SessionScreen({
                 </span>
               </div>
 
-              {slot.progression && slot.progression.action !== 'HOLD' ? (
-                <p className="text-signal mb-2 text-[11px] leading-[1.45]">
+              {slot.progression ? (
+                <p
+                  className={`mb-2 text-[11px] leading-[1.45] ${slot.progression.action === 'HOLD' ? 'text-dim' : 'text-signal'}`}
+                >
                   {slot.progression.reason}
                 </p>
               ) : (

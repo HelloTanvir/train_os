@@ -165,7 +165,7 @@ describe.skipIf(!hasDatabase).sequential('the training log', () => {
 
   it('offers the last completed session as the ghost values', async () => {
     const previous = await getPreviousPerformance(userId, [exerciseId])
-    const sets = previous.get(exerciseId) ?? []
+    const sets = previous.get(exerciseId)?.sets ?? []
 
     expect(sets.length).toBeGreaterThan(0)
     expect(sets.map((set) => set.setNumber)).toEqual([...sets.map((s) => s.setNumber)].sort())

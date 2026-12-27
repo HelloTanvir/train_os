@@ -84,7 +84,7 @@ export function SetGrid({
               <NumberField
                 label={`${exerciseName} set ${index + 1} reps in reserve`}
                 value={set.rir}
-                placeholder={ghost ? String(ghost.rir) : '2'}
+                placeholder={String(slot.targetRir)}
                 inputMode="numeric"
                 done={set.done}
                 onChange={(rir) => onChange(index, { rir })}
