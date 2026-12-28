@@ -835,3 +835,27 @@ set, draft and saved page in the middle of a workout.
 
 Accepted for now: after a workout finished with no signal, Ledger has to be opened with signal once
 before the next can start. Each visit to Today also asks the server for one more page.
+
+### 2026-12-28 — A block starts from what suited the last one
+
+Every block started from the standard number of sets, so somebody who found each one too much got it
+again. `learnCarriedSets` now reads the block being replaced and `applyCarriedSets` moves accessory
+sets in the new one. Changes inside a block are as they were: one week each, from the frozen plan.
+
+Adding up the one-week changes was tried first and rejected in simulation. "Never got sore" adds a
+set every time and soreness fades with practice, so a lifter who suited two fewer sets but was never
+sore drifted to more than two extra. Effort and lasting soreness decide instead, and the answer is
+read together with the sets it was given on, so "one extra was about right" is kept. The simulated
+lifters were a model of ours; no study tests these four questions this way, and the limits of 2, 3
+and 4 are product choices.
+
+What a block really applied is kept in its report as `carried`, so the next one builds on what
+happened and not on what was asked for. There is no table and no migration. A cut lowers that
+muscle's target as well, or the plan would report it as short for doing what the user asked.
+
+A finished workout can now change the plan without changing the block, so the form sends the carried
+sets it previewed with, and the save is refused if they have moved.
+
+Accepted for now: the four questions cover a whole workout, so every muscle trained that day shares
+the answer. At sixty minutes extra sets often do not fit, and the note says so. Changing experience,
+or a muscle's priority, starts its count again.

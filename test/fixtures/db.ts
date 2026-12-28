@@ -48,6 +48,7 @@ export async function giveUserAProgram(
       notes: generated.notes,
       uncovered: generated.uncovered,
       trimmed: generated.trimmed,
+      carried: generated.carried,
     },
     days: generated.days.map((day) => ({
       dayIndex: day.dayIndex,

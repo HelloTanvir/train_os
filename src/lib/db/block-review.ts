@@ -1,5 +1,6 @@
 import 'server-only'
 import type { BlockReviewInput, ReviewDay, ReviewVersion } from '@/lib/insights/block-review'
+import type { CarriedSets } from '@/lib/program/carry'
 import { constraintsSchema, type Constraints } from '@/lib/program/constraints'
 import {
   progressExercise,
@@ -53,7 +54,12 @@ export interface StoredBlock {
   /** Lifts the user named as painful during the block. */
   painfulLifts: { id: string; name: string }[]
   /** The block that replaced this one, as it was first built. */
-  next: { rootProgramId: string; days: ReviewDay[]; constraints: Constraints | null } | null
+  next: {
+    rootProgramId: string
+    days: ReviewDay[]
+    constraints: Constraints | null
+    carried: CarriedSets
+  } | null
 }
 
 /** One block, whole lineage, with everything logged in it. Null unless it is this user's. */
@@ -155,6 +161,7 @@ export async function getBlock(userId: string, rootProgramId: string): Promise<S
       rootProgramId: next.id,
       days: next.days,
       constraints: parseConstraints(next.generatedFromConfig),
+      carried: parseProgramReport(next.generationReport)?.carried ?? {},
     },
   }
 }

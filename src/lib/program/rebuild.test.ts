@@ -7,10 +7,12 @@ import {
   getProgrammableCatalogue,
   type StoredProgram,
 } from '@/lib/db/programs'
-import { startSession } from '@/lib/db/sessions-write'
+import { getBlockToReplace } from '@/lib/db/carried-sets'
+import { recordSets, startSession } from '@/lib/db/sessions-write'
 import { finishSessionAction } from '@/lib/session/actions'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { generateProgramAction, swapAccessoriesAction } from './actions'
+import { carriedKey } from './carry'
 import { DEFAULT_CONSTRAINTS } from './defaults'
 import { generateProgram } from './generate'
 
@@ -33,13 +35,18 @@ async function activeProgram(): Promise<StoredProgram> {
 }
 
 /** Submits the form as the page would, having previewed against the given program. */
-function submit(previousProgramId: string, experience = DEFAULT_CONSTRAINTS.experience) {
+function submit(
+  previousProgramId: string,
+  experience = DEFAULT_CONSTRAINTS.experience,
+  carriedSets?: string,
+) {
   const form = new FormData()
   form.set('daysPerWeek', String(DEFAULT_CONSTRAINTS.daysPerWeek))
   form.set('sessionMinutes', String(DEFAULT_CONSTRAINTS.sessionMinutes))
   form.set('experience', experience)
   for (const item of DEFAULT_CONSTRAINTS.availableEquipment) form.append('availableEquipment', item)
   form.set('previousProgramId', previousProgramId)
+  if (carriedSets) form.set('carriedSets', carriedSets)
   return generateProgramAction({ error: null }, form)
 }
 
@@ -100,7 +107,7 @@ describe.skipIf(!hasDatabase).sequential('building the next block', () => {
       constraints: DEFAULT_CONSTRAINTS,
       catalogue,
       budgets,
-      previous: await getPreviousBlock(caller.id, before),
+      previous: await getBlockToReplace(caller.id, before),
     })
 
     await expect(submit(before.id)).rejects.toThrow(BUILT)
@@ -195,6 +202,79 @@ describe.skipIf(!hasDatabase).sequential('building the next block', () => {
     expect([...slugs(rotated, true), ...slugs(rotated, false)]).not.toContain(
       'dumbbell-bench-press',
     )
+  })
+
+  describe('feedback on the block before', () => {
+    const HARD = { pump: 1, soreness: 0, jointPain: 0, workload: 2 }
+
+    /** Trains the first two days in full for a week, as each asks for, and answers the same. */
+    async function trainWeek(week: number, feedback = HARD): Promise<void> {
+      const program = await activeProgram()
+      for (const day of program.days.slice(0, 2)) {
+        const sessionId = await startSession(caller.id, day.id, week)
+        await recordSets(
+          caller.id,
+          sessionId,
+          day.slots.flatMap((slot) =>
+            Array.from({ length: slot.targetSets }, (_, index) => ({
+              clientId: crypto.randomUUID(),
+              exerciseId: slot.exercise.id,
+              programSlotId: slot.id,
+              setNumber: index + 1,
+              weight: 40,
+              reps: 8,
+              rir: 1,
+              isWarmup: false,
+              completedAt: new Date(),
+            })),
+          ),
+        )
+        expect(await finishSessionAction(sessionId, feedback)).toEqual({ error: null })
+      }
+    }
+
+    const preview = async () =>
+      carriedKey(await getBlockToReplace(caller.id, await activeProgram()))
+    const accessorySets = (program: StoredProgram) =>
+      program.days
+        .flatMap((day) => day.slots)
+        .filter((slot) => slot.role !== 'ANCHOR')
+        .reduce((sum, slot) => sum + slot.targetSets, 0)
+
+    it('cuts sets from the next block, and a swap inside that block keeps the cut', async () => {
+      const before = await activeProgram()
+      for (const week of [1, 2, 3, 4]) await trainWeek(week)
+      await expect(submit(before.id, 'INTERMEDIATE', await preview())).rejects.toThrow(BUILT)
+
+      const next = await activeProgram()
+      const cuts = Object.values(next.report!.carried)
+      expect(cuts.length).toBeGreaterThan(0)
+      expect(cuts.every((sets) => sets < 0 && sets >= -2)).toBe(true)
+      expect(accessorySets(next)).toBeLessThan(accessorySets(before))
+      expect(next.report!.notes.some(({ kind }) => kind === 'CARRIED')).toBe(true)
+
+      await swapAccessoriesAction()
+      const swapped = await activeProgram()
+      expect(swapped.id).not.toBe(next.id)
+      expect(swapped.report!.carried).toEqual(next.report!.carried)
+    }, 60_000)
+
+    it('refuses a preview made before the last workout was finished', async () => {
+      const before = await activeProgram()
+      for (const week of [1, 2]) await trainWeek(week)
+      const stale = await preview()
+      await trainWeek(3)
+
+      expect((await submit(before.id, 'INTERMEDIATE', stale)).error).toContain('has changed')
+      expect((await activeProgram()).id).toBe(before.id)
+    }, 60_000)
+
+    it("starts at standard for a user whose workouts were somebody else's", async () => {
+      for (const week of [1, 2, 3]) await trainWeek(week)
+      const program = await activeProgram()
+      const stranger = await createTestUser('rebuild-stranger')
+      expect((await getBlockToReplace(stranger.id, program)).carried?.sets).toEqual({})
+    }, 60_000)
   })
 
   describe('a lift the user named', () => {

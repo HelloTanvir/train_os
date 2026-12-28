@@ -7,6 +7,7 @@ import { PillField, SegmentedField } from '@/components/program/choice-controls'
 import { VolumeBars } from '@/components/program/volume-bars'
 import { WeekView } from '@/components/program/week-view'
 import { EXPERIENCE_LABEL } from '@/lib/program/experience'
+import { carriedKey } from '@/lib/program/carry'
 import type { MuscleBudget } from '@/lib/program/budget'
 import type { CatalogueExercise } from '@/lib/program/catalogue'
 import type { PreviousBlock } from '@/lib/program/compose'
@@ -90,6 +91,7 @@ export function ConstraintsForm({
   return (
     <form action={formAction}>
       <input type="hidden" name="previousProgramId" value={replacing?.programId ?? ''} />
+      <input type="hidden" name="carriedSets" value={carriedKey(replacing?.block)} />
       {initial.excludedExerciseIds.map((id) => (
         <input key={id} type="hidden" name="excludedExerciseIds" value={id} />
       ))}

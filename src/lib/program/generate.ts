@@ -5,6 +5,7 @@ import {
   type MuscleBudget,
   type WeeklyTarget,
 } from './budget'
+import { applyCarriedSets, carriedNote, targetsAfterCuts, type CarriedSets } from './carry'
 import type { CatalogueExercise } from './catalogue'
 import {
   capDirectSetsPerSession,
@@ -28,7 +29,13 @@ import { estimateSessionMinutes } from './time'
 export const BLOCK_WEEKS = 6
 
 export type EngineNoteKind =
-  'EXPERIENCE' | 'PRIORITY_TRADE' | 'REDISTRIBUTED' | 'UNCOVERED' | 'SHORTFALL' | 'ALL_CLEAR'
+  | 'EXPERIENCE'
+  | 'PRIORITY_TRADE'
+  | 'CARRIED'
+  | 'REDISTRIBUTED'
+  | 'UNCOVERED'
+  | 'SHORTFALL'
+  | 'ALL_CLEAR'
 
 /** What the program page tells the user about the plan it just built. */
 export interface EngineNote {
@@ -50,6 +57,8 @@ export interface GeneratedProgram {
   uncovered: UncoveredPattern[]
   trimmed: TrimmedSlot[]
   redistributed: RedistributedSet[]
+  /** Sets really added or cut for the last block's feedback. The next block builds on these. */
+  carried: CarriedSets
 }
 
 export interface GenerateInputs {
@@ -66,10 +75,10 @@ export interface GenerateInputs {
  *
  * The order of the stages is the order the rules constrain each other in, and it cannot be
  * rearranged: the split decides the days, the days decide the slots, the cap moves volume
- * between days, the clock removes what still does not fit, priority muscles take
- * sets from the rest, an experienced lifter's extra sets
- * take whatever time is left, and only then can the ledger say
- * what the user actually ended up with. Reporting before trimming would report a plan that
+ * between days, the clock removes what still does not fit, priority muscles take sets from the
+ * rest, an experienced lifter's extra sets take whatever time is left, and what the last block
+ * taught adjusts the result. Only then can the ledger say what the user actually ended up with.
+ * Reporting before trimming would report a plan that
  * was never going to happen.
  *
  * Pure, and deterministic for a given input. The same constraints after the same block always
@@ -80,7 +89,7 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
   const budgets = inputs.budgets ?? DEFAULT_MUSCLE_BUDGETS
 
   const split = selectSplit(constraints.daysPerWeek)
-  const targets = weeklyTargets(budgets, constraints.priorityMuscles, constraints.experience)
+  const standard = weeklyTargets(budgets, constraints.priorityMuscles, constraints.experience)
 
   const { days, uncovered } = composeWeek(
     split.days,
@@ -100,19 +109,25 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
   const redistributed = reconcileRedistribution(days, capped)
 
   const beforeTrade = { totals: weeklyTotals(days), sets: accessorySets(days) }
-  tradeSetsForPriorities(days, targets, constraints.sessionMinutes)
+  tradeSetsForPriorities(days, standard, constraints.sessionMinutes)
 
   const { extraWeeklySets } = EXPERIENCE_RULES[constraints.experience]
   if (extraWeeklySets > 0) {
     const goals = new Map(
-      [...targets].map(([muscle, { weeklySets, ceiling }]) => [
+      [...standard].map(([muscle, { weeklySets, ceiling }]) => [
         muscle,
         Math.min(ceiling, weeklySets + extraWeeklySets),
       ]),
     )
-    addSetsWhereTimeAllows(days, goals, targets, constraints.sessionMinutes)
+    addSetsWhereTimeAllows(days, goals, standard, constraints.sessionMinutes)
   }
-  const setsAfter = accessorySets(days)
+  const afterTrade = { totals: weeklyTotals(days), sets: accessorySets(days) }
+
+  const feedback = inputs.previous?.carried
+    ? applyCarriedSets(days, inputs.previous.carried, constraints, standard)
+    : { applied: {}, missed: {} }
+  const targets = targetsAfterCuts(standard, feedback.applied)
+  const fromFeedback = carriedNote(feedback)
 
   const ledger = buildVolumeLedger({
     days,
@@ -135,20 +150,22 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
     targets,
     ledger,
     notes: [
-      ...experienceNotes(constraints, sum(setsAfter) - sum(beforeTrade.sets)),
+      ...experienceNotes(constraints, sum(afterTrade.sets) - sum(beforeTrade.sets)),
       ...priorityNotes(
         constraints.priorityMuscles,
         targets,
         beforeTrade.totals,
-        weeklyTotals(days),
-        setsTaken(beforeTrade.sets, setsAfter),
+        afterTrade.totals,
+        setsTaken(beforeTrade.sets, afterTrade.sets),
       ),
+      ...(fromFeedback ? [{ kind: 'CARRIED' as const, text: fromFeedback }] : []),
       ...buildNotes({ constraints, ledger, redistributed, uncovered }),
       ...painNotes(inputs.previous?.painfulIds ?? [], days, catalogue),
     ],
     uncovered,
     trimmed,
     redistributed,
+    carried: feedback.applied,
   }
 }
 
@@ -216,7 +233,7 @@ function setsTaken(before: readonly number[], after: readonly number[]): number 
   return sum(before.map((sets, index) => Math.max(0, sets - (after[index] ?? 0))))
 }
 
-/** What naming a priority really bought and what it cost, counted from the finished plan. */
+/** What naming a priority really bought and what it cost, counted from the plan it was traded in. */
 function priorityNotes(
   priorities: readonly BudgetedMuscle[],
   targets: ReadonlyMap<BudgetedMuscle, WeeklyTarget>,

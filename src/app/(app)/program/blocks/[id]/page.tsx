@@ -6,8 +6,10 @@ import { BlockChanges } from '@/components/program/block-changes'
 import { LiftProgress } from '@/components/program/lift-progress'
 import { requireUser } from '@/lib/auth/guards'
 import { getBlock, getLiftNames, getNextLoads, type StoredBlock } from '@/lib/db/block-review'
-import { getActiveProgram, getPreviousBlock } from '@/lib/db/programs'
+import { getBlockToReplace } from '@/lib/db/carried-sets'
+import { getActiveProgram } from '@/lib/db/programs'
 import { formatDate, joinNames } from '@/lib/format'
+import { describeCarriedSets, MIN_WORKOUTS_TO_LEARN } from '@/lib/program/carry'
 import { compareBlocks, reviewBlock, type BlockReview } from '@/lib/insights/block-review'
 
 export const metadata: Metadata = { title: 'Block review · Ledger' }
@@ -22,12 +24,16 @@ export default async function BlockReviewPage({ params }: { params: Promise<{ id
   const review = reviewBlock(block.review)
   // Only the block being run has a next weight: an older one's lifts have moved on since.
   const running = active?.rootProgramId === id ? active : null
-  const [nextLoads, painfulNames] = running
+  const [nextLoads, fromFeedback] = running
     ? await Promise.all([
         getNextLoads(user.id, user.unitPreference, running),
-        getPreviousBlock(user.id, running).then(({ painfulIds }) => getLiftNames(painfulIds)),
+        getBlockToReplace(user.id, running).then(async ({ painfulIds, carried }) => ({
+          painfulNames: await getLiftNames(painfulIds),
+          sets: describeCarriedSets(carried?.sets ?? {}),
+        })),
       ])
-    : [new Map(), []]
+    : [new Map(), { painfulNames: [], sets: '' }]
+  const { painfulNames, sets } = fromFeedback
   const isSoFar = review.sessions.left > 0
 
   return (
@@ -69,8 +75,9 @@ export default async function BlockReviewPage({ params }: { params: Promise<{ id
                 </li>
               )}
               <li>
-                Not your set changes. Each lasts one week, and a new block starts from the standard
-                number of sets.
+                {sets
+                  ? `How hard it felt. From your effort answers so far, accessories would start with ${sets} against the standard plan, where they fit your time.`
+                  : `How hard it felt. Your effort answers can change a muscle's accessory sets once it has ${MIN_WORKOUTS_TO_LEARN} finished workouts. So far they change nothing.`}
               </li>
             </ul>
           </Card>
@@ -134,6 +141,7 @@ function NextBlock({
     block.painfulLifts,
   )
   const { total, repeated } = change.accessories
+  const carried = describeCarriedSets(next.carried)
 
   const rows: [string, string][] = [
     ['Main lifts kept', joinNames(change.kept) || 'None'],
@@ -146,6 +154,14 @@ function NextBlock({
     ['Accessories', `${total - repeated} of ${total} are new. Ledger rotates them between blocks.`],
     ...(change.leftOut.length > 0
       ? [['Left out because they hurt', joinNames(change.leftOut)] as [string, string]]
+      : []),
+    ...(carried
+      ? [
+          ['Sets from your effort answers', `${carried}, against the standard plan.`] as [
+            string,
+            string,
+          ],
+        ]
       : []),
     [
       'Your settings',

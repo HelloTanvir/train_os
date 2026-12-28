@@ -1,4 +1,5 @@
 import type { BudgetedMuscle, Experience, MovementPattern, SlotRole } from '@/lib/validation/domain'
+import type { Carried } from './carry'
 import type { CatalogueExercise } from './catalogue'
 import { EXPERIENCE_RULES } from './experience'
 import { PATTERN_MUSCLES, ROLE_PRESCRIPTION } from './patterns'
@@ -52,14 +53,16 @@ export interface UncoveredPattern {
 }
 
 /**
- * What the next block needs to know about the one it replaces. Ids only, in plan order: it
- * crosses to the browser for the preview, which already holds the catalogue they point into.
+ * What the next block needs to know about the one it replaces. Lifts are ids only, in plan order:
+ * it crosses to the browser for the preview, which already holds the catalogue they point into.
  */
 export interface PreviousBlock {
   anchorIds: readonly string[]
   accessoryIds: readonly string[]
   /** Lifts that hurt: named by the user lately, or anchors this block lost to joint pain. */
   painfulIds: readonly string[]
+  /** What the user's effort answers say about sets. Absent when a block is only being changed. */
+  carried?: Carried
 }
 
 export function previousBlockOf(

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requireUser } from '@/lib/auth/guards'
+import { getBlockToReplace } from '@/lib/db/carried-sets'
 import {
   getActiveProgram,
   getMuscleBudgets,
@@ -19,6 +20,7 @@ import {
 import { getProgramProgress } from '@/lib/db/sessions'
 import type { Split } from '@/lib/validation/domain'
 import type { ProgramReport } from '@/lib/validation/program-report'
+import { carriedKey, targetsAfterCuts } from './carry'
 import { constraintsSchema, type Constraints } from './constraints'
 import { generateProgram, painNotes, type GeneratedProgram } from './generate'
 import { buildVolumeLedger } from './ledger'
@@ -42,6 +44,7 @@ function reportFrom(generated: GeneratedProgram): ProgramReport {
     notes: generated.notes,
     uncovered: generated.uncovered,
     trimmed: generated.trimmed,
+    carried: generated.carried,
   }
 }
 
@@ -77,7 +80,8 @@ function refreshProgramViews(): void {
  *
  * What the block rotates away from is the active program, so the form says which one it
  * previewed against. If that is no longer the active one — a second submit, or a swap made on
- * another device — saving would write a block nobody saw, so it is refused instead.
+ * another device — saving would write a block nobody saw, so it is refused instead. The same goes
+ * for the sets carried from feedback, which move with every finished workout.
  */
 export async function generateProgramAction(
   _previous: ActionResult,
@@ -114,11 +118,19 @@ export async function generateProgramAction(
     }
   }
 
+  const previous = active ? await getBlockToReplace(user.id, active) : undefined
+  // A workout finished since the preview can change the sets without changing the block.
+  if (carriedKey(previous) !== (formData.get('carriedSets') ?? carriedKey(undefined))) {
+    return {
+      error: 'Your training log has changed since this page opened. Reload it to see the new plan.',
+    }
+  }
+
   const generated = generateProgram({
     constraints: parsed.data,
     catalogue,
     budgets,
-    previous: active ? await getPreviousBlock(user.id, active) : undefined,
+    previous,
   })
   await saveProgram(user.id, payloadFrom(parsed.data, generated, 1))
 
@@ -160,10 +172,9 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
     return { error: 'Your equipment has no other option for any of these slots.' }
   }
 
-  const targets = weeklyTargets(
-    budgets,
-    program.constraints.priorityMuscles,
-    program.constraints.experience,
+  const targets = targetsAfterCuts(
+    weeklyTargets(budgets, program.constraints.priorityMuscles, program.constraints.experience),
+    program.report?.carried ?? {},
   )
   const ledger = buildVolumeLedger({
     days: after,
@@ -253,6 +264,7 @@ function carriedReport(program: StoredProgram) {
     estimatedMinutesPerDay: program.report?.estimatedMinutesPerDay ?? [],
     uncovered: program.report?.uncovered ?? [],
     trimmed: program.report?.trimmed ?? [],
+    carried: program.report?.carried ?? {},
   }
 }
 
