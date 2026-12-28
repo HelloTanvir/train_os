@@ -8,6 +8,7 @@ import { JOINT_LOAD_SELECT } from '@/lib/db/programs'
 import { getPersonalBests, getPreviousPerformance, getVolumeAdjustments } from '@/lib/db/sessions'
 import type { JointPainPlan, LiftSwap } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
+import { constraintsSchema } from '@/lib/program/constraints'
 import { effectiveDay } from '@/lib/program/effective'
 import { progressExercise, weekPrescription } from '@/lib/program/progression'
 import { startingLoadFromHistory } from '@/lib/program/starting-load'
@@ -38,7 +39,9 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         select: {
           name: true,
           dayIndex: true,
-          program: { select: { id: true, rootProgramId: true, weeks: true } },
+          program: {
+            select: { id: true, rootProgramId: true, weeks: true, generatedFromConfig: true },
+          },
           slots: {
             orderBy: { order: 'asc' },
             select: {
@@ -106,7 +109,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   ])
   const week = effectiveDay(session.programDay, session.weekIndex, adjustments)
 
-  const prescription = weekPrescription(session.weekIndex)
+  const { experience } = constraintsSchema.parse(program.generatedFromConfig)
+  const prescription = weekPrescription(session.weekIndex, experience)
 
   const ramps = warmupRamps(week.slots)
 
@@ -204,6 +208,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       weekIndex={session.weekIndex}
       totalWeeks={session.programDay.program.weeks}
       rirLabel={prescription.label}
+      experience={experience}
       slots={slots}
       muscles={muscles}
       lifts={session.programDay.slots.map(({ exercise }) => ({

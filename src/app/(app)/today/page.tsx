@@ -63,7 +63,7 @@ export default async function TodayPage() {
   const day = program.days.find((entry) => entry.id === next.programDayId)
   if (!day) return <BlockFinished userId={user.id} account={<AccountSheet {...user} />} />
 
-  const week = weekPrescription(next.weekIndex)
+  const week = weekPrescription(next.weekIndex, program.constraints.experience)
   const daysSince = lastSessionAt ? daysBetween(lastSessionAt, new Date()) : 0
   const advice = adviseOnMissedSessions({
     consecutiveMissed: lastSessionAt
@@ -99,7 +99,7 @@ export default async function TodayPage() {
 
         <Card>
           <CardLabel>{program.name}</CardLabel>
-          <WeekStrip currentWeek={next.weekIndex} />
+          <WeekStrip currentWeek={next.weekIndex} experience={program.constraints.experience} />
           <p className="text-faint text-[11px] leading-[1.5]">
             Load stays, effort climbs. Week {program.weeks} halves the volume, then the next block
             rotates accessories.

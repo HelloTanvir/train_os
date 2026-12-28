@@ -1,5 +1,6 @@
 import { fittingLoad, loadIncrement, nextLoad } from '@/lib/training/load'
-import type { Equipment, Unit } from '@/lib/validation/domain'
+import type { Equipment, Experience, Unit } from '@/lib/validation/domain'
+import { EXPERIENCE_RULES } from './experience'
 import { BLOCK_WEEKS } from './generate'
 
 export interface WeekPrescription {
@@ -29,19 +30,40 @@ const WEEKS: readonly WeekPrescription[] = [
   { weekIndex: 6, rirLow: 3, rirHigh: 4, label: 'Deload', isDeload: true },
 ]
 
-export function blockWeeks(): readonly WeekPrescription[] {
-  return WEEKS
+export const DELOAD_WEEKS = WEEKS.filter((week) => week.isDeload).map((week) => week.weekIndex)
+
+/** The ramp, stopping short of failure for a lifter whose experience asks for it. */
+export function blockWeeks(experience: Experience): readonly WeekPrescription[] {
+  const { minimumRir } = EXPERIENCE_RULES[experience]
+  return WEEKS.map((week) =>
+    week.rirLow >= minimumRir
+      ? week
+      : {
+          ...week,
+          rirLow: minimumRir,
+          rirHigh: Math.max(week.rirHigh, minimumRir),
+          label: `${minimumRir} RIR`,
+        },
+  )
 }
 
-export function weekPrescription(weekIndex: number): WeekPrescription {
-  const week = WEEKS[Math.min(Math.max(weekIndex, 1), BLOCK_WEEKS) - 1]
+function clampWeek(weekIndex: number): number {
+  return Math.min(Math.max(weekIndex, 1), BLOCK_WEEKS)
+}
+
+export function isDeloadWeek(weekIndex: number): boolean {
+  return DELOAD_WEEKS.includes(clampWeek(weekIndex))
+}
+
+export function weekPrescription(weekIndex: number, experience: Experience): WeekPrescription {
+  const week = blockWeeks(experience)[clampWeek(weekIndex) - 1]
   if (!week) throw new Error(`No prescription for week ${weekIndex}.`)
   return week
 }
 
 /** Deload volume, rounded up so a three-set slot becomes two rather than one. */
 export function setsForWeek(targetSets: number, weekIndex: number): number {
-  return weekPrescription(weekIndex).isDeload ? Math.max(1, Math.ceil(targetSets / 2)) : targetSets
+  return isDeloadWeek(weekIndex) ? Math.max(1, Math.ceil(targetSets / 2)) : targetSets
 }
 
 export interface PerformedSet {

@@ -18,6 +18,8 @@ import {
   type UncoveredPattern,
 } from './compose'
 import { isShortSession, type Constraints } from './constraints'
+import { EXPERIENCE_RULES } from './experience'
+import { addSetsWhereTimeAllows } from './fill'
 import { buildVolumeLedger, type VolumeLedger } from './ledger'
 import { selectSplit } from './split'
 import { estimateSessionMinutes } from './time'
@@ -26,7 +28,7 @@ import { estimateSessionMinutes } from './time'
 export const BLOCK_WEEKS = 6
 
 export type EngineNoteKind =
-  'PRIORITY_TRADE' | 'REDISTRIBUTED' | 'UNCOVERED' | 'SHORTFALL' | 'ALL_CLEAR'
+  'EXPERIENCE' | 'PRIORITY_TRADE' | 'REDISTRIBUTED' | 'UNCOVERED' | 'SHORTFALL' | 'ALL_CLEAR'
 
 /** What the program page tells the user about the plan it just built. */
 export interface EngineNote {
@@ -64,7 +66,8 @@ export interface GenerateInputs {
  *
  * The order of the stages is the order the rules constrain each other in, and it cannot be
  * rearranged: the split decides the days, the days decide the slots, the cap moves volume
- * between days, the clock removes what still does not fit, and only then can the ledger say
+ * between days, the clock removes what still does not fit, an experienced lifter's extra sets
+ * take whatever time is left, and only then can the ledger say
  * what the user actually ended up with. Reporting before trimming would report a plan that
  * was never going to happen.
  *
@@ -76,7 +79,7 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
   const budgets = inputs.budgets ?? DEFAULT_MUSCLE_BUDGETS
 
   const split = selectSplit(constraints.daysPerWeek)
-  const targets = weeklyTargets(budgets, constraints.priorityMuscles)
+  const targets = weeklyTargets(budgets, constraints.priorityMuscles, constraints.experience)
 
   const { days, uncovered } = composeWeek(
     split.days,
@@ -87,12 +90,25 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
       preferLowFatigue: isShortSession(constraints),
     },
     inputs.previous,
+    constraints.experience,
   )
 
   const capped = capDirectSetsPerSession(days, BUDGETED_MUSCLES)
   const trimmed = trimToTimeBudget(days, constraints.sessionMinutes)
   // The cap chose destinations before the clock had its turn, and the clock deletes slots.
   const redistributed = reconcileRedistribution(days, capped)
+
+  const { extraWeeklySets } = EXPERIENCE_RULES[constraints.experience]
+  const goals = new Map(
+    [...targets].map(([muscle, { weeklySets, ceiling }]) => [
+      muscle,
+      Math.min(ceiling, weeklySets + extraWeeklySets),
+    ]),
+  )
+  const extraSets =
+    extraWeeklySets > 0
+      ? addSetsWhereTimeAllows(days, goals, targets, constraints.sessionMinutes)
+      : 0
 
   const ledger = buildVolumeLedger({
     days,
@@ -115,6 +131,7 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
     targets,
     ledger,
     notes: [
+      ...experienceNotes(constraints, extraSets),
       ...buildNotes({ constraints, targets, ledger, redistributed, uncovered }),
       ...painNotes(inputs.previous?.painfulIds ?? [], days, catalogue),
     ],
@@ -180,6 +197,32 @@ function buildNotes(input: {
   }
 
   return notes
+}
+
+/** What the user's experience changed. The middle answer changes nothing, so it says nothing. */
+function experienceNotes(constraints: Constraints, extraSets: number): EngineNote[] {
+  if (constraints.experience === 'BEGINNER') {
+    return [
+      {
+        kind: 'EXPERIENCE',
+        text: 'You are new to lifting, so there are fewer sets and no week goes closer than 2 reps from failure. Early on, less work still builds strength.',
+      },
+    ]
+  }
+
+  if (constraints.experience === 'ADVANCED') {
+    return [
+      {
+        kind: 'EXPERIENCE',
+        text:
+          extraSets > 0
+            ? `${extraSets} extra accessory set${extraSets === 1 ? '' : 's'} a week for your experience, where the time and the daily limits allow.`
+            : `Your experience allows for more sets, but none fit inside ${constraints.sessionMinutes} minutes.`,
+      },
+    ]
+  }
+
+  return []
 }
 
 /** Names the lifts kept out because they hurt, so that one going missing is not a mystery. */

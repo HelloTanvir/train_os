@@ -130,6 +130,11 @@ sets to it and takes two from everything else, floored at each muscle's minimum.
 the whole mechanism, and the program page states it plainly — a user who believes priority is
 free will keep adding priorities until nothing recovers.
 
+**Experience.** How long the user has lifted changes how much work the block holds, not which
+lifts it uses. Under six months: three sets on compounds and two on isolation, weekly targets three
+sets lower, and no week closer than 2 RIR. Over two years: extra accessory sets, up to four a week
+past target, added only where the session still has time. The middle answer is the standard plan.
+
 **Composition.** Slots are movement patterns, not exercises. Compounds first, always: whatever
 sits at the front of a session accrues the most strength progress, and leading with isolation
 drops the load on the compound that follows it for nothing. Anchors are 4×5–8 at 180s,

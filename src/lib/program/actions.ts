@@ -160,7 +160,11 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
     return { error: 'Your equipment has no other option for any of these slots.' }
   }
 
-  const targets = weeklyTargets(budgets, program.constraints.priorityMuscles)
+  const targets = weeklyTargets(
+    budgets,
+    program.constraints.priorityMuscles,
+    program.constraints.experience,
+  )
   const ledger = buildVolumeLedger({
     days: after,
     targets,

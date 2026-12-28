@@ -25,7 +25,7 @@ import type { JointPainPlan } from '@/lib/program/adjust'
 import type { ProgressionAction } from '@/lib/program/progression'
 import type { WarmupRamp } from '@/lib/program/warmup'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
-import type { BudgetedMuscle, JointAnswer, Unit } from '@/lib/validation/domain'
+import type { BudgetedMuscle, Experience, JointAnswer, Unit } from '@/lib/validation/domain'
 
 export interface SessionSlotView extends SlotInput {
   name: string
@@ -58,6 +58,7 @@ export function SessionScreen({
   dayName,
   weekIndex,
   rirLabel,
+  experience,
   slots,
   muscles,
   lifts,
@@ -71,6 +72,7 @@ export function SessionScreen({
   weekIndex: number
   totalWeeks: number
   rirLabel: string
+  experience: Experience
   slots: SessionSlotView[]
   muscles: BudgetedMuscle[]
   lifts: LiftChoice[]
@@ -243,6 +245,7 @@ export function SessionScreen({
         jointPainPlans={jointPainPlans}
         weekIndex={weekIndex}
         totalWeeks={totalWeeks}
+        experience={experience}
       />
     </>
   )
