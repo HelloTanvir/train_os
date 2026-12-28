@@ -19,8 +19,10 @@ import {
 } from '@/lib/program/autoregulation'
 import { replacedLifts, swapsFor, type JointPainPlan } from '@/lib/program/adjust'
 import { weekPrescription } from '@/lib/program/progression'
-import { finishSessionAction } from '@/lib/session/actions'
-import { clearSession } from '@/lib/session/queue'
+import { forgetPage, isKept } from '@/lib/offline/copies'
+import { hasUnstoredEntries } from '@/lib/session/queue'
+import { sendFinish, type FinishOutcome } from '@/lib/session/send'
+import { keepWaiting } from '@/lib/session/waiting'
 import type { LiftView } from '@/lib/session/session-slots'
 import { cn } from '@/lib/utils'
 import {
@@ -70,6 +72,7 @@ export function FinishSheet({
   open,
   onOpenChange,
   sessionId,
+  userId,
   dayName,
   muscles,
   slots,
@@ -77,11 +80,11 @@ export function FinishSheet({
   weekIndex,
   totalWeeks,
   experience,
-  flushQueue,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   sessionId: string
+  userId: string
   dayName: string
   muscles: BudgetedMuscle[]
   slots: readonly FinishedSlot[]
@@ -90,8 +93,6 @@ export function FinishSheet({
   weekIndex: number
   totalWeeks: number
   experience: Experience
-  /** Sends anything still queued. Resolves false if it could not. */
-  flushQueue: () => Promise<boolean>
 }) {
   const router = useRouter()
   const [answers, setAnswers] = useState<Answers>({})
@@ -157,25 +158,35 @@ export function FinishSheet({
     }
 
     startTransition(async () => {
-      // Anything still queued goes first. Finishing with sets unsent leaves a COMPLETED
-      // session whose work is stranded in IndexedDB — invisible to insights, to personal
-      // bests and to the next session's ghost values, and unrecoverable once the draft is
-      // cleared.
-      if (!(await flushQueue())) {
-        setError('Some sets have not saved yet. Stay on this screen until they do.')
+      setError(null)
+      // Kept first, so a phone that dies while sending still has it.
+      const workout = { sessionId, userId, feedback, endedAt: new Date() }
+      const kept = (await keepWaiting(workout)) && !hasUnstoredEntries(sessionId)
+      const outcome = await Promise.race([sendFinish(workout), outOfPatience()])
+
+      if (outcome.status === 'refused') {
+        setError(outcome.reason)
+        return
+      }
+      if (outcome.status === 'sent') {
+        onOpenChange(false)
+        router.push('/today')
+        router.refresh()
         return
       }
 
-      const result = await finishSessionAction(sessionId, feedback)
-      if (result.error) {
-        setError(result.error)
+      if (!kept) {
+        setError('No signal, and this phone will not store the workout. Stay here and try again.')
         return
       }
-
-      await clearSession(sessionId)
-      onOpenChange(false)
-      router.push('/today')
-      router.refresh()
+      if (!(await isKept('/today'))) {
+        setError('Saved on this phone. Ledger sends it when there is signal.')
+        return
+      }
+      await forgetPage(`/session/${sessionId}`)
+      // A full load, because the router would wait behind a request that is still hanging.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = '/today'
     })
   }
 
@@ -281,6 +292,15 @@ export function FinishSheet({
 }
 
 const NOT_SURE = 'NOT_SURE'
+
+/** Longer than a page gets, because swapping painful lifts rebuilds the block. */
+const PATIENCE_MS = 8000
+
+/** A gym's signal often hangs rather than failing. */
+const outOfPatience = () =>
+  new Promise<FinishOutcome>((resolve) =>
+    setTimeout(() => resolve({ status: 'failed' }), PATIENCE_MS),
+  )
 
 function todayOnly({ exerciseId, name }: SessionLift): LiftSwapSummary {
   return { exerciseId, from: name, to: null, outcome: 'TODAY_ONLY' }

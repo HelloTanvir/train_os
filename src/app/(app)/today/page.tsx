@@ -41,7 +41,13 @@ export default async function TodayPage() {
   const program = await getActiveProgram(user.id)
 
   if (!program)
-    return <NoProgram displayName={user.displayName} account={<AccountSheet {...user} />} />
+    return (
+      <NoProgram
+        userId={user.id}
+        displayName={user.displayName}
+        account={<AccountSheet {...user} />}
+      />
+    )
 
   const [progress, lastSessionAt, openSession] = await Promise.all([
     getProgramProgress(user.id, program.rootProgramId),
@@ -53,7 +59,11 @@ export default async function TodayPage() {
   const next = nextScheduledSession(schedule)
 
   const finished = (
-    <BlockFinished rootProgramId={program.rootProgramId} account={<AccountSheet {...user} />} />
+    <BlockFinished
+      userId={user.id}
+      rootProgramId={program.rootProgramId}
+      account={<AccountSheet {...user} />}
+    />
   )
   if (!next) return finished
 
@@ -89,7 +99,7 @@ export default async function TodayPage() {
         action={<AccountSheet {...user} />}
       />
 
-      <TodayOffline openSessionId={openSession?.id} />
+      <TodayOffline openSessionId={openSession?.id} userId={user.id} />
 
       <div className="mt-4">
         <MissedBanner advice={advice} programDayId={day.id} weekIndex={next.weekIndex} />
@@ -193,11 +203,19 @@ function Tag({
   )
 }
 
-function NoProgram({ displayName, account }: { displayName: string; account: React.ReactNode }) {
+function NoProgram({
+  userId,
+  displayName,
+  account,
+}: {
+  userId: string
+  displayName: string
+  account: React.ReactNode
+}) {
   return (
     <>
       <AppHeader eyebrow="No block yet" title={`Hello, ${displayName}`} action={account} />
-      <TodayOffline />
+      <TodayOffline userId={userId} />
       <Card className="mt-4">
         <CardLabel>Nothing scheduled</CardLabel>
         <p className="text-dim mt-1.5 mb-3.5 text-[12.5px] leading-[1.55]">
@@ -217,16 +235,18 @@ function NoProgram({ displayName, account }: { displayName: string; account: Rea
 }
 
 function BlockFinished({
+  userId,
   rootProgramId,
   account,
 }: {
+  userId: string
   rootProgramId: string
   account: React.ReactNode
 }) {
   return (
     <>
       <AppHeader eyebrow="Block complete" title="Nicely done" action={account} />
-      <TodayOffline />
+      <TodayOffline userId={userId} />
       <Card className="mt-4">
         <CardLabel>Six weeks in the bank</CardLabel>
         <p className="text-dim mt-1.5 mb-3.5 text-[12.5px] leading-[1.55]">

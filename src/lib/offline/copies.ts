@@ -72,6 +72,24 @@ export function forgetPages(): Promise<void> {
   return queued(deleteAll)
 }
 
+/**
+ * Forgets one page now, not after a save under way: with no signal, that save may never end.
+ * Only the page goes; the next save drops its scripts.
+ */
+export async function forgetPage(path: string): Promise<void> {
+  if (!('caches' in globalThis)) return
+  await caches
+    .open(PAGES)
+    .then((cache) => cache.delete(path))
+    .catch(() => undefined)
+}
+
+/** Whether this page would open with no signal. */
+export async function isKept(path: string): Promise<boolean> {
+  if (!('caches' in globalThis)) return false
+  return Boolean(await caches.match(path).catch(() => undefined))
+}
+
 async function deleteAll(): Promise<void> {
   await Promise.all([caches.delete(PAGES), caches.delete(ASSETS)])
 }

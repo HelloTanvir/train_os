@@ -708,6 +708,23 @@ clean-up of dead subscriptions and handling at sign-out, to survive a restart du
 The cost is that it needs one long-running server, so it is off on Vercel. `web-push` signs the
 requests. The address comes from the client, so only the browser makers' push hosts are accepted.
 
+### 2026-12-28 — Finishing a workout with no signal
+
+The finish button refused until every set had reached the server, so a workout done in a basement
+could not be closed until the user was back upstairs with the page still open. The answers and the
+finish time are now kept on the phone, beside the set queue, and whichever screen is open when
+signal returns sends the sets and then the finish: see `lib/session/send.ts`.
+
+The server still works out next week and any joint-pain swap; nothing is decided on the phone. A
+finish can therefore arrive twice, when a reply is lost, and gives the same result: adjustments are
+replaced, and lifts already swapped are left out. The end time is the phone's, held between the
+start and now in case its clock is wrong.
+
+Today cannot show the next workout until the finish is sent, because its sets depend on it.
+
+Accepted for now: a web app cannot send in the background on an iPhone, so Ledger has to be opened
+with signal. Where the phone refuses to store data, finishing still needs signal and says so.
+
 ### 2026-12-28 — Imported history lives beside sessions, not among them
 
 Settings now imports a Hevy export and exports everything in the same layout. A session needs a

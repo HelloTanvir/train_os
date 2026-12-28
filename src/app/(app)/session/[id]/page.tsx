@@ -109,6 +109,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       // would close the rest timer; useSessionLog merges them instead.
       key={session.id}
       sessionId={session.id}
+      userId={user.id}
       dayName={session.programDay.name}
       weekIndex={session.weekIndex}
       totalWeeks={session.programDay.program.weeks}

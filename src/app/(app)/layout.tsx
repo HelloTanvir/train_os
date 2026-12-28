@@ -1,3 +1,4 @@
+import { SendWaiting } from '@/components/app/send-waiting'
 import { AppNav } from '@/components/app/app-nav'
 import { Toaster } from '@/components/ui/sonner'
 import { requireUser } from '@/lib/auth/guards'
@@ -28,6 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </main>
         <AppNav />
       </div>
+      <SendWaiting userId={user.id} />
       <Toaster position="top-center" />
     </div>
   )

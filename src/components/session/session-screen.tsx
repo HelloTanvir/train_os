@@ -39,6 +39,7 @@ import type { BudgetedMuscle, Experience, JointAnswer, Unit } from '@/lib/valida
  */
 export function SessionScreen({
   sessionId,
+  userId,
   dayName,
   weekIndex,
   rirLabel,
@@ -50,6 +51,7 @@ export function SessionScreen({
   totalWeeks,
 }: {
   sessionId: string
+  userId: string
   dayName: string
   weekIndex: number
   totalWeeks: number
@@ -70,7 +72,6 @@ export function SessionScreen({
     completeSet,
     undoSet,
     swapLift,
-    drain,
     stats,
   } = useSessionLog(sessionId, slots)
   useOfflineCopy(sessionId, prepareRefresh)
@@ -259,6 +260,7 @@ export function SessionScreen({
         open={finishing}
         onOpenChange={setFinishing}
         sessionId={sessionId}
+        userId={userId}
         dayName={dayName}
         muscles={muscles}
         slots={today.map(({ planned, sets }) => ({
@@ -272,7 +274,6 @@ export function SessionScreen({
         weekIndex={weekIndex}
         totalWeeks={totalWeeks}
         experience={experience}
-        flushQueue={drain}
       />
     </>
   )

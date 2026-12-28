@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { z } from 'zod'
 import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
 import { getActiveProgram } from '@/lib/db/programs'
@@ -94,15 +95,21 @@ export async function abandonSessionAction(sessionId: string): Promise<void> {
  * that is what §7.9's output is. Joint pain is handled separately and first: volume holds
  * and the lifts that hurt are replaced with gentler ones where they exist, which is what the
  * verdict sheet told the user was about to happen.
+ *
+ * Safe to call again with the same answers, which is what happens when a reply is lost: the
+ * feedback and adjustments are replaced, and findJointPainSwap leaves out lifts already swapped.
  */
 export async function finishSessionAction(
   sessionId: string,
   feedback: SessionFeedbackInput,
+  endedAt: Date = new Date(),
 ): Promise<SessionActionResult> {
   const user = await requireUser()
 
   const parsed = sessionFeedbackSchema.safeParse(feedback)
   if (!parsed.success) return { error: 'Answer all four before finishing.' }
+  const ended = z.date().safeParse(endedAt)
+  if (!ended.success) return { error: 'That finish time does not look right.' }
 
   const session = await db().session.findFirst({
     where: { id: sessionId, userId: user.id },
@@ -147,7 +154,7 @@ export async function finishSessionAction(
 
   // One transaction: the session, its feedback and what the feedback means for next week are
   // one fact, and a request dying between them left the block silently unadjusted.
-  await finishSession(user.id, sessionId, parsed.data, adjustments)
+  await finishSession(user.id, sessionId, parsed.data, adjustments, ended.data)
 
   if (verdict.volumeHeld) {
     const { dayIndex, program } = session.programDay
