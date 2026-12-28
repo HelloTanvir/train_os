@@ -10,6 +10,7 @@ import { daysToPayload, saveProgram } from '@/lib/db/programs-write'
 import { planJointPainSwaps, swapsFor, type JointPainPlan } from '@/lib/program/adjust'
 import { jointName } from '@/lib/program/autoregulation'
 import { weeklyTargets } from '@/lib/program/budget'
+import { targetsAfterCuts } from '@/lib/program/carry'
 import type { SwapCandidate } from '@/lib/program/catalogue'
 import { shortfallNotes } from '@/lib/program/generate'
 import { buildVolumeLedger } from '@/lib/program/ledger'
@@ -121,13 +122,13 @@ export async function swapPainfulLifts(
   const { constraints, report } = program
   const uncovered = report?.uncovered ?? []
   const trimmed = report?.trimmed ?? []
+  const carried = report?.carried ?? {}
   // The target muscles are the same, but what the new lifts train on the side may not be.
   const ledger = buildVolumeLedger({
     days,
-    targets: weeklyTargets(
-      await getMuscleBudgets(),
-      constraints.priorityMuscles,
-      constraints.experience,
+    targets: targetsAfterCuts(
+      weeklyTargets(await getMuscleBudgets(), constraints.priorityMuscles, constraints.experience),
+      carried,
     ),
     uncovered,
     trimmed,
@@ -167,6 +168,7 @@ export async function swapPainfulLifts(
       ],
       uncovered,
       trimmed,
+      carried,
     },
     days: daysToPayload(days),
   })

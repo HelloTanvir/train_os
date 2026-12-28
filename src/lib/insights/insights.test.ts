@@ -38,6 +38,7 @@ const report = {
   },
   notes: [],
   uncovered: [],
+  carried: {},
   trimmed: [],
 }
 

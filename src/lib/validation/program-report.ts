@@ -32,6 +32,7 @@ const noteSchema = z.object({
   kind: z.enum([
     'EXPERIENCE',
     'PRIORITY_TRADE',
+    'CARRIED',
     'REDISTRIBUTED',
     'UNCOVERED',
     'SHORTFALL',
@@ -66,6 +67,8 @@ export const programReportSchema = z.object({
   notes: z.array(noteSchema),
   uncovered: z.array(uncoveredSchema).default([]),
   trimmed: z.array(trimmedSchema).default([]),
+  /** Weekly sets the block runs above or below standard, from feedback on the blocks before. */
+  carried: z.partialRecord(budgetedMuscleSchema, z.number().int()).default({}),
 })
 
 export type ProgramReport = z.infer<typeof programReportSchema>

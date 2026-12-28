@@ -2,12 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ConstraintsForm } from '@/components/program/constraints-form'
 import { requireUser } from '@/lib/auth/guards'
-import {
-  getActiveProgram,
-  getMuscleBudgets,
-  getPreviousBlock,
-  getProgrammableCatalogue,
-} from '@/lib/db/programs'
+import { getBlockToReplace } from '@/lib/db/carried-sets'
+import { getActiveProgram, getMuscleBudgets, getProgrammableCatalogue } from '@/lib/db/programs'
 import { DEFAULT_CONSTRAINTS } from '@/lib/program/defaults'
 
 export const metadata: Metadata = { title: 'Rebuild · Ledger' }
@@ -26,7 +22,7 @@ export default async function RebuildPage() {
 
   const replacing = program && {
     programId: program.id,
-    block: await getPreviousBlock(user.id, program),
+    block: await getBlockToReplace(user.id, program),
   }
 
   return (
@@ -41,8 +37,8 @@ export default async function RebuildPage() {
       <div className="mt-4">
         <p className="text-dim mb-4 text-[12.5px] leading-[1.55]">
           This archives the current block and starts a new one. Your anchors stay wherever your
-          answers still allow them, and the accessories rotate. Everything you have logged stays
-          where it is.
+          answers still allow them, and the accessories rotate, with their sets adjusted by how hard
+          your workouts felt. Everything you have logged stays where it is.
         </p>
         <ConstraintsForm
           catalogue={catalogue}

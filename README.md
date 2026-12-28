@@ -195,6 +195,15 @@ nothing else. Joint loads are coaching judgement held in `prisma/seed/content/jo
 measurements, so a swap should ask less of a joint and is not a promise that it is safe for it. A
 rule that merely weighs pain heavily will eventually find a combination of answers that outvotes it.
 
+**What carries into the next block.** A set change lasts one week, but the pattern behind it does not
+have to be learned again. When a block is replaced, each muscle's accessory sets start from what
+suited the user: the sets each workout really had, one more if it felt easy, one fewer if it was too
+much or they came in still sore, and the middle of those across the block. A block moves a muscle by
+at most 2 weekly sets, and never past 4 from the standard plan, above its ceiling or below its floor.
+Pump and an absence of soreness are left out, because they would add sets every block for somebody
+who no longer gets sore. Main lifts never change, extra sets are added only where they fit the
+session length, and real joint pain or two weeks away stops any increase. See `lib/program/carry.ts`.
+
 **Swapping a lift for the day.** When a machine is taken, a slot offers up to six lifts for the same
 muscle and movement, on the user's equipment, leaving out ones that hurt. The rest of the slot is
 then logged as that lift, with its own last numbers. The plan does not change and the planned lift
@@ -205,7 +214,8 @@ changed and why. It is worked out from the frozen programs, the set changes and 
 it is opened, so nothing is stored for it. Sets are compared with what each session asked for after
 set changes and the deload, and the next weight comes from the same `progressExercise` the session
 screen uses. It reports what happened and which rule acted, and never claims that a change caused a
-result. Set changes last one week each and do not carry into the next block, and the page says so.
+result. It also says what your effort answers would
+change in the next block.
 
 **Missed sessions.** One is noise, and the banner says so. Three in a row offers to drop what is
 left of a week already under way; a week not yet started is left whole. More than two weeks away

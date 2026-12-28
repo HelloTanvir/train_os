@@ -48,6 +48,34 @@ function addOneSet(
 }
 
 /**
+ * Takes accessory sets off a muscle, from the slot with the most to spare, isolation first.
+ *
+ * Stops at the muscle's weekly floor, and never takes a slot below what makes it worth setting up.
+ */
+export function removeSets(
+  days: readonly ComposedDay[],
+  muscle: BudgetedMuscle,
+  count: number,
+  floor: number,
+): void {
+  const slots = days
+    .flatMap((day) => day.slots)
+    .filter((slot) => slot.role !== 'ANCHOR' && slot.exercise.primaryMuscle === muscle)
+
+  for (let left = count; left > 0; left -= 1) {
+    const [slot] = slots
+      .filter((entry) => entry.targetSets > MIN_SETS_PER_SLOT)
+      .sort(
+        (a, b) =>
+          b.targetSets - a.targetSets ||
+          Number(b.role === 'ISOLATION') - Number(a.role === 'ISOLATION'),
+      )
+    if (!slot || (weeklyTotals(days).get(muscle) ?? 0) - 1 < floor) return
+    slot.targetSets -= 1
+  }
+}
+
+/**
  * Pays for the priority muscles with sets from everything else, one for one.
  *
  * A muscle gives up accessory sets only while it stays at its own lowered target, so when nobody
