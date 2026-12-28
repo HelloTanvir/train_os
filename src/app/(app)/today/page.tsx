@@ -99,10 +99,19 @@ export default async function TodayPage() {
         action={<AccountSheet {...user} />}
       />
 
-      <TodayOffline openSessionId={openSession?.id} userId={user.id} />
+      <TodayOffline
+        openSessionId={openSession?.id}
+        next={{ programDayId: day.id, weekIndex: next.weekIndex }}
+        userId={user.id}
+      />
 
       <div className="mt-4">
-        <MissedBanner advice={advice} programDayId={day.id} weekIndex={next.weekIndex} />
+        <MissedBanner
+          advice={advice}
+          programDayId={day.id}
+          weekIndex={next.weekIndex}
+          userId={user.id}
+        />
 
         <Card>
           <CardLabel>{program.name}</CardLabel>

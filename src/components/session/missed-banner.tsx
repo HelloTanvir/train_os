@@ -3,7 +3,9 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ledger/button'
-import { restartWeekAction, skipDayAction, startSessionAction } from '@/lib/session/actions'
+import { restartWeekAction, skipDayAction } from '@/lib/session/actions'
+import { useStart } from '@/lib/session/use-start'
+import { useWaiting } from '@/lib/session/use-waiting'
 import type { MissedSessionAdvice } from '@/lib/program/missed'
 
 /**
@@ -22,16 +24,22 @@ export function MissedBanner({
   advice,
   programDayId,
   weekIndex,
+  userId,
 }: {
   advice: MissedSessionAdvice
   programDayId: string
   weekIndex: number
+  userId: string
 }) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
-  const [pending, startTransition] = useTransition()
+  const [changing, startTransition] = useTransition()
+  const starting = useStart(userId)
+  const waiting = useWaiting(userId)
+  const pending = changing || starting.pending
 
-  if (advice.kind === 'NONE') return null
+  // With a workout waiting on this phone, the advice was given before it.
+  if (advice.kind === 'NONE' || (waiting?.length && !starting.pending)) return null
 
   const shift = () => router.refresh()
   const drop = () =>
@@ -39,7 +47,6 @@ export function MissedBanner({
       await skipDayAction(programDayId, weekIndex)
       router.refresh()
     })
-  const doToday = () => startTransition(() => startSessionAction(programDayId, weekIndex))
   const restart = () =>
     startTransition(async () => {
       const result = await restartWeekAction()
@@ -64,7 +71,12 @@ export function MissedBanner({
           </Button>
         )}
         {advice.choices.includes('DO_TODAY') && (
-          <Button size="sm" variant="ghost" onClick={doToday} disabled={pending}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => starting.start(programDayId, weekIndex)}
+            disabled={pending}
+          >
             Do it today
           </Button>
         )}
@@ -94,7 +106,7 @@ export function MissedBanner({
       )}
 
       <p className="text-warn mt-2 min-h-[14px] text-[11px]" role="status" aria-live="polite">
-        {error}
+        {error ?? starting.error}
       </p>
     </div>
   )

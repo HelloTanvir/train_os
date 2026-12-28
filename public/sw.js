@@ -73,9 +73,13 @@ async function needsSignal() {
   const paths = []
   for (const name of await caches.keys()) {
     const cache = await caches.open(name)
-    for (const { url } of await cache.keys()) paths.push(new URL(url).pathname)
+    for (const { url } of await cache.keys()) {
+      const { pathname, search } = new URL(url)
+      paths.push(pathname + search)
+    }
   }
-  const session = paths.find((path) => path.startsWith('/session/'))
+  // One with a query is only planned: it has not been started, or Today knows that it has.
+  const session = paths.find((path) => path.startsWith('/session/') && !path.includes('?'))
   const link = session
     ? `<a href="${session}">Back to your session</a>`
     : paths.includes('/today')

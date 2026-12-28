@@ -28,6 +28,20 @@ export const setLogBatchSchema = z.object({
   sets: z.array(setLogInputSchema).min(1).max(200),
 })
 
+/**
+ * A workout started on the phone, which names the session so that it can start with no signal.
+ * `endedAt` is there when it was finished before the server heard of it.
+ */
+export const sessionStartSchema = z.object({
+  sessionId: z.uuid(),
+  programDayId: z.string().min(1),
+  weekIndex: z.int().min(1),
+  startedAt: z.date(),
+  endedAt: z.date().optional(),
+})
+
+export type SessionStartInput = z.infer<typeof sessionStartSchema>
+
 /** §7.9's four taps. Each is 0, 1 or 2 and the database enforces it too. */
 export const sessionFeedbackSchema = z
   .object({

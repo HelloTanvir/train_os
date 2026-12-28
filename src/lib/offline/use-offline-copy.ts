@@ -12,10 +12,13 @@ export function useIsOfflineCopy(): boolean {
 }
 
 /**
- * Keeps Today and the open session on the phone, and brings a copy up to date in place once there
- * is signal. In place rather than by reloading, because a reload would end the rest timer.
+ * Keeps Today and one session on the phone, and brings a copy up to date in place once there is
+ * signal. In place rather than by reloading, because a reload would end the rest timer.
  */
-export function useOfflineCopy(sessionId?: string, beforeRefresh?: () => Promise<void>): void {
+export function useOfflineCopy(
+  session: string | null | undefined,
+  beforeRefresh?: () => Promise<void>,
+): void {
   const router = useRouter()
   const isCopy = useIsOfflineCopy()
   const [refreshing, startTransition] = useTransition()
@@ -23,11 +26,11 @@ export function useOfflineCopy(sessionId?: string, beforeRefresh?: () => Promise
 
   useEffect(() => {
     // The service worker would serve yesterday's scripts to someone editing them.
-    if (process.env.NODE_ENV !== 'production' || isCopy) return
+    if (process.env.NODE_ENV !== 'production' || isCopy || session === undefined) return
     // Browsers without one, or refusing it, simply do not open offline.
     navigator.serviceWorker?.register('/sw.js').catch(() => undefined)
-    void keepPages(sessionId ? ['/today', `/session/${sessionId}`] : ['/today'])
-  }, [isCopy, sessionId])
+    void keepPages(session ? ['/today', session] : ['/today'])
+  }, [isCopy, session])
 
   useEffect(() => {
     if (!isCopy) return

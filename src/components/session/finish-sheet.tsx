@@ -160,9 +160,10 @@ export function FinishSheet({
     startTransition(async () => {
       setError(null)
       // Kept first, so a phone that dies while sending still has it.
-      const workout = { sessionId, userId, feedback, endedAt: new Date() }
-      const kept = (await keepWaiting(workout)) && !hasUnstoredEntries(sessionId)
-      const outcome = await Promise.race([sendFinish(workout), outOfPatience()])
+      const finish = { feedback, endedAt: new Date() }
+      const kept =
+        (await keepWaiting({ sessionId, userId, finish })) && !hasUnstoredEntries(sessionId)
+      const outcome = await Promise.race([sendFinish(sessionId, finish), outOfPatience()])
 
       if (outcome.status === 'refused') {
         setError(outcome.reason)

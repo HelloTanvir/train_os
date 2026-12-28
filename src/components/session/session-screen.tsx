@@ -24,6 +24,7 @@ import {
 import { prepareRestSound } from '@/lib/session/rest-alert'
 import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
+import { sessionPath } from '@/lib/session/waiting'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
 import type { JointPainPlan } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
@@ -72,9 +73,15 @@ export function SessionScreen({
     completeSet,
     undoSet,
     swapLift,
+    drain,
     stats,
   } = useSessionLog(sessionId, slots)
-  useOfflineCopy(sessionId, prepareRefresh)
+  // Sent first: until the server has the session, it can only show the plan for it.
+  const beforeCopyRefresh = useCallback(async () => {
+    await drain()
+    await prepareRefresh()
+  }, [drain, prepareRefresh])
+  useOfflineCopy(sessionPath(sessionId), beforeCopyRefresh)
 
   /**
    * A set logged on another device.
@@ -160,6 +167,12 @@ export function SessionScreen({
       </div>
 
       <div className="mt-4 pb-24">
+        {syncState === 'blocked' && (
+          <p className="text-warn mb-3 text-[11.5px] leading-[1.5]" role="status">
+            Another workout is open on a different device. This one stays on this phone until you
+            finish it. Both are kept.
+          </p>
+        )}
         {today.map(({ planned, slot, sets }) => {
           const swapped = slot.exerciseId !== planned.exerciseId
 
@@ -316,12 +329,14 @@ function SyncBadge({ state }: { state: SyncState }) {
     pending: 'Saving',
     offline: 'Offline · saved on this phone',
     unstored: 'Not saved · keep this open',
+    blocked: 'Saved on this phone',
   }
   const tone = {
     synced: 'text-faint',
     pending: 'text-dim',
     offline: 'text-warn',
     unstored: 'text-warn',
+    blocked: 'text-warn',
   }
 
   return (

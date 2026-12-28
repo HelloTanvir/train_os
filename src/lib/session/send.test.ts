@@ -7,8 +7,16 @@ import type { SetLogInput } from '@/lib/validation/session'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import * as actions from './actions'
 import { enqueueSet, readQueue } from './queue'
-import { sendFinish } from './send'
-import { forgetWaiting, keepWaiting, readWaiting, type WaitingWorkout } from './waiting'
+import { sendFinish, sendSets, sendStart } from './send'
+import {
+  forgetWaiting,
+  keepWaiting,
+  nextSessionId,
+  readWaitingSession,
+  readWaiting,
+  type WaitingFinish,
+  type WaitingWorkout,
+} from './waiting'
 
 // The real queue, actions and database; only the request between them is stubbed, and can fail.
 const caller = vi.hoisted(() => ({ id: '' }))
@@ -27,6 +35,7 @@ vi.mock('./actions', async (importOriginal) => {
     }
   return {
     ...real,
+    startSessionAction: vi.fn(overTheNetwork(real.startSessionAction)),
     syncSetsAction: vi.fn(overTheNetwork(real.syncSetsAction)),
     finishSessionAction: vi.fn(overTheNetwork(real.finishSessionAction)),
   }
@@ -35,9 +44,10 @@ vi.mock('./actions', async (importOriginal) => {
 const hasDatabase = Boolean(process.env.DATABASE_URL)
 
 describe.skipIf(!hasDatabase).sequential('finishing a workout with no signal', () => {
-  let workout: WaitingWorkout
+  let workout: WaitingWorkout & { finish: WaitingFinish }
   let programId = ''
   const sessionId = () => workout.sessionId
+  const finish = () => sendFinish(sessionId(), workout.finish)
 
   const session = () =>
     db().session.findUniqueOrThrow({
@@ -73,26 +83,28 @@ describe.skipIf(!hasDatabase).sequential('finishing a workout with no signal', (
     workout = {
       sessionId: id,
       userId: caller.id,
-      feedback: { pump: 0, soreness: 0, jointPain: 0, workload: 0 },
-      endedAt: new Date(startedAt.getTime() + 60 * 60 * 1000),
+      finish: {
+        feedback: { pump: 0, soreness: 0, jointPain: 0, workload: 0 },
+        endedAt: new Date(startedAt.getTime() + 60 * 60 * 1000),
+      },
     }
     expect(await keepWaiting(workout)).toBe(true)
-    return () => forgetWaiting(id)
+    return () => forgetWaiting(id, 'finish')
   }, 60_000)
 
   afterAll(deleteTestUsers)
 
   it('keeps everything on the phone until there is signal, then sends it all', async () => {
     network.mode = 'offline'
-    expect(await sendFinish(workout)).toEqual({ status: 'failed' })
+    expect(await finish()).toEqual({ status: 'failed' })
     expect(await readWaiting(caller.id)).toEqual([workout])
     expect((await session()).status).toBe('IN_PROGRESS')
 
     network.mode = 'online'
-    expect(await sendFinish(workout)).toEqual({ status: 'sent' })
+    expect(await finish()).toEqual({ status: 'sent' })
     const sent = await session()
     expect(sent.status).toBe('COMPLETED')
-    expect(sent.endedAt).toEqual(workout.endedAt)
+    expect(sent.endedAt).toEqual(workout.finish.endedAt)
     expect(sent.setLogs).toHaveLength(1)
     expect(sent.feedback?.adjustments.length).toBeGreaterThan(0)
     expect(await readWaiting(caller.id)).toEqual([])
@@ -101,24 +113,24 @@ describe.skipIf(!hasDatabase).sequential('finishing a workout with no signal', (
 
   it('never finishes ahead of its sets', async () => {
     vi.mocked(actions.syncSetsAction).mockResolvedValueOnce({ error: 'Could not save yet.' })
-    expect(await sendFinish(workout)).toEqual({ status: 'failed' })
+    expect(await finish()).toEqual({ status: 'failed' })
     expect(actions.finishSessionAction).not.toHaveBeenCalled()
   })
 
   it('counts once when the replies are lost and it is sent again', async () => {
     network.mode = 'reply lost'
-    await sendFinish(workout) // The sets land.
+    await finish() // The sets land.
     network.mode = 'online'
     vi.mocked(actions.finishSessionAction).mockImplementationOnce(async (...args) => {
       const real = await vi.importActual<typeof actions>('./actions')
       await real.finishSessionAction(...args)
       throw new TypeError('Failed to fetch')
     })
-    expect(await sendFinish(workout)).toEqual({ status: 'failed' })
+    expect(await finish()).toEqual({ status: 'failed' })
     const first = await session()
     expect(first.status).toBe('COMPLETED')
 
-    expect(await sendFinish(workout)).toEqual({ status: 'sent' })
+    expect(await finish()).toEqual({ status: 'sent' })
     const second = await session()
     expect(second.setLogs).toHaveLength(1)
     expect(second.endedAt).toEqual(first.endedAt)
@@ -126,32 +138,32 @@ describe.skipIf(!hasDatabase).sequential('finishing a workout with no signal', (
   })
 
   it('swaps a painful lift once, however often it is sent', async () => {
-    const painful = { ...workout, feedback: { ...workout.feedback, jointPain: 2 } }
+    const painful = { ...workout.finish, feedback: { ...workout.finish.feedback, jointPain: 2 } }
     vi.mocked(actions.finishSessionAction).mockImplementationOnce(async (...args) => {
       const real = await vi.importActual<typeof actions>('./actions')
       await real.finishSessionAction(...args)
       throw new TypeError('Failed to fetch')
     })
-    await sendFinish(painful)
+    await sendFinish(sessionId(), painful)
     const programs = () => db().program.count({ where: { userId: caller.id } })
     const afterFirst = await programs()
     expect(afterFirst).toBe(2)
-    expect(await sendFinish(painful)).toEqual({ status: 'sent' })
+    expect(await sendFinish(sessionId(), painful)).toEqual({ status: 'sent' })
     expect(await programs()).toBe(afterFirst)
   })
 
   it('shares one send between the open session and the rest of the app', async () => {
-    const both = await Promise.all([sendFinish(workout), sendFinish(workout)])
+    const both = await Promise.all([finish(), finish()])
     expect(both).toEqual([{ status: 'sent' }, { status: 'sent' }])
     expect(actions.finishSessionAction).toHaveBeenCalledTimes(1)
   })
 
   it('reopens the workout, sets intact, when the server refuses the finish', async () => {
     const wrong = {
-      ...workout,
-      feedback: { ...workout.feedback, jointPain: 2, painfulExerciseIds: ['not-in-it'] },
+      ...workout.finish,
+      feedback: { ...workout.finish.feedback, jointPain: 2, painfulExerciseIds: ['not-in-it'] },
     }
-    expect(await sendFinish(wrong)).toMatchObject({ status: 'refused' })
+    expect(await sendFinish(sessionId(), wrong)).toMatchObject({ status: 'refused' })
     expect(await readWaiting(caller.id)).toEqual([])
     expect(await session()).toMatchObject({ status: 'IN_PROGRESS', setLogs: [{ weight: 100 }] })
   })
@@ -160,7 +172,7 @@ describe.skipIf(!hasDatabase).sequential('finishing a workout with no signal', (
     ['the future', () => new Date(Date.now() + 86_400_000), 'now'],
     ['before the start', () => new Date(0), 'start'],
   ] as const)('does not believe a phone whose clock says %s', async (_name, endedAt, bound) => {
-    await sendFinish({ ...workout, endedAt: endedAt() })
+    await sendFinish(sessionId(), { ...workout.finish, endedAt: endedAt() })
     const { startedAt, endedAt: saved } = await session()
     if (bound === 'start') expect(saved).toEqual(startedAt)
     else expect(Math.abs(saved!.getTime() - Date.now())).toBeLessThan(10_000)
@@ -182,5 +194,138 @@ describe.skipIf(!hasDatabase).sequential('finishing a workout with no signal', (
     vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(refuse)
     expect(await keepWaiting(workout)).toBe(false)
     vi.restoreAllMocks()
+  })
+})
+
+describe.skipIf(!hasDatabase).sequential('starting a workout with no signal', () => {
+  const startedAt = new Date(Date.now() - 2 * 60 * 60 * 1000)
+  const finish: WaitingFinish = {
+    feedback: { pump: 0, soreness: 0, jointPain: 0, workload: 0 },
+    endedAt: new Date(startedAt.getTime() + 60 * 60 * 1000),
+  }
+  let days: { id: string; slots: { id: string; exerciseId: string }[] }[]
+  let sessionId = ''
+
+  /** Starts day one on the phone and logs a set in it. */
+  async function startOnPhone() {
+    const start = { programDayId: days[0]!.id, weekIndex: 1, startedAt }
+    await keepWaiting({ sessionId, userId: caller.id, start })
+    await enqueueSet(sessionId, {
+      clientId: crypto.randomUUID(),
+      exerciseId: days[0]!.slots[0]!.exerciseId,
+      programSlotId: days[0]!.slots[0]!.id,
+      setNumber: 1,
+      weight: 100,
+      reps: 5,
+      rir: 2,
+      isWarmup: false,
+      completedAt: new Date(startedAt.getTime() + 60_000),
+    })
+  }
+
+  const sessions = () =>
+    db().session.findMany({
+      where: { userId: caller.id },
+      orderBy: { startedAt: 'asc' },
+      include: { setLogs: true, feedback: true },
+    })
+
+  beforeEach(async () => {
+    network.mode = 'online'
+    vi.clearAllMocks()
+    await set('ledger:waiting', [])
+    caller.id = (await createTestUser('offline-start')).id
+    const programId = await giveUserAProgram(caller.id)
+    days = await db().programDay.findMany({
+      where: { programId },
+      orderBy: { dayIndex: 'asc' },
+      include: { slots: true },
+    })
+    sessionId = await nextSessionId(caller.id, days[0]!.id, 1)
+  }, 60_000)
+
+  afterAll(deleteTestUsers)
+
+  it('opens under the id the phone gave it, at the time it was started', async () => {
+    await startOnPhone()
+    network.mode = 'offline'
+    expect(await sendSets(sessionId)).toBe('failed')
+    expect(await sessions()).toEqual([])
+
+    network.mode = 'online'
+    expect(await sendSets(sessionId)).toBe('synced')
+    expect(await sessions()).toMatchObject([
+      { id: sessionId, status: 'IN_PROGRESS', startedAt, setLogs: [{ weight: 100 }] },
+    ])
+    expect(await readWaitingSession(sessionId)).toBeUndefined()
+  })
+
+  it('opens one session when the reply is lost, or two starts race', async () => {
+    await startOnPhone()
+    const workout = (await readWaitingSession(sessionId))!
+    network.mode = 'reply lost'
+    expect(await sendStart(workout)).toEqual({ status: 'failed' })
+    network.mode = 'online'
+    expect(await Promise.all([sendStart(workout), sendStart(workout)])).toEqual([
+      { status: 'sent' },
+      { status: 'sent' },
+    ])
+    expect(await sessions()).toHaveLength(1)
+  })
+
+  it('arrives whole when it was also finished with no signal', async () => {
+    await startOnPhone()
+    await keepWaiting({ sessionId, userId: caller.id, finish })
+    expect(await sendFinish(sessionId, finish)).toEqual({ status: 'sent' })
+    expect(await sessions()).toMatchObject([
+      {
+        id: sessionId,
+        status: 'COMPLETED',
+        startedAt,
+        endedAt: finish.endedAt,
+        setLogs: [{ weight: 100 }],
+        feedback: { pump: 0 },
+      },
+    ])
+    expect(await readWaiting(caller.id)).toEqual([])
+  })
+
+  it('waits for a different workout open elsewhere, then is kept beside it', async () => {
+    const other = await startSession(caller.id, days[1]!.id, 1)
+    await startOnPhone()
+    expect(await sendSets(sessionId)).toBe('blocked')
+    expect(await readQueue(sessionId)).toHaveLength(1)
+    expect(await sessions()).toMatchObject([{ id: other, setLogs: [] }])
+
+    await keepWaiting({ sessionId, userId: caller.id, finish })
+    expect(await sendFinish(sessionId, finish)).toEqual({ status: 'sent' })
+    expect(await sessions()).toMatchObject([
+      { id: sessionId, status: 'COMPLETED', setLogs: [{ weight: 100 }] },
+      { id: other, status: 'IN_PROGRESS', setLogs: [] },
+    ])
+  })
+
+  it('keeps one id for the same planned day, and a new one for any other', async () => {
+    const day = days[0]!.id
+    expect(await nextSessionId(caller.id, day, 1)).toBe(sessionId)
+    expect(await nextSessionId(caller.id, day, 2)).not.toBe(sessionId)
+    expect(await nextSessionId('someone-else', day, 1)).not.toBe(sessionId)
+  })
+
+  it('refuses a day or a session that belongs to someone else', async () => {
+    await startOnPhone()
+    await sendSets(sessionId)
+    const planned = { programDayId: days[0]!.id, weekIndex: 1, startedAt }
+    caller.id = (await createTestUser('offline-start-stranger')).id
+    await expect(actions.startSessionAction({ sessionId, ...planned })).rejects.toThrow(
+      /does not belong to you/,
+    )
+
+    const programId = await giveUserAProgram(caller.id)
+    const own = await db().programDay.findFirstOrThrow({ where: { programId } })
+    await expect(
+      actions.startSessionAction({ sessionId, ...planned, programDayId: own.id }),
+    ).rejects.toThrow()
+    expect(await sessions()).toEqual([])
   })
 })

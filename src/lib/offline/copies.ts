@@ -1,5 +1,6 @@
 /**
- * The pages kept on the phone so Ledger opens with no signal: Today and the session in progress.
+ * The pages kept on the phone so Ledger opens with no signal: Today, and the session in progress or
+ * the one that comes next.
  *
  * public/sw.js serves them when the network does not answer. They are the server's own HTML, so
  * they hold the user's name, email and training. Nothing else is kept, and reaching the sign-in
@@ -80,14 +81,14 @@ export async function forgetPage(path: string): Promise<void> {
   if (!('caches' in globalThis)) return
   await caches
     .open(PAGES)
-    .then((cache) => cache.delete(path))
+    .then((cache) => cache.delete(path, { ignoreSearch: true }))
     .catch(() => undefined)
 }
 
 /** Whether this page would open with no signal. */
 export async function isKept(path: string): Promise<boolean> {
   if (!('caches' in globalThis)) return false
-  return Boolean(await caches.match(path).catch(() => undefined))
+  return Boolean(await caches.match(path, { ignoreSearch: true }).catch(() => undefined))
 }
 
 async function deleteAll(): Promise<void> {
@@ -96,7 +97,8 @@ async function deleteAll(): Promise<void> {
 
 async function prune(cache: Cache, wanted: ReadonlySet<string>): Promise<void> {
   for (const request of await cache.keys()) {
-    if (!wanted.has(new URL(request.url).pathname)) await cache.delete(request)
+    const { pathname, search } = new URL(request.url)
+    if (!wanted.has(pathname + search)) await cache.delete(request)
   }
 }
 

@@ -1,13 +1,13 @@
 'use client'
 
-import { useCallback, useTransition } from 'react'
+import { useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button, button } from '@/components/ledger/button'
-import { useIsOfflineCopy } from '@/lib/offline/use-offline-copy'
-import { startSessionAction } from '@/lib/session/actions'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
+import { useStart } from '@/lib/session/use-start'
 import { useWaiting } from '@/lib/session/use-waiting'
+import { sessionPath } from '@/lib/session/waiting'
 
 /**
  * Also the Today screen's ear on the rest of the account.
@@ -28,32 +28,39 @@ export function StartSessionButton({
   userId: string
 }) {
   const router = useRouter()
-  const [pending, startTransition] = useTransition()
+  const { start, pending, error } = useStart(userId)
 
   const refresh = useCallback(() => router.refresh(), [router])
   useRealtimeRows({ table: 'Program', filter: `userId=eq.${userId}`, onChange: refresh })
 
-  const isCopy = useIsOfflineCopy()
   const waiting = useWaiting(userId)
 
   // The day above is the one just finished, and TodayOffline says so at the top of the screen.
-  if (waiting.length > 0) return null
+  if (waiting?.some((workout) => workout.finish)) return null
 
-  // A link rather than the action, so the way back to a workout does not depend on signal.
-  if (openSessionId) {
+  const started = waiting?.find((workout) => workout.start)
+  const openPath = started
+    ? sessionPath(started.sessionId, started.start)
+    : openSessionId && sessionPath(openSessionId)
+
+  // A link rather than the action, so the way back to a workout does not depend on signal. Not
+  // while starting: the start waits on the phone too, and the button would change under the thumb.
+  if (openPath && !pending) {
     return (
-      <Link href={`/session/${openSessionId}`} className={button()}>
+      <Link href={openPath} className={button()}>
         Back to your session
       </Link>
     )
   }
 
   return (
-    <Button
-      disabled={pending || isCopy}
-      onClick={() => startTransition(() => startSessionAction(programDayId, weekIndex))}
-    >
-      {pending ? 'Opening' : isCopy ? 'Starting needs signal' : 'Start session'}
-    </Button>
+    <>
+      <Button disabled={pending || !waiting} onClick={() => start(programDayId, weekIndex)}>
+        {pending ? 'Opening' : 'Start session'}
+      </Button>
+      <p className="text-warn mt-2 text-[11.5px] empty:hidden" role="status">
+        {error}
+      </p>
+    </>
   )
 }

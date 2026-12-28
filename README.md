@@ -261,12 +261,16 @@ records. Volume, trends and progression never read them.
 The export holds every set, logged or imported, in the same layout, so Ledger can read it back.
 It does not hold the program or the answers given after a session.
 
-### Opening with no signal
+### Training with no signal
 
-Today and the session in progress are kept on the phone, with the scripts they need, each time one
-of them opens with signal. `public/sw.js` serves those copies when the network fails or takes more
+Today is kept on the phone each time it opens with signal, with the session in progress or the next
+one planned, and the scripts they need. `public/sw.js` serves those copies when the network fails or takes more
 than four seconds; every other screen says it needs signal. When signal returns the page updates in
-place, so the rest timer keeps running. Starting and finishing a session still need signal.
+place, so the rest timer keeps running.
+
+A start or a finish made with no signal waits on the phone and is sent, in order with the sets, the
+next time Ledger is open with signal. One workout is kept ahead: the next one depends on how this one
+went, which only the server works out.
 
 The copies hold the user's name, email and training. They are deleted when the sign-in page is
 reached, which is where signing out, an expired login and a blocked account all end. The service

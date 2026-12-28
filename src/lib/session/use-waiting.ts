@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react'
 import { onWaitingChange, readWaiting, type WaitingWorkout } from './waiting'
 
-/** This user's finished workouts that have not been sent. */
-export function useWaiting(userId: string): WaitingWorkout[] {
-  const [waiting, setWaiting] = useState<WaitingWorkout[]>([])
+/** This user's workouts the server has not fully heard about. Null until the phone has been read. */
+export function useWaiting(userId: string): WaitingWorkout[] | null {
+  const [waiting, setWaiting] = useState<WaitingWorkout[] | null>(null)
 
   useEffect(() => {
     let cancelled = false
