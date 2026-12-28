@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { previousBlockOf } from './compose'
+import { BUDGETED_MUSCLES, experienceSchema, type BudgetedMuscle } from '@/lib/validation/domain'
+import { MAX_SETS_PER_SLOT, MIN_SETS_PER_SLOT, previousBlockOf } from './compose'
+import { SHORTFALL_TOLERANCE_SETS } from './ledger'
 import { REQUIRED_WEEKLY_PATTERNS } from './patterns'
 import type { Constraints } from './constraints'
 import { BLOCK_WEEKS, generateProgram } from './generate'
 import { canPair } from './supersets'
-import { estimateSessionMinutes } from './time'
+import { estimateSessionMinutes, estimateSessionSeconds } from './time'
 import { catalogueWithout, fullCatalogue } from '@test/fixtures/catalogue'
 
 const BASE: Constraints = {
@@ -122,11 +124,76 @@ describe('two priority muscles', () => {
     expect(program.targets.get('CHEST')?.adjustment).toBe('LOWERED')
   })
 
-  it('says out loud that the trade is not free', () => {
-    const note = program.notes.find((entry) => entry.kind === 'PRIORITY_TRADE')
-    expect(note?.text).toContain('side delt and hamstrings')
-    expect(note?.text).toMatch(/cannot raise one muscle for free/)
+  it('says what each one really got, and that it was not free', () => {
+    const before = totals(generate())
+    const after = totals(program)
+    const text = program.notes.find((entry) => entry.kind === 'PRIORITY_TRADE')?.text
+
+    expect(after.SIDE_DELT).toBeGreaterThan(before.SIDE_DELT!)
+    expect(after.HAMSTRINGS).toBeGreaterThan(before.HAMSTRINGS!)
+    expect(text).toContain(`Side delt: ${before.SIDE_DELT} to ${after.SIDE_DELT} weekly sets.`)
+    expect(text).toMatch(/cannot raise one muscle for free/)
   })
+})
+
+it('does not claim a priority gained sets when it did not', () => {
+  const text = (overrides: Partial<Constraints>) =>
+    generate(overrides).notes.find((entry) => entry.kind === 'PRIORITY_TRADE')?.text
+
+  expect(text({ daysPerWeek: 6, priorityMuscles: ['BICEPS'] })).toBe(
+    'Biceps: still 19 weekly sets, which is already priority volume.',
+  )
+  expect(text({ daysPerWeek: 3, priorityMuscles: ['BICEPS'] })).toBe(
+    'Biceps: still 5 weekly sets, because no accessory lift for it has room for more.',
+  )
+})
+
+const WEEKS = DAY_COUNTS.flatMap((daysPerWeek) =>
+  LENGTHS.map((sessionMinutes) => ({ daysPerWeek, sessionMinutes })),
+)
+
+function totals(program: ReturnType<typeof generate>): Partial<Record<BudgetedMuscle, number>> {
+  return Object.fromEntries(program.ledger.rows.map((row) => [row.muscle, row.total]))
+}
+
+describe.each(experienceSchema.options)('priority muscles for a %s', (experience) => {
+  const each = WEEKS.flatMap((week) => BUDGETED_MUSCLES.map((muscle) => ({ ...week, muscle })))
+
+  it.each(each)(
+    '$muscle, $daysPerWeek x $sessionMinutes: never loses sets, limits hold and nobody is cut below target',
+    ({ muscle, ...week }) => {
+      const plain = generate({ ...week, experience })
+      const focused = generate({ ...week, experience, priorityMuscles: [muscle] })
+      const before = totals(plain)
+      const after = totals(focused)
+
+      if (experience !== 'ADVANCED') {
+        expect(after[muscle]).toBeGreaterThanOrEqual(before[muscle]!)
+      }
+
+      focused.days.forEach((day, dayIndex) => {
+        expect(estimateSessionSeconds(day.slots)).toBeLessThanOrEqual(week.sessionMinutes * 60)
+        day.slots.forEach((slot, slotIndex) => {
+          const same = plain.days[dayIndex]!.slots[slotIndex]!
+          expect(slot.exercise.slug).toBe(same.exercise.slug)
+          expect(slot.targetSets).toBeGreaterThanOrEqual(MIN_SETS_PER_SLOT)
+          expect(slot.targetSets).toBeLessThanOrEqual(MAX_SETS_PER_SLOT)
+          if (slot.role === 'ANCHOR') expect(slot.targetSets).toBe(same.targetSets)
+        })
+      })
+
+      if (experience === 'ADVANCED') return
+      for (const other of focused.ledger.rows.filter((row) => row.muscle !== muscle)) {
+        const lost = before[other.muscle]! - other.total
+        // Half a set can go when the lift that paid also assisted this muscle.
+        if (lost > 0) {
+          expect(other.total).toBeGreaterThanOrEqual(
+            Math.min(other.target, before[other.muscle]!) - SHORTFALL_TOLERANCE_SETS,
+          )
+        }
+      }
+    },
+  )
 })
 
 describe('no barbell', () => {
