@@ -17,7 +17,7 @@ const PROGRAMMABLE = {
   movementPattern: { not: null },
 } as const
 
-const CATALOGUE_SELECT = {
+export const CATALOGUE_SELECT = {
   id: true,
   slug: true,
   name: true,
@@ -200,12 +200,6 @@ export async function getPreviousBlock(
   program: StoredProgram,
 ): Promise<PreviousBlock> {
   const block = previousBlockOf(program.days)
-  const since = new Date(Date.now() - PAINFUL_LIFT_WEEKS * WEEK_MS)
-  const named = db().painfulLift.findMany({
-    where: { sessionFeedback: { session: { userId, endedAt: { gte: since } } } },
-    distinct: ['exerciseId'],
-    select: { exerciseId: true },
-  })
   const replaced = db().programSlot.findMany({
     where: {
       role: 'ANCHOR',
@@ -221,8 +215,22 @@ export async function getPreviousBlock(
     select: { exerciseId: true },
   })
 
-  const painful = (await Promise.all([named, replaced])).flat()
-  return { ...block, painfulIds: [...new Set(painful.map((entry) => entry.exerciseId))] }
+  const [named, guessed] = await Promise.all([getNamedPainfulLifts(userId), replaced])
+  return {
+    ...block,
+    painfulIds: [...new Set([...named, ...guessed.map((entry) => entry.exerciseId)])],
+  }
+}
+
+/** Lifts the user said hurt in the last `PAINFUL_LIFT_WEEKS`. */
+export async function getNamedPainfulLifts(userId: string): Promise<string[]> {
+  const since = new Date(Date.now() - PAINFUL_LIFT_WEEKS * WEEK_MS)
+  const rows = await db().painfulLift.findMany({
+    where: { sessionFeedback: { session: { userId, endedAt: { gte: since } } } },
+    distinct: ['exerciseId'],
+    select: { exerciseId: true },
+  })
+  return rows.map((row) => row.exerciseId)
 }
 
 /**

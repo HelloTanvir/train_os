@@ -707,3 +707,23 @@ clean-up of dead subscriptions and handling at sign-out, to survive a restart du
 
 The cost is that it needs one long-running server, so it is off on Vercel. `web-push` signs the
 requests. The address comes from the client, so only the browser makers' push hosts are accepted.
+
+### 2026-12-28 — A lift can be swapped for one day
+
+A taken machine used to mean skipping the lift or logging the wrong one. Each slot now offers up to
+six lifts for the same muscle and movement, from the rule joint-pain swaps already use: see
+`alternativesFor`. The frozen plan and next week are untouched.
+
+There is no swap table and no migration. A set already records both its slot and its exercise, so a
+swap is a set whose exercise is not its slot's; a table would say the same thing twice and be one
+more thing to sync. Until the first set is ticked, the pick lives in the draft on the phone, so a
+second device does not see it before then. The alternatives are loaded with the page, history and
+guides included, so swapping needs no signal.
+
+Two readings of the log assumed that every set was the planned lift. The sets a session asked for
+are now counted for the stand-in too, or one good set would have raised its weight. And joint pain
+can name the stand-in, which is recorded for the usual 26 weeks but has nothing in the plan to
+change. If the user is not sure what hurt, a planned lift replaced for the day is not blamed.
+
+Accepted for now: a stand-in can be named as painful only once a set of it is logged, and the
+session's estimated time does not change.

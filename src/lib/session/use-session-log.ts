@@ -10,6 +10,7 @@ import {
 import { isPersonalRecord, type WorkingSet } from '@/lib/training/e1rm'
 import { isOfflineCopy } from '@/lib/offline/copies'
 import { volumeLoad } from '@/lib/training/volume'
+import type { Equipment } from '@/lib/validation/domain'
 import { setLogInputSchema } from '@/lib/validation/session'
 import {
   enqueueDeletion,
@@ -24,6 +25,8 @@ import { useSetSync } from './use-set-sync'
 
 export interface LoggedSet {
   clientId: string
+  /** The lift the numbers are for. Undefined on a row nobody has touched. */
+  exerciseId?: string | undefined
   setNumber: number
   weight: string
   reps: string
@@ -32,18 +35,27 @@ export interface LoggedSet {
   isPersonalRecord: boolean
 }
 
-export interface SlotInput extends StartingLoadTarget {
-  slotId: string
+/** What logging needs to know about one lift, which changes when the slot is swapped. */
+export interface LiftInput {
   exerciseId: string
-  targetSets: number
+  equipment: Equipment
   previous: { setNumber: number; weight: number; reps: number; rir: number }[]
   personalBest: WorkingSet | null
   /** §7.8's prescription for today, where last session earned one. */
   suggestedWeight?: number | undefined
   suggestedReps?: number | undefined
+}
+
+/** A slot, described by its planned lift until `swapTo` says otherwise. */
+export interface SlotInput extends StartingLoadTarget, LiftInput {
+  slotId: string
+  targetSets: number
+  /** Lifts that can stand in for the planned one today. */
+  alternatives: LiftInput[]
   /** Sets already on the server for this session, from this device or another one. */
   logged: {
     clientId: string
+    exerciseId: string
     setNumber: number
     weight: number
     reps: number
@@ -53,7 +65,48 @@ export interface SlotInput extends StartingLoadTarget {
 
 export interface SlotLog {
   slotId: string
+  /** The lift picked on this phone. Undefined until one is, planned lift included. */
+  exerciseId?: string | undefined
   sets: LoggedSet[]
+}
+
+/** The slot as another lift does it. The sets, reps and rest it asks for stay the slot's own. */
+function swapTo<Slot extends SlotInput>(slot: Slot, exerciseId: string): Slot {
+  const lift = slot.alternatives.find((entry) => entry.exerciseId === exerciseId)
+  // A lift with no history has no suggestion, and must not inherit the planned lift's.
+  return lift ? { ...slot, suggestedWeight: undefined, suggestedReps: undefined, ...lift } : slot
+}
+
+/**
+ * The slot as it is being done today: as the lift picked here, else as the last set logged, which
+ * is how a swap reaches a second device.
+ */
+export function slotToday<Slot extends SlotInput>(slot: Slot, log: SlotLog | undefined): Slot {
+  const last = log?.sets.findLast((set) => set.done)
+  return swapTo(slot, log?.exerciseId ?? last?.exerciseId ?? slot.exerciseId)
+}
+
+/** Whether a ticked set was done as another lift than the slot is on now. */
+export function isOtherLift(slot: LiftInput, set: LoggedSet): boolean {
+  return set.done && set.exerciseId !== undefined && set.exerciseId !== slot.exerciseId
+}
+
+/**
+ * The row as the slot's lift today sees it. Numbers typed for another lift read as blank, because
+ * one tap would log them against this one; they come back if the slot is swapped back.
+ */
+function rowToday(slot: LiftInput, set: LoggedSet): LoggedSet {
+  if (set.done || !set.exerciseId || set.exerciseId === slot.exerciseId) return set
+  return { ...set, exerciseId: undefined, weight: '', reps: '', rir: '' }
+}
+
+/** What last session logged for this row. A lift swapped to part way starts from its first set. */
+export function previousSet(
+  slot: SlotInput,
+  sets: readonly LoggedSet[],
+  index: number,
+): SlotInput['previous'][number] | undefined {
+  return slot.previous[index - sets.slice(0, index).filter((set) => isOtherLift(slot, set)).length]
 }
 
 /** Why a tick did not take, so the interface can say so instead of appearing broken. */
@@ -86,7 +139,7 @@ export function suggestedSet(
   sets: readonly LoggedSet[],
   index: number,
 ): SuggestedSet {
-  const last = slot.previous[index] ?? slot.previous.at(-1)
+  const last = previousSet(slot, sets, index) ?? slot.previous.at(-1)
   if (last) {
     return {
       weight: slot.suggestedWeight ?? last.weight,
@@ -95,7 +148,7 @@ export function suggestedSet(
     }
   }
 
-  const before = sets.slice(0, index).findLast((set) => set.done)
+  const before = sets.slice(0, index).findLast((set) => set.done && !isOtherLift(slot, set))
   if (!before) {
     return { weight: isFindingLoad(slot) ? undefined : 0, reps: undefined, fit: null }
   }
@@ -123,6 +176,7 @@ export function suggestedSet(
 function buildSets(slot: SlotInput, draft: readonly LoggedSet[] = []): LoggedSet[] {
   const asRow = (entry: SlotInput['logged'][number]): LoggedSet => ({
     clientId: entry.clientId,
+    exerciseId: entry.exerciseId,
     setNumber: entry.setNumber,
     weight: String(entry.weight),
     reps: String(entry.reps),
@@ -180,7 +234,7 @@ function buildSets(slot: SlotInput, draft: readonly LoggedSet[] = []): LoggedSet
  * frequently with no signal.
  */
 export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
-  const [log, setLog] = useState<SlotLog[]>(() =>
+  const [stored, setLog] = useState<SlotLog[]>(() =>
     slots.map((slot) => ({ slotId: slot.slotId, sets: buildSets(slot) })),
   )
   const [restoring, setRestoring] = useState(true)
@@ -193,6 +247,16 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
   const restored = useRef(false)
 
   const slotsById = useMemo(() => new Map(slots.map((slot) => [slot.slotId, slot])), [slots])
+  const log = useMemo(
+    () =>
+      stored.map((slotLog) => {
+        const planned = slotsById.get(slotLog.slotId)
+        if (!planned) return slotLog
+        const slot = slotToday(planned, slotLog)
+        return { ...slotLog, sets: slotLog.sets.map((set) => rowToday(slot, set)) }
+      }),
+    [slotsById, stored],
+  )
 
   /*
    * Runs when the screen opens, to restore what the last visit left behind including part-typed
@@ -274,6 +338,8 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
             )
             return {
               slotId: slotLog.slotId,
+              // A pick made before the draft was read is the newer one.
+              exerciseId: slotLog.exerciseId ?? saved?.exerciseId,
               sets: buildSets({ ...slot, logged }, drafted).map((set) =>
                 set.done && records.has(set.clientId) ? { ...set, isPersonalRecord: true } : set,
               ),
@@ -301,23 +367,25 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
   const update = useCallback(
     (slotId: string, index: number, patch: Partial<LoggedSet>) => {
       setLog((current) => {
-        const next = current.map((slotLog) =>
-          slotLog.slotId === slotId
-            ? {
-                ...slotLog,
-                sets: slotLog.sets.map((set, position) => {
-                  if (position !== index) return set
-                  touched.current.add(set.clientId)
-                  return { ...set, ...patch }
-                }),
-              }
-            : slotLog,
-        )
+        const planned = slotsById.get(slotId)
+        const next = current.map((slotLog) => {
+          if (slotLog.slotId !== slotId || !planned) return slotLog
+          const slot = slotToday(planned, slotLog)
+          return {
+            ...slotLog,
+            sets: slotLog.sets.map((set, position) => {
+              if (position !== index) return set
+              touched.current.add(set.clientId)
+              const exerciseId = set.done ? set.exerciseId : slot.exerciseId
+              return { ...rowToday(slot, set), exerciseId, ...patch }
+            }),
+          }
+        })
         persistDraft(next)
         return next
       })
     },
-    [persistDraft],
+    [persistDraft, slotsById],
   )
 
   /**
@@ -327,10 +395,11 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
    */
   const completeSet = useCallback(
     (slotId: string, index: number): CompleteResult => {
-      const slot = slotsById.get(slotId)
+      const planned = slotsById.get(slotId)
       const slotLog = log.find((entry) => entry.slotId === slotId)
       const current = slotLog?.sets[index]
-      if (!slot || !current) return { ok: false, reason: 'That set is no longer here.' }
+      if (!planned || !current) return { ok: false, reason: 'That set is no longer here.' }
+      const slot = slotToday(planned, slotLog)
 
       const suggested = suggestedSet(slot, slotLog.sets, index)
       if (current.weight === '' && suggested.weight === undefined) {
@@ -382,6 +451,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
       }
 
       update(slotId, index, {
+        exerciseId: slot.exerciseId,
         weight: String(weight),
         reps: String(reps),
         rir: String(rir),
@@ -415,6 +485,26 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
     [drain, log, sessionId, update],
   )
 
+  /**
+   * Does the rest of a slot as another lift, for this session only.
+   *
+   * Nothing is sent: each set says which lift it was, so the swap reaches the server with the
+   * first one ticked and the frozen plan never hears of it. Ticked sets keep the lift they were
+   * done as.
+   */
+  const swapLift = useCallback(
+    (slotId: string, exerciseId: string) => {
+      setLog((current) => {
+        const next = current.map((slotLog) =>
+          slotLog.slotId === slotId ? { ...slotLog, exerciseId } : slotLog,
+        )
+        persistDraft(next)
+        return next
+      })
+    },
+    [persistDraft],
+  )
+
   /** Call before asking the server for its rows again. */
   const prepareRefresh = useCallback(async () => {
     touched.current.clear()
@@ -446,6 +536,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
     update,
     completeSet,
     undoSet,
+    swapLift,
     drain,
     stats: { completed: completed.length, totalSets, volume },
   }

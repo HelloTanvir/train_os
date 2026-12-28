@@ -130,12 +130,44 @@ export function findLowerFatigueVariant(
   return gentler[0] ?? null
 }
 
-/** Lifts that train the same muscle through the same movement, in the slot's reps. */
-function substitutesFor(
+/** How many lifts a slot offers for one day. */
+const MAX_ALTERNATIVES = 6
+
+/**
+ * Lifts to do instead of a slot's own for one day, because its machine is taken.
+ *
+ * The same lifts a joint-pain swap picks from, in another order: hand-written ones first, then
+ * ones that can be loaded, or four kinds of push-up crowd out the dumbbell presses, then ones that
+ * need different equipment, since that is what is taken, then the closest in effort.
+ */
+export function alternativesFor(
   slot: SwappableSlot,
-  catalogue: readonly SwapCandidate[],
+  catalogue: readonly CatalogueExercise[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
-): SwapCandidate[] {
+): CatalogueExercise[] {
+  const { equipment, fatigueCost } = slot.exercise
+  const effortGap = (lift: CatalogueExercise) => Math.abs(lift.fatigueCost - fatigueCost)
+
+  return substitutesFor(slot, catalogue, availableEquipment)
+    .sort(
+      (a, b) =>
+        Number(a.source === 'IMPORTED') - Number(b.source === 'IMPORTED') ||
+        Number(a.equipment === 'BODYWEIGHT') - Number(b.equipment === 'BODYWEIGHT') ||
+        Number(a.equipment === equipment) - Number(b.equipment === equipment) ||
+        effortGap(a) - effortGap(b) ||
+        repRangeGap(a, slot.repRangeLow, slot.repRangeHigh) -
+          repRangeGap(b, slot.repRangeLow, slot.repRangeHigh) ||
+        (a.slug < b.slug ? -1 : 1),
+    )
+    .slice(0, MAX_ALTERNATIVES)
+}
+
+/** Lifts that train the same muscle through the same movement, in the slot's reps. */
+function substitutesFor<Lift extends CatalogueExercise>(
+  slot: SwappableSlot,
+  catalogue: readonly Lift[],
+  availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
+): Lift[] {
   const current = slot.exercise
   return catalogue.filter(
     (candidate) =>
@@ -214,15 +246,28 @@ export function planJointPainSwaps(
   }
 }
 
-/** The part of a plan the user's answer picks out. No lift named means they were not sure. */
+/**
+ * The part of a plan the user's answer picks out. No lift named means they were not sure, and
+ * then a lift replaced for the day is not blamed: whatever hurt, it was not that.
+ */
 export function swapsFor<Swap>(
   plan: JointPainPlan<Swap>,
   painfulIds: readonly string[],
+  replacedIds: readonly string[],
   idOf: (swap: Swap) => string,
 ): readonly Swap[] {
   return painfulIds.length > 0
     ? plan.named.filter((swap) => painfulIds.includes(idOf(swap)))
-    : plan.guessed
+    : plan.guessed.filter((swap) => !replacedIds.includes(idOf(swap)))
+}
+
+/** Planned lifts whose sets were all done as another lift. A slot with no sets is not one. */
+export function replacedLifts(
+  slots: readonly { plannedId: string; performedIds: readonly string[] }[],
+): string[] {
+  return slots.flatMap(({ plannedId, performedIds }) =>
+    performedIds.length > 0 && !performedIds.includes(plannedId) ? [plannedId] : [],
+  )
 }
 
 /** A joint load that is no reason to change the lift. */

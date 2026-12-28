@@ -185,6 +185,11 @@ blocks and swaps for 26 weeks, unless its movement has nothing else. Joint loads
 measurements, so a swap should ask less of a joint and is not a promise that it is safe for it. A
 rule that merely weighs pain heavily will eventually find a combination of answers that outvotes it.
 
+**Swapping a lift for the day.** When a machine is taken, a slot offers up to six lifts for the same
+muscle and movement, on the user's equipment, leaving out ones that hurt. The rest of the slot is
+then logged as that lift, with its own last numbers. The plan does not change and the planned lift
+is back next week. It needs no signal.
+
 **Missed sessions.** One is noise, and the banner says so. Three in a row offers to drop what is
 left of a week already under way; a week not yet started is left whole. More than two weeks away
 rebuilds with reduced starting loads and explains why. Nothing ever suggests doubling up to

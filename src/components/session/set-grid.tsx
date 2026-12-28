@@ -1,7 +1,13 @@
 'use client'
 
 import { TickFeedback } from '@/components/ledger/tick-feedback'
-import { suggestedSet, type LoggedSet, type SlotInput } from '@/lib/session/use-session-log'
+import {
+  isOtherLift,
+  previousSet,
+  suggestedSet,
+  type LoggedSet,
+  type SlotInput,
+} from '@/lib/session/use-session-log'
 import type { Unit } from '@/lib/validation/domain'
 
 const COLUMNS = 'grid grid-cols-[18px_1fr_1fr_38px_44px_34px] items-center gap-1.5'
@@ -18,6 +24,7 @@ export function SetGrid({
   slot,
   sets,
   exerciseName,
+  liftNames,
   unit,
   refusals,
   onChange,
@@ -27,6 +34,8 @@ export function SetGrid({
   slot: SlotInput
   sets: readonly LoggedSet[]
   exerciseName: string
+  /** Every lift this slot can be done as, by id. */
+  liftNames: ReadonlyMap<string, string>
   unit: Unit
   /** Keyed `slotId:index`. Why the last tick on that row did not take. */
   refusals: Record<string, string>
@@ -46,7 +55,10 @@ export function SetGrid({
       </div>
 
       {sets.map((set, index) => {
-        const ghost = slot.previous[index]
+        // A set ticked before the slot was swapped keeps the name of the lift it was.
+        const otherLift = isOtherLift(slot, set) && liftNames.get(set.exerciseId ?? '')
+        const liftName = otherLift || exerciseName
+        const ghost = otherLift ? undefined : previousSet(slot, sets, index)
         // The placeholder is what to attempt today, not always what was done last time, so
         // repeating the prescription is still one tap.
         const suggested = suggestedSet(slot, sets, index)
@@ -65,7 +77,7 @@ export function SetGrid({
               </div>
 
               <NumberField
-                label={`${exerciseName} set ${index + 1} weight`}
+                label={`${liftName} set ${index + 1} weight`}
                 value={set.weight}
                 placeholder={String(suggested.weight ?? '–')}
                 inputMode="decimal"
@@ -73,7 +85,7 @@ export function SetGrid({
                 onChange={(weight) => onChange(index, { weight })}
               />
               <NumberField
-                label={`${exerciseName} set ${index + 1} reps`}
+                label={`${liftName} set ${index + 1} reps`}
                 value={set.reps}
                 placeholder={String(suggested.reps ?? '–')}
                 inputMode="numeric"
@@ -81,7 +93,7 @@ export function SetGrid({
                 onChange={(reps) => onChange(index, { reps })}
               />
               <NumberField
-                label={`${exerciseName} set ${index + 1} reps in reserve`}
+                label={`${liftName} set ${index + 1} reps in reserve`}
                 value={set.rir}
                 placeholder={String(slot.targetRir)}
                 inputMode="numeric"
@@ -109,6 +121,9 @@ export function SetGrid({
                 </button>
               </TickFeedback>
             </div>
+            {otherLift ? (
+              <p className="text-dim pb-1 pl-6 text-[10.5px] leading-[1.4]">{otherLift}</p>
+            ) : null}
             {refusal ? (
               <p className="text-warn pb-1 text-[10.5px] leading-[1.4]" role="status">
                 {refusal}

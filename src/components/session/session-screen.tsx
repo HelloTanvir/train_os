@@ -4,14 +4,18 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
-import { ExerciseSheet, type SheetGuide } from '@/components/session/exercise-sheet'
-import { FinishSheet, type LiftChoice } from '@/components/session/finish-sheet'
+import { ExerciseSheet } from '@/components/session/exercise-sheet'
+import { FinishSheet } from '@/components/session/finish-sheet'
 import { LoadGuide } from '@/components/session/load-guide'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
 import { SetGrid } from '@/components/session/set-grid'
+import { SwapSheet } from '@/components/session/swap-sheet'
 import { useOfflineCopy } from '@/lib/offline/use-offline-copy'
+import type { SessionSlotView } from '@/lib/session/session-slots'
 import {
   isFindingLoad,
+  isOtherLift,
+  slotToday,
   suggestedSet,
   useSessionLog,
   type LoggedSet,
@@ -22,27 +26,8 @@ import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
 import type { JointPainPlan } from '@/lib/program/adjust'
-import type { ProgressionAction } from '@/lib/program/progression'
-import type { WarmupRamp } from '@/lib/program/warmup'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import type { BudgetedMuscle, JointAnswer, Unit } from '@/lib/validation/domain'
-
-export interface SessionSlotView extends SlotInput {
-  name: string
-  slug: string
-  restSeconds: number
-  supersetGroup: string | null
-  firstCue: string | null
-  warmup: WarmupRamp
-  guide: SheetGuide
-  /** §7.8's verdict on last session, and what it means for today's numbers. */
-  progression: {
-    action: ProgressionAction
-    nextWeight: number | null
-    nextRepTarget: number
-    reason: string
-  } | null
-}
 
 /**
  * The live session.
@@ -59,7 +44,6 @@ export function SessionScreen({
   rirLabel,
   slots,
   muscles,
-  lifts,
   jointPainPlans,
   unit,
   totalWeeks,
@@ -71,7 +55,6 @@ export function SessionScreen({
   rirLabel: string
   slots: SessionSlotView[]
   muscles: BudgetedMuscle[]
-  lifts: LiftChoice[]
   jointPainPlans: Record<JointAnswer, JointPainPlan<LiftSwapSummary>> | null
   unit: Unit
 }) {
@@ -84,6 +67,7 @@ export function SessionScreen({
     update,
     completeSet,
     undoSet,
+    swapLift,
     drain,
     stats,
   } = useSessionLog(sessionId, slots)
@@ -147,6 +131,19 @@ export function SessionScreen({
     })
   }
 
+  const today = slots.map((planned) => {
+    const slotLog = log.find((entry) => entry.slotId === planned.slotId)
+    return { planned, slot: slotToday(planned, slotLog), sets: slotLog?.sets ?? [] }
+  })
+  const inUse = new Set(today.map(({ slot }) => slot.exerciseId))
+
+  const swap = (slotId: string, exerciseId: string) => {
+    swapLift(slotId, exerciseId)
+    setRefusals((current) =>
+      Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${slotId}:`))),
+    )
+  }
+
   return (
     <>
       <div className="border-line bg-ink sticky top-0 z-10 -mx-5 flex items-start justify-between gap-2.5 border-b px-5 pt-4 pb-2.5">
@@ -160,18 +157,35 @@ export function SessionScreen({
       </div>
 
       <div className="mt-4 pb-24">
-        {slots.map((slot) => {
-          const slotLog = log.find((entry) => entry.slotId === slot.slotId)
-          if (!slotLog) return null
+        {today.map(({ planned, slot, sets }) => {
+          const swapped = slot.exerciseId !== planned.exerciseId
 
           return (
             <Card key={slot.slotId} className={slot.supersetGroup ? 'border-l-ok border-l-2' : ''}>
               <div className="mb-1 flex items-baseline justify-between gap-2.5">
                 <ExerciseSheet guide={slot.guide} />
+                <SwapSheet
+                  current={slot}
+                  options={[planned, ...planned.alternatives].filter(
+                    (lift) =>
+                      lift.exerciseId === slot.exerciseId ||
+                      lift.exerciseId === planned.exerciseId ||
+                      !inUse.has(lift.exerciseId),
+                  )}
+                  plannedId={planned.exerciseId}
+                  unit={unit}
+                  onPick={(exerciseId) => swap(slot.slotId, exerciseId)}
+                />
                 <span className="text-dim font-mono text-[10.5px] whitespace-nowrap">
                   {slot.targetSets}×{slot.repRangeLow}-{slot.repRangeHigh}
                 </span>
               </div>
+
+              {swapped && (
+                <p className="text-dim mb-1 text-[11px] leading-[1.45]">
+                  Today only, instead of {planned.name}
+                </p>
+              )}
 
               {slot.progression ? (
                 <p
@@ -180,23 +194,23 @@ export function SessionScreen({
                   {slot.progression.reason}
                 </p>
               ) : isFindingLoad(slot) ? (
-                <StartingNote slot={slot} sets={slotLog.sets} />
+                <StartingNote slot={slot} sets={sets} />
               ) : (
                 slot.firstCue && (
                   <p className="text-faint mb-2 text-[11px] leading-[1.45]">{slot.firstCue}</p>
                 )
               )}
 
-              <LoadGuide
-                slot={slot}
-                sets={slotLog.sets}
-                exerciseName={slot.name}
-                ramp={slot.warmup}
-              />
+              <LoadGuide slot={slot} sets={sets} exerciseName={slot.name} ramp={slot.warmup} />
 
               <SetGrid
                 slot={slot}
-                sets={slotLog.sets}
+                liftNames={
+                  new Map(
+                    [planned, ...planned.alternatives].map((lift) => [lift.exerciseId, lift.name]),
+                  )
+                }
+                sets={sets}
                 exerciseName={slot.name}
                 unit={unit}
                 onChange={(index, patch) => update(slot.slotId, index, patch)}
@@ -245,7 +259,13 @@ export function SessionScreen({
         sessionId={sessionId}
         dayName={dayName}
         muscles={muscles}
-        lifts={lifts}
+        slots={today.map(({ planned, sets }) => ({
+          planned,
+          alternatives: planned.alternatives,
+          performedIds: sets
+            .filter((set) => set.done)
+            .map((set) => set.exerciseId ?? planned.exerciseId),
+        }))}
         jointPainPlans={jointPainPlans}
         weekIndex={weekIndex}
         totalWeeks={totalWeeks}
@@ -259,7 +279,7 @@ export function SessionScreen({
 function StartingNote({ slot, sets }: { slot: SlotInput; sets: readonly LoggedSet[] }) {
   const { repRangeLow, repRangeHigh, targetRir, unit } = slot
   const next = sets.findIndex((set) => !set.done)
-  const started = sets.some((set) => set.done)
+  const started = sets.some((set) => set.done && !isOtherLift(slot, set))
   if (next === -1) return null
 
   const { weight, fit } = suggestedSet(slot, sets, next)
