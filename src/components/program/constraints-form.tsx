@@ -6,6 +6,7 @@ import { Card, CardLabel } from '@/components/ledger/card'
 import { PillField, SegmentedField } from '@/components/program/choice-controls'
 import { VolumeBars } from '@/components/program/volume-bars'
 import { WeekView } from '@/components/program/week-view'
+import { EXPERIENCE_LABEL } from '@/lib/program/experience'
 import type { MuscleBudget } from '@/lib/program/budget'
 import type { CatalogueExercise } from '@/lib/program/catalogue'
 import type { PreviousBlock } from '@/lib/program/compose'
@@ -18,17 +19,11 @@ import {
   experienceSchema,
   PROGRAMMABLE_EQUIPMENT,
   type BudgetedMuscle,
-  type Experience,
   type ProgrammableEquipment,
 } from '@/lib/validation/domain'
 
 const DAYS = [3, 4, 5, 6] as const
 const LENGTHS = [45, 60, 90] as const
-const EXPERIENCE_LABELS: Record<Experience, string> = {
-  BEGINNER: 'Under 6 months',
-  INTERMEDIATE: '6 months to 2 years',
-  ADVANCED: 'Over 2 years',
-}
 const MAX_PRIORITIES = 2
 
 const INITIAL: ActionResult = { error: null }
@@ -123,7 +118,7 @@ export function ConstraintsForm({
             options={experienceSchema.options}
             value={experience}
             onChange={setExperience}
-            format={(level) => EXPERIENCE_LABELS[level]}
+            format={(level) => EXPERIENCE_LABEL[level]}
           />
           <PillField
             legend="Equipment you actually have"

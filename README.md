@@ -198,6 +198,13 @@ muscle and movement, on the user's equipment, leaving out ones that hurt. The re
 then logged as that lift, with its own last numbers. The plan does not change and the planned lift
 is back next week. It needs no signal.
 
+**The block review.** Every block has a page that says what was planned, what was done, and what
+changed and why. It is worked out from the frozen programs, the set changes and the log each time
+it is opened, so nothing is stored for it. Sets are compared with what each session asked for after
+set changes and the deload, and the next weight comes from the same `progressExercise` the session
+screen uses. It reports what happened and which rule acted, and never claims that a change caused a
+result. Set changes last one week each and do not carry into the next block, and the page says so.
+
 **Missed sessions.** One is noise, and the banner says so. Three in a row offers to drop what is
 left of a week already under way; a week not yet started is left whole. More than two weeks away
 rebuilds with reduced starting loads and explains why. Nothing ever suggests doubling up to

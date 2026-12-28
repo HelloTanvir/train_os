@@ -41,3 +41,9 @@ export const EXPERIENCE_RULES: Record<Experience, ExperienceRules> = {
   INTERMEDIATE: STANDARD,
   ADVANCED: { ...STANDARD, extraWeeklySets: 4 },
 }
+
+export const EXPERIENCE_LABEL: Record<Experience, string> = {
+  BEGINNER: 'Under 6 months',
+  INTERMEDIATE: '6 months to 2 years',
+  ADVANCED: 'Over 2 years',
+}

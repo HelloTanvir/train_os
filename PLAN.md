@@ -730,6 +730,19 @@ warm-ups. The reader was written from published samples and has not seen an expo
 Accepted for now: imported sets take the user's unit when they are imported, since `SetLog` stores
 none, so changing units later leaves both as they were. Trends start from the first Ledger session.
 
+### 2026-12-28 — Each block explains what changed
+
+The facts behind "what changed and why" were all stored and shown nowhere together. The block review
+derives them: swaps by comparing each frozen version of a block with the one before it, with the
+note frozen beside it as the reason; set changes from `VolumeAdjustment`, counted as what they
+really added after the caps and the deload; progress from the log. See `lib/insights/block-review.ts`.
+
+Saving a summary at the end of a block was considered and not used. It would be a second copy of the
+truth, and would go stale when a set logged offline arrived late.
+
+Accepted for now: a version with no readable report has no reason, and the page says that rather
+than guess; and a change to a block renames it, so the numbers in the block list can skip.
+
 ### 2026-12-28 — Training experience changes how much, not which lifts
 
 `experience` was a hidden field fixed at INTERMEDIATE that the engine never read. It is now a
