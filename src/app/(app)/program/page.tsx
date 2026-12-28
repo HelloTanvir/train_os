@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { AccountSheet } from '@/components/app/account-sheet'
 import { AppHeader } from '@/components/app/app-header'
 import { Card, CardLabel } from '@/components/ledger/card'
@@ -8,7 +9,9 @@ import { VolumeBars } from '@/components/program/volume-bars'
 import { WeekStrip } from '@/components/program/week-strip'
 import { WeekView } from '@/components/program/week-view'
 import { requireUser } from '@/lib/auth/guards'
+import { listBlocks } from '@/lib/db/block-review'
 import { getActiveProgram, getMuscleBudgets, getProgrammableCatalogue } from '@/lib/db/programs'
+import { formatDate } from '@/lib/format'
 import { weekPrescription } from '@/lib/program/progression'
 import { nextScheduledSession, scheduleFor, trainingWeek } from '@/lib/program/schedule'
 import { getProgramProgress } from '@/lib/db/sessions'
@@ -45,7 +48,10 @@ export default async function ProgramPage() {
 
   // Which day is next, so the week list can mark it. Without it every row rendered
   // identically and the page could not answer the question it exists to answer.
-  const progress = await getProgramProgress(user.id, program.rootProgramId)
+  const [progress, blocks] = await Promise.all([
+    getProgramProgress(user.id, program.rootProgramId),
+    listBlocks(user.id),
+  ])
   const schedule = scheduleFor(program, progress)
   const next = nextScheduledSession(schedule)
   const currentWeek = trainingWeek(schedule)
@@ -109,6 +115,27 @@ export default async function ProgramPage() {
             </Card>
           </>
         )}
+
+        <Card>
+          <CardLabel>What changed, block by block</CardLabel>
+          <ul className="mt-1">
+            {blocks.map((block) => (
+              <li key={block.rootProgramId} className="border-line border-b last:border-b-0">
+                <Link
+                  href={`/program/blocks/${block.rootProgramId}`}
+                  className="flex items-center justify-between gap-2.5 py-3 text-sm font-semibold"
+                >
+                  {block.name}
+                  <span className="text-dim flex-none text-[10.5px] font-normal">
+                    {block.rootProgramId === program.rootProgramId
+                      ? 'So far'
+                      : formatDate(block.startedAt)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
       </div>
     </>
   )

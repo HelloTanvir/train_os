@@ -14,3 +14,20 @@ export function formatDuration(totalSeconds: number): string {
 export function formatSets(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1)
 }
+
+/** `28 Dec 2026`. Pinned to UTC, so the server's own time zone never decides the day. */
+export function formatDate(date: Date): string {
+  return date.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
+/** `A`, `A and B`, `A, B and C`. */
+export function joinNames(names: readonly string[]): string {
+  return names.length > 1
+    ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+    : (names[0] ?? '')
+}

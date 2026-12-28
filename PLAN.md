@@ -747,6 +747,19 @@ warm-ups. The reader was written from published samples and has not seen an expo
 Accepted for now: imported sets take the user's unit when they are imported, since `SetLog` stores
 none, so changing units later leaves both as they were. Trends start from the first Ledger session.
 
+### 2026-12-28 — Each block explains what changed
+
+The facts behind "what changed and why" were all stored and shown nowhere together. The block review
+derives them: swaps by comparing each frozen version of a block with the one before it, with the
+note frozen beside it as the reason; set changes from `VolumeAdjustment`, counted as what they
+really added after the caps and the deload; progress from the log. See `lib/insights/block-review.ts`.
+
+Saving a summary at the end of a block was considered and not used. It would be a second copy of the
+truth, and would go stale when a set logged offline arrived late.
+
+Accepted for now: a version with no readable report has no reason, and the page says that rather
+than guess; and a change to a block renames it, so the numbers in the block list can skip.
+
 ### 2026-12-28 — Training experience changes how much, not which lifts
 
 `experience` was a hidden field fixed at INTERMEDIATE that the engine never read. It is now a
@@ -766,3 +779,18 @@ Their targets stay where they were, or a sixty-minute week would report nearly e
 
 Accepted for now: at sixty minutes an experienced lifter gains only a few sets, and the engine note
 says how many. Nobody is moved up a level automatically; the answer is asked again on each rebuild.
+
+### 2026-12-28 — A priority muscle gets real sets
+
+Naming a priority raised its target and nothing else. Set counts come from the templates, which never
+read the targets, so the plan was identical while its note said the muscle "got five extra sets".
+
+Accessory sets now move to the priority, one for one, from muscles that stay at their own lowered
+target after paying. When none can pay, a set is added only if the session has time for it. Main
+lifts never change. The note is counted from the finished plan, so it cannot promise what did not
+happen.
+
+Accepted for now: five sets is the aim, not a guarantee. With the seeded library at four days and
+sixty minutes, side delts go from 9 to 12 and chest from 11 to 12: chest's main lifts already fill
+most of a day's eight-set limit, and one of the side delt slots is filled by a rear delt lift. A muscle whose accessories were all cut for time gains nothing. Existing blocks keep
+their old plan and their old note.

@@ -127,8 +127,9 @@ property of the split rather than of the final plan.
 
 **Budget.** Each muscle has a floor, a target and a ceiling. Naming a priority muscle adds five
 sets to it and takes two from everything else, floored at each muscle's minimum. That trade is
-the whole mechanism, and the program page states it plainly — a user who believes priority is
-free will keep adding priorities until nothing recovers.
+the whole mechanism — a user who believes priority is free will keep adding priorities until nothing
+recovers. After the clock has cut, accessory sets move to the priority from muscles that can spare
+them, one for one, and the program page states how many really moved.
 
 **Experience.** How long the user has lifted changes how much work the block holds, not which
 lifts it uses. Under six months: three sets on compounds and two on isolation, weekly targets three
@@ -191,6 +192,13 @@ with nothing gentler stays, and the finish sheet says so. A named lift is then k
 blocks and swaps for 26 weeks, unless its movement has nothing else. Joint loads are coaching judgement held in `prisma/seed/content/joint-load.ts`, not
 measurements, so a swap should ask less of a joint and is not a promise that it is safe for it. A
 rule that merely weighs pain heavily will eventually find a combination of answers that outvotes it.
+
+**The block review.** Every block has a page that says what was planned, what was done, and what
+changed and why. It is worked out from the frozen programs, the set changes and the log each time
+it is opened, so nothing is stored for it. Sets are compared with what each session asked for after
+set changes and the deload, and the next weight comes from the same `progressExercise` the session
+screen uses. It reports what happened and which rule acted, and never claims that a change caused a
+result. Set changes last one week each and do not carry into the next block, and the page says so.
 
 **Missed sessions.** One is noise, and the banner says so. Three in a row offers to drop what is
 left of a week already under way; a week not yet started is left whole. More than two weeks away

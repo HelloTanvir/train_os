@@ -58,10 +58,17 @@ export default async function TodayPage() {
   const schedule = scheduleFor(program, progress)
   const next = nextScheduledSession(schedule)
 
-  if (!next) return <BlockFinished userId={user.id} account={<AccountSheet {...user} />} />
+  const finished = (
+    <BlockFinished
+      userId={user.id}
+      rootProgramId={program.rootProgramId}
+      account={<AccountSheet {...user} />}
+    />
+  )
+  if (!next) return finished
 
   const day = program.days.find((entry) => entry.id === next.programDayId)
-  if (!day) return <BlockFinished userId={user.id} account={<AccountSheet {...user} />} />
+  if (!day) return finished
 
   const week = weekPrescription(next.weekIndex, program.constraints.experience)
   const daysSince = lastSessionAt ? daysBetween(lastSessionAt, new Date()) : 0
@@ -227,7 +234,15 @@ function NoProgram({
   )
 }
 
-function BlockFinished({ userId, account }: { userId: string; account: React.ReactNode }) {
+function BlockFinished({
+  userId,
+  rootProgramId,
+  account,
+}: {
+  userId: string
+  rootProgramId: string
+  account: React.ReactNode
+}) {
   return (
     <>
       <AppHeader eyebrow="Block complete" title="Nicely done" action={account} />
@@ -243,6 +258,12 @@ function BlockFinished({ userId, account }: { userId: string; account: React.Rea
           className="bg-signal text-signal-ink inline-flex w-full items-center justify-center rounded-lg px-4 py-3.5 text-[13px] font-extrabold tracking-[0.09em] uppercase"
         >
           Build the next block
+        </Link>
+        <Link
+          href={`/program/blocks/${rootProgramId}`}
+          className="border-line text-dim mt-2.5 inline-flex w-full items-center justify-center rounded-lg border px-4 py-3.5 text-[13px] font-semibold"
+        >
+          What changed in this block
         </Link>
       </Card>
     </>
