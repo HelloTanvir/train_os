@@ -43,6 +43,17 @@ set_env() { # set_env KEY VALUE
   mv "$file.tmp" "$file"
 }
 
+# Signs the rest alerts sent to a locked phone. Made once and then kept: a new pair would silence
+# every phone that had turned them on.
+ensure_push_keys() {
+  local keys
+  ! grep -q '^VAPID_PRIVATE_KEY=.' "$SUPABASE_DIR/.env" || return 0
+  keys="$(docker run --rm ledger node -p \
+    "const k = require('web-push').generateVAPIDKeys(); k.publicKey + ' ' + k.privateKey")"
+  set_env VAPID_PUBLIC_KEY "${keys% *}"
+  set_env VAPID_PRIVATE_KEY "${keys#* }"
+}
+
 fetch_supabase() {
   local tmp="$LEDGER_HOME/.supabase-download"
   rm -rf "$tmp"
@@ -103,6 +114,7 @@ deploy() {
   # Built first, while the old version is still serving.
   say "Building"
   compose build ledger
+  ensure_push_keys
   say "Starting the database and Supabase"
   compose up -d --wait db auth realtime storage api-gw
   if [ -n "$(compose exec -T db psql -U supabase_admin -d postgres -Atc "select to_regclass('public._prisma_migrations')" </dev/null)" ]; then

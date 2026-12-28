@@ -356,6 +356,15 @@ If it stops part way, run `deploy/ledger.sh deploy` and then `deploy/ledger.sh p
 Settings, data and backups live in `~/ledger`, outside the checkout. Set `LEDGER_HOME` to put them
 somewhere else, and keep it set for every command.
 
+### Rest alerts on a locked phone
+
+Optional, and turned on for each phone in Ledger under **Settings**. On an iPhone, add Ledger to the
+home screen first (Safari → Share → Add to Home Screen) and turn it on from there.
+
+The machine needs to reach the internet for this, because the notification travels through Apple's
+or Google's push service. It carries no training data, only that it was sent and by which Ledger
+address. Each machine signs with its own keys, which `deploy` creates once and backups include.
+
 ### Everyday commands
 
 | Command                        | What it does                                                       |

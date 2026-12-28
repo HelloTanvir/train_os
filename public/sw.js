@@ -1,9 +1,9 @@
 /**
- * Opens Ledger when there is no signal.
+ * Opens Ledger when there is no signal, and shows the end of rest on a locked phone.
  *
- * It only ever reads. src/lib/offline/copies.ts decides what is kept on the phone and when it is
- * thrown away; this hands it back when the network does not answer. Everything else, server
- * actions included, goes to the network untouched.
+ * It only reads what is on the phone. src/lib/offline/copies.ts decides what is kept there and
+ * when it is thrown away; this hands it back when the network does not answer. Everything else,
+ * server actions included, goes to the network untouched.
  */
 
 /** A gym's signal often hangs rather than failing, and the browser would wait a minute for it. */
@@ -20,6 +20,31 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') event.respondWith(openPage(request, url))
   else if (url.pathname.startsWith('/_next/static/')) event.respondWith(openAsset(request))
 })
+
+/** Sent by the server when rest ends and Ledger is not on screen: src/lib/session/rest-push.ts. */
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    self.registration.showNotification('Rest is up', {
+      body: 'Go when you are ready.',
+      icon: '/icon-192.png',
+      // One at a time, and each one sounds.
+      tag: 'rest',
+      renotify: true,
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(returnToLedger())
+})
+
+/** Focuses the open session rather than loading it again, which would end its timer. */
+async function returnToLedger() {
+  const [open] = await self.clients.matchAll({ type: 'window' })
+  if (open) await open.focus()
+  else await self.clients.openWindow('/today')
+}
 
 /** ignoreSearch because hosts add a deployment id to script addresses. */
 const kept = (path) => caches.match(path, { ignoreSearch: true, ignoreVary: true })
