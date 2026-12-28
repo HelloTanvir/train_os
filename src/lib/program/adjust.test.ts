@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { composeWeek, MAX_SETS_PER_SLOT, MIN_SETS_PER_SLOT } from './compose'
-import { applyVolumeAdjustments, chooseGentlerLift, findLowerFatigueVariant } from './adjust'
+import {
+  alternativesFor,
+  applyVolumeAdjustments,
+  chooseGentlerLift,
+  findLowerFatigueVariant,
+  replacedLifts,
+  swapsFor,
+} from './adjust'
 import { SPLIT_BY_DAYS } from './templates'
 import { fullCatalogue, selectionOptions } from '@test/fixtures/catalogue'
 import {
@@ -173,6 +180,75 @@ describe('findLowerFatigueVariant', () => {
     }
     const from = [...catalogue, imported]
     expect(variantOf(lift('barbell-back-squat'), { from })?.slug).toBe('hack-squat')
+  })
+})
+
+describe('alternativesFor', () => {
+  const offered = (
+    exercise: Candidate,
+    { from = catalogue, equipment = everything as ReadonlySet<Equipment> } = {},
+  ) =>
+    alternativesFor({ exercise, repRangeLow: 5, repRangeHigh: 8 }, from, equipment).map(
+      (entry) => entry.slug,
+    )
+
+  it('offers the same muscle and movement on the equipment the user has', () => {
+    expect(offered(lift('barbell-bench-press'))).toEqual([
+      'dumbbell-bench-press',
+      'machine-chest-press',
+      'weighted-dip',
+    ])
+    expect(
+      offered(lift('barbell-bench-press'), { equipment: new Set<Equipment>(['DUMBBELL']) }),
+    ).toEqual(['dumbbell-bench-press'])
+    expect(offered(lift('barbell-bench-press'), { equipment: new Set() })).toEqual([])
+  })
+
+  it('puts other equipment before more of what is taken, and imported lifts last', () => {
+    const copy = (slug: string, source: Candidate['source']) => ({
+      ...lift('hack-squat'),
+      id: slug,
+      slug,
+      source,
+    })
+    const from = [copy('a-imported', 'IMPORTED'), copy('b-machine', 'CORE'), lift('goblet-squat')]
+    expect(
+      alternativesFor(
+        { exercise: lift('leg-press'), repRangeLow: 8, repRangeHigh: 12 },
+        from,
+        everything,
+      ).map((entry) => entry.slug),
+    ).toEqual(['goblet-squat', 'b-machine', 'a-imported'])
+  })
+
+  it('stops at six', () => {
+    const many = Array.from({ length: 9 }, (_, index) => ({
+      ...lift('hack-squat'),
+      id: `squat-${index}`,
+      slug: `squat-${index}`,
+    }))
+    expect(offered(lift('barbell-back-squat'), { from: many })).toHaveLength(6)
+  })
+})
+
+describe('blaming lifts for joint pain after a swap for the day', () => {
+  const plan = { named: ['press', 'row'], guessed: ['press', 'row'] }
+  const pick = (painful: string[], replaced: string[]) =>
+    swapsFor(plan, painful, replaced, (id) => id)
+
+  it('counts a lift as replaced only when every set was another lift', () => {
+    expect(
+      replacedLifts([
+        { plannedId: 'press', performedIds: ['dip', 'dip'] },
+        { plannedId: 'row', performedIds: ['row', 'pulldown'] },
+        { plannedId: 'curl', performedIds: [] },
+      ]),
+    ).toEqual(['press'])
+  })
+
+  it('leaves it out of a guess, but not when the user names it', () => {
+    expect(pick([], ['press'])).toEqual(['row'])
+    expect(pick(['press'], ['press'])).toEqual(['press'])
   })
 })
 

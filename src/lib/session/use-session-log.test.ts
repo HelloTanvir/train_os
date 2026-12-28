@@ -9,7 +9,7 @@ import { deleteSet, finishSession, recordSets, startSession } from '@/lib/db/ses
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { deleteSetAction, syncSetsAction } from './actions'
 import { clearSession, readQueue } from './queue'
-import { useSessionLog, type SlotInput } from './use-session-log'
+import { slotToday, suggestedSet, useSessionLog, type SlotInput } from './use-session-log'
 
 const hasDatabase = Boolean(process.env.DATABASE_URL)
 
@@ -46,13 +46,21 @@ let userId = ''
 let programDayId = ''
 let slotId = ''
 let exerciseId = ''
+let standInId = ''
 let sessionId = ''
 
 const serverSets = () =>
   db().setLog.findMany({
     where: { sessionId },
     orderBy: { setNumber: 'asc' },
-    select: { clientId: true, setNumber: true, weight: true, reps: true, rir: true },
+    select: {
+      clientId: true,
+      exerciseId: true,
+      setNumber: true,
+      weight: true,
+      reps: true,
+      rir: true,
+    },
   })
 const serverWeights = async () => (await serverSets()).map((set) => set.weight)
 
@@ -83,6 +91,14 @@ async function openSession(
       repRangeHigh: 8,
       equipment: 'BARBELL' as const,
       unit: 'KG' as const,
+      alternatives: [
+        {
+          exerciseId: standInId,
+          equipment: 'DUMBBELL' as const,
+          previous: [{ setNumber: 1, weight: 30, reps: 6, rir: 2 }],
+          personalBest: null,
+        },
+      ],
       ...lastTime,
       personalBest: { weight: 102, reps: 5, rir: 2 },
       targetRir: 3,
@@ -118,6 +134,13 @@ async function openSession(
         expect(hook.completeSet(slotId, index)).toEqual({ ok: true })
       }),
     complete: (index: number) => hook.completeSet(slotId, index),
+    swap: (to: string) => act(async () => hook.swapLift(slotId, to)),
+    /** The lift on the card, and the weight one tap on a row would log. */
+    lift: () => slotToday(slots[0]!, hook.log[0]).exerciseId,
+    offered: (index: number) => {
+      const slotLog = hook.log[0]!
+      return suggestedSet(slotToday(slots[0]!, slotLog), slotLog.sets, index).weight
+    },
     undo: (index: number) => act(async () => hook.undoSet(slotId, index)),
     drain: async () => {
       let emptied = false
@@ -173,6 +196,7 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
     })
     slotId = slot.id
     exerciseId = slot.exerciseId
+    standInId = (await db().exercise.findFirstOrThrow({ where: { slug: 'weighted-dip' } })).id
     programDayId = slot.programDayId
   }, 60_000)
 
@@ -228,6 +252,104 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
       [95, 6],
       [95, 6],
     ])
+  })
+
+  describe('swapped to another lift for the day', () => {
+    const lifts = async () => (await serverSets()).map((set) => [set.exerciseId, set.weight])
+
+    it('logs the rest as the new lift, with its own numbers, and keeps what was done', async () => {
+      await screen.tick(0, 100)
+      await screen.swap(standInId)
+      expect(screen.ticked()).toEqual([100, null, null])
+      expect(screen.offered(1)).toBe(30)
+
+      await screen.tap(1)
+      await until(async () => expect(await screen.drain()).toBe(true))
+      expect(await lifts()).toEqual([
+        [exerciseId, 100],
+        [standInId, 30],
+      ])
+    })
+
+    it('survives a reload before anything is ticked, with no signal', async () => {
+      network = 'offline'
+      await screen.swap(standInId)
+      await reload()
+      expect(screen.lift()).toBe(standInId)
+
+      await screen.tap(0)
+      await stuck(screen)
+      await reload()
+      expect(screen.ticked()).toEqual([30, null, null])
+
+      network = 'online'
+      expect(await screen.drain()).toBe(true)
+      expect(await lifts()).toEqual([[standInId, 30]])
+    })
+
+    it('does not carry typed numbers across, and gives them back on swapping back', async () => {
+      await screen.type(0, '97.5')
+      await screen.swap(standInId)
+      expect(screen.typed()).toEqual(['', '', ''])
+
+      await screen.swap(exerciseId)
+      expect(screen.typed()).toEqual(['97.5', '', ''])
+    })
+
+    it('re-logs an undone set as the new lift', async () => {
+      await screen.tick(0, 100)
+      await saved(screen)
+      await screen.swap(standInId)
+      await screen.undo(0)
+      expect(screen.typed()).toEqual(['', '', ''])
+
+      await screen.tap(0)
+      await until(async () => expect(await screen.drain()).toBe(true))
+      expect(await lifts()).toEqual([[standInId, 30]])
+    })
+
+    it('replaces the lift on a set the server already has', async () => {
+      await screen.tick(0, 100)
+      await saved(screen)
+      const [first] = await serverSets()
+      await recordSets(userId, sessionId, [
+        {
+          ...first!,
+          exerciseId: standInId,
+          programSlotId: slotId,
+          isWarmup: false,
+          completedAt: new Date(),
+        },
+      ])
+      expect(await lifts()).toEqual([[standInId, 100]])
+    })
+
+    it('reaches a second device with the first set, and a pick made here wins', async () => {
+      const logStandIn = (setNumber: number) =>
+        recordSets(userId, sessionId, [
+          {
+            clientId: crypto.randomUUID(),
+            exerciseId: standInId,
+            programSlotId: slotId,
+            setNumber,
+            weight: 30,
+            reps: 6,
+            rir: 2,
+            isWarmup: false,
+            completedAt: new Date(),
+          },
+        ])
+      await logStandIn(1)
+      await screen.refresh()
+      await until(() => expect(screen.ticked()).toEqual([30, null, null]))
+      expect(screen.lift()).toBe(standInId)
+
+      await screen.swap(exerciseId)
+      await logStandIn(2)
+      await screen.refresh()
+      await until(() => expect(screen.ticked()).toEqual([30, 30, null]))
+      expect(screen.lift()).toBe(exerciseId)
+    })
   })
 
   describe('on a lift with no history', () => {

@@ -125,7 +125,10 @@ async function getLiftsThatJustHurt(
   return new Set(parsed.map((row) => row.exerciseId))
 }
 
-/** How many sets each session asked for, per exercise. */
+/**
+ * How many sets each session asked for, per exercise. A lift that stood in for a planned one for
+ * the day was asked for the same sets, or one good set of it would look like the whole job.
+ */
 async function getPrescribedSets(
   userId: string,
   sessionIds: readonly string[],
@@ -135,12 +138,14 @@ async function getPrescribedSets(
     select: {
       id: true,
       weekIndex: true,
+      setLogs: { select: { programSlotId: true, exerciseId: true } },
       programDay: {
         select: {
           dayIndex: true,
           program: { select: { id: true, rootProgramId: true } },
           slots: {
             select: {
+              id: true,
               order: true,
               role: true,
               targetSets: true,
@@ -153,7 +158,7 @@ async function getPrescribedSets(
   })
 
   const entries = await Promise.all(
-    sessions.map(async ({ id, weekIndex, programDay }) => {
+    sessions.map(async ({ id, weekIndex, setLogs, programDay }) => {
       const { dayIndex, program } = programDay
       const adjustments = await getVolumeAdjustments(userId, program.rootProgramId ?? program.id, {
         dayIndex,
@@ -162,7 +167,10 @@ async function getPrescribedSets(
 
       const sets = new Map<string, number>()
       for (const slot of effectiveDay(programDay, weekIndex, adjustments).slots) {
-        sets.set(slot.exercise.id, (sets.get(slot.exercise.id) ?? 0) + slot.effectiveSets)
+        const performed = setLogs.filter((set) => set.programSlotId === slot.id)
+        for (const lift of new Set([slot.exercise.id, ...performed.map((set) => set.exerciseId)])) {
+          sets.set(lift, (sets.get(lift) ?? 0) + slot.effectiveSets)
+        }
       }
       return [id, sets] as const
     }),

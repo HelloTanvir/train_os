@@ -17,10 +17,11 @@ import {
   type LiftSwapSummary,
   type SessionFeedbackScores,
 } from '@/lib/program/autoregulation'
-import { swapsFor, type JointPainPlan } from '@/lib/program/adjust'
+import { replacedLifts, swapsFor, type JointPainPlan } from '@/lib/program/adjust'
 import { weekPrescription } from '@/lib/program/progression'
 import { finishSessionAction } from '@/lib/session/actions'
 import { clearSession } from '@/lib/session/queue'
+import type { LiftView } from '@/lib/session/session-slots'
 import { cn } from '@/lib/utils'
 import {
   JOINT_ANSWERS,
@@ -28,11 +29,17 @@ import {
   type BudgetedMuscle,
   type Experience,
   type JointAnswer,
-  type JointLoads,
 } from '@/lib/validation/domain'
 
-/** A lift the user can say hurt, and what it asks of each joint. */
-export type LiftChoice = { id: string; name: string } & JointLoads
+type SessionLift = Pick<LiftView, 'exerciseId' | 'name' | 'joints'>
+
+/** One slot as the session left it. */
+interface FinishedSlot {
+  planned: SessionLift
+  alternatives: readonly SessionLift[]
+  /** The lifts its ticked sets were done as. */
+  performedIds: readonly string[]
+}
 
 type Answers = Partial<SessionFeedbackScores>
 
@@ -65,7 +72,7 @@ export function FinishSheet({
   sessionId,
   dayName,
   muscles,
-  lifts,
+  slots,
   jointPainPlans,
   weekIndex,
   totalWeeks,
@@ -77,8 +84,7 @@ export function FinishSheet({
   sessionId: string
   dayName: string
   muscles: BudgetedMuscle[]
-  /** The lifts in this session. */
-  lifts: LiftChoice[]
+  slots: readonly FinishedSlot[]
   /** What pain in each joint would do to them. Null when the block has no later session. */
   jointPainPlans: Record<JointAnswer, JointPainPlan<LiftSwapSummary>> | null
   weekIndex: number
@@ -96,6 +102,12 @@ export function FinishSheet({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
+  // The planned lifts, because one may be the reason for a swap, and whatever was done instead.
+  const standIns = slots.flatMap(({ alternatives, performedIds }) =>
+    alternatives.filter((lift) => performedIds.includes(lift.exerciseId)),
+  )
+  const lifts = [...slots.map((slot) => slot.planned), ...standIns]
+
   const hurts = answers.jointPain === 2
   const complete =
     QUESTIONS.every((question) => answers[question.key] !== undefined) &&
@@ -105,6 +117,20 @@ export function FinishSheet({
   const painfulExerciseIds = hurts ? (hurtIds ?? []) : []
   const feedback = { ...(answers as SessionFeedbackScores), painfulJoint, painfulExerciseIds }
   const verdict = complete ? autoregulate(feedback) : null
+  const plan = jointPainPlans?.[painfulJoint ?? 'UNSURE']
+  const swaps = plan
+    ? swapsFor(
+        { ...plan, named: [...plan.named, ...standIns.map(todayOnly)] },
+        painfulExerciseIds,
+        replacedLifts(
+          slots.map(({ planned, performedIds }) => ({
+            plannedId: planned.exerciseId,
+            performedIds,
+          })),
+        ),
+        (swap) => swap.exerciseId,
+      )
+    : null
   // Null in the final week: there is no week after the deload, and promising one was a lie
   // the sheet told every user who finished a block.
   const nextWeek = weekIndex < totalWeeks ? weekPrescription(weekIndex + 1, experience) : null
@@ -198,7 +224,10 @@ export function FinishSheet({
                   prompt="Which lift? Pick any that hurt."
                   multiple
                   options={[
-                    ...byLoadOn(where, lifts).map(({ id, name }) => ({ label: name, value: id })),
+                    ...byLoadOn(where, lifts).map(({ exerciseId, name }) => ({
+                      label: name,
+                      value: exerciseId,
+                    })),
                     { label: 'Not sure', value: NOT_SURE },
                   ]}
                   selected={hurtIds?.length === 0 ? NOT_SURE : hurtIds}
@@ -227,19 +256,7 @@ export function FinishSheet({
                 {nextWeek ? `Next ${dayName}` : dayName}
               </h3>
               <p className="text-[12.5px] leading-[1.55]">
-                {describeVerdict(
-                  verdict,
-                  muscles,
-                  dayName,
-                  jointPainPlans
-                    ? swapsFor(
-                        jointPainPlans[painfulJoint ?? 'UNSURE'],
-                        painfulExerciseIds,
-                        (swap) => swap.exerciseId,
-                      )
-                    : [],
-                  painfulJoint,
-                )}
+                {describeVerdict(verdict, muscles, dayName, swaps, painfulJoint)}
               </p>
               <p className="text-dim mt-1.5 text-[11px] leading-[1.5]">
                 Based on: {verdict.reasons.join(', ') || 'a clean session'}.
@@ -265,11 +282,15 @@ export function FinishSheet({
 
 const NOT_SURE = 'NOT_SURE'
 
+function todayOnly({ exerciseId, name }: SessionLift): LiftSwapSummary {
+  return { exerciseId, from: name, to: null, outcome: 'TODAY_ONLY' }
+}
+
 /** The likeliest culprits first. A lift nobody has scored goes last, in plan order. */
-function byLoadOn(where: JointAnswer, lifts: readonly LiftChoice[]): readonly LiftChoice[] {
+function byLoadOn(where: JointAnswer, lifts: readonly SessionLift[]): readonly SessionLift[] {
   if (where === 'UNSURE') return lifts
   const field = JOINT_LOAD_FIELD[where]
-  return [...lifts].sort((a, b) => (b[field] ?? 0) - (a[field] ?? 0))
+  return [...lifts].sort((a, b) => (b.joints[field] ?? 0) - (a.joints[field] ?? 0))
 }
 
 /** One question's taps. */

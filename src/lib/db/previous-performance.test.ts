@@ -98,6 +98,24 @@ describe.skipIf(!hasDatabase).sequential('what last time is judged by', () => {
     expect(asked).toBe(planned - 1)
   })
 
+  it('asks a stand-in for as many sets as the lift it replaced, and leaves that lift alone', async () => {
+    await train(anchor(), { week: 1, weight: 100 })
+    const standIn = await db().exercise.findFirstOrThrow({
+      where: { slug: 'weighted-dip' },
+      select: { id: true },
+    })
+    const swapped = { ...anchor(), exercise: { ...anchor().exercise, id: standIn.id } }
+    await train(swapped, { week: 2, weight: 20 })
+
+    const last = await lastTime(standIn.id)
+    expect(last?.sets.map((entry) => entry.weight)).toEqual([20])
+    expect(last?.prescribedSets).toBe(anchor().targetSets)
+
+    const planned = await lastTime(anchor().exercise.id)
+    expect(planned?.sets.map((entry) => entry.weight)).toEqual([100])
+    expect(planned?.prescribedSets).toBe(anchor().targetSets)
+  })
+
   it('remembers pain only from the last session', async () => {
     await train(anchor(), { week: 1, weight: 100, painful: true })
     expect((await lastTime(anchor().exercise.id))?.hurt).toBe(true)

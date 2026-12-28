@@ -97,10 +97,12 @@ export async function swapPainfulLifts(
   { program, catalogue, dayIndex, plans }: JointPainSwap,
   painfulJoint: Joint | null,
   painfulIds: readonly string[],
+  replacedIds: readonly string[],
 ): Promise<boolean> {
   const swaps = swapsFor(
     plans[painfulJoint ?? 'UNSURE'],
     painfulIds,
+    replacedIds,
     ({ from }) => from.id,
   ).flatMap(({ from, to }) => (to ? [{ from, to }] : []))
   if (swaps.length === 0) return false
