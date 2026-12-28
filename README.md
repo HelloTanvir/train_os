@@ -190,7 +190,8 @@ of the joint. The other lifts stay. If the user is not sure which lift hurt, onl
 load the joint are swapped, and if they are not sure of the joint, fatigue alone decides. Lifts from
 that session that stay, and load the joint, hold their weight until trained once without pain. A lift
 with nothing gentler stays, and the finish sheet says so. A named lift is then kept out of new
-blocks and swaps for 26 weeks, unless its movement has nothing else. Joint loads are coaching judgement held in `prisma/seed/content/joint-load.ts`, not
+blocks and swaps for 26 weeks, or until the user clears it in Settings, unless its movement has
+nothing else. Joint loads are coaching judgement held in `prisma/seed/content/joint-load.ts`, not
 measurements, so a swap should ask less of a joint and is not a promise that it is safe for it. A
 rule that merely weighs pain heavily will eventually find a combination of answers that outvotes it.
 

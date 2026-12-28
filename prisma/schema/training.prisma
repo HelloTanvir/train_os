@@ -85,6 +85,9 @@ model PainfulLift {
   exerciseId String
   exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
 
+  /// When the user said it is fine again. The report stays, because it is what happened.
+  clearedAt DateTime?
+
   @@id([sessionFeedbackId, exerciseId])
   @@index([exerciseId])
 }

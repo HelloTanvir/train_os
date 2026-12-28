@@ -836,6 +836,23 @@ set, draft and saved page in the middle of a workout.
 Accepted for now: after a workout finished with no signal, Ledger has to be opened with signal once
 before the next can start. Each visit to Today also asks the server for one more page.
 
+### 2026-12-28 — A lift that hurt can be cleared early
+
+This replaces "there is no way to clear a lift early yet" in the entry of 2026-12-26. Settings lists
+the lifts being avoided, and clearing one does what the end of the 26 weeks would have done.
+
+A report is marked with `clearedAt`, not deleted, because it is still what happened: the block review
+keeps it, and a weight that hurt the last time it was lifted is still not raised. Reporting the lift
+again starts a new memory. Sending an old finish again does not, since a retry is not a new report.
+
+An anchor swapped for pain is also inferred from the lineage, so clearing has to reach that too, or
+the next block would go on avoiding it. It counts only when the lift was cleared after it was
+replaced: a later "Not sure" swap is new pain.
+
+Accepted for now: the running block does not change, and an anchor that took the cleared lift's place
+keeps it in the next block, because anchors carry over. A lift swapped on a "Not sure" is not listed;
+it is only avoided until the next block.
+
 ### 2026-12-28 — Pain the user cannot place holds every lift that could be the cause
 
 Only a named lift was held after joint pain. On a "Not sure", anchors that load the joint were swapped
