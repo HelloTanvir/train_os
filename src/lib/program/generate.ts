@@ -19,8 +19,8 @@ import {
 } from './compose'
 import { isShortSession, type Constraints } from './constraints'
 import { EXPERIENCE_RULES } from './experience'
-import { addSetsWhereTimeAllows } from './fill'
-import { buildVolumeLedger, type VolumeLedger } from './ledger'
+import { addSetsWhereTimeAllows, tradeSetsForPriorities, weeklyTotals } from './fill'
+import { buildVolumeLedger, SHORTFALL_TOLERANCE_SETS, type VolumeLedger } from './ledger'
 import { selectSplit } from './split'
 import { estimateSessionMinutes } from './time'
 
@@ -66,7 +66,8 @@ export interface GenerateInputs {
  *
  * The order of the stages is the order the rules constrain each other in, and it cannot be
  * rearranged: the split decides the days, the days decide the slots, the cap moves volume
- * between days, the clock removes what still does not fit, an experienced lifter's extra sets
+ * between days, the clock removes what still does not fit, priority muscles take
+ * sets from the rest, an experienced lifter's extra sets
  * take whatever time is left, and only then can the ledger say
  * what the user actually ended up with. Reporting before trimming would report a plan that
  * was never going to happen.
@@ -98,17 +99,20 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
   // The cap chose destinations before the clock had its turn, and the clock deletes slots.
   const redistributed = reconcileRedistribution(days, capped)
 
+  const beforeTrade = { totals: weeklyTotals(days), sets: accessorySets(days) }
+  tradeSetsForPriorities(days, targets, constraints.sessionMinutes)
+
   const { extraWeeklySets } = EXPERIENCE_RULES[constraints.experience]
-  const goals = new Map(
-    [...targets].map(([muscle, { weeklySets, ceiling }]) => [
-      muscle,
-      Math.min(ceiling, weeklySets + extraWeeklySets),
-    ]),
-  )
-  const extraSets =
-    extraWeeklySets > 0
-      ? addSetsWhereTimeAllows(days, goals, targets, constraints.sessionMinutes)
-      : 0
+  if (extraWeeklySets > 0) {
+    const goals = new Map(
+      [...targets].map(([muscle, { weeklySets, ceiling }]) => [
+        muscle,
+        Math.min(ceiling, weeklySets + extraWeeklySets),
+      ]),
+    )
+    addSetsWhereTimeAllows(days, goals, targets, constraints.sessionMinutes)
+  }
+  const setsAfter = accessorySets(days)
 
   const ledger = buildVolumeLedger({
     days,
@@ -131,8 +135,15 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
     targets,
     ledger,
     notes: [
-      ...experienceNotes(constraints, extraSets),
-      ...buildNotes({ constraints, targets, ledger, redistributed, uncovered }),
+      ...experienceNotes(constraints, sum(setsAfter) - sum(beforeTrade.sets)),
+      ...priorityNotes(
+        constraints.priorityMuscles,
+        targets,
+        beforeTrade.totals,
+        weeklyTotals(days),
+        setsTaken(beforeTrade.sets, setsAfter),
+      ),
+      ...buildNotes({ constraints, ledger, redistributed, uncovered }),
       ...painNotes(inputs.previous?.painfulIds ?? [], days, catalogue),
     ],
     uncovered,
@@ -143,21 +154,12 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
 
 function buildNotes(input: {
   constraints: Constraints
-  targets: ReadonlyMap<BudgetedMuscle, WeeklyTarget>
   ledger: VolumeLedger
   redistributed: readonly RedistributedSet[]
   uncovered: readonly UncoveredPattern[]
 }): EngineNote[] {
   const notes: EngineNote[] = []
   const { constraints, ledger, redistributed } = input
-
-  if (constraints.priorityMuscles.length > 0) {
-    const raised = constraints.priorityMuscles.map(readable).join(' and ')
-    notes.push({
-      kind: 'PRIORITY_TRADE',
-      text: `${raised} got five extra sets each. Everything else dropped two to keep total fatigue roughly flat — you cannot raise one muscle for free.`,
-    })
-  }
 
   const moved = redistributed.filter((move) => move.toDayIndex !== null)
   const lost = redistributed.filter((move) => move.toDayIndex === null)
@@ -197,6 +199,49 @@ function buildNotes(input: {
   }
 
   return notes
+}
+
+/** Sets per accessory slot, in plan order. */
+function accessorySets(days: readonly ComposedDay[]): number[] {
+  return days.flatMap((day) =>
+    day.slots.filter((slot) => slot.role !== 'ANCHOR').map((slot) => slot.targetSets),
+  )
+}
+
+function sum(values: readonly number[]): number {
+  return values.reduce((total, value) => total + value, 0)
+}
+
+function setsTaken(before: readonly number[], after: readonly number[]): number {
+  return sum(before.map((sets, index) => Math.max(0, sets - (after[index] ?? 0))))
+}
+
+/** What naming a priority really bought and what it cost, counted from the finished plan. */
+function priorityNotes(
+  priorities: readonly BudgetedMuscle[],
+  targets: ReadonlyMap<BudgetedMuscle, WeeklyTarget>,
+  before: ReadonlyMap<BudgetedMuscle, number>,
+  after: ReadonlyMap<BudgetedMuscle, number>,
+  taken: number,
+): EngineNote[] {
+  if (priorities.length === 0) return []
+
+  const changes = priorities.map((muscle) => {
+    const from = before.get(muscle) ?? 0
+    const to = after.get(muscle) ?? 0
+    const name = sentenceStart(muscle)
+    if (to > from) return `${name}: ${round(from)} to ${round(to)} weekly sets.`
+    return to >= (targets.get(muscle)?.weeklySets ?? 0) - SHORTFALL_TOLERANCE_SETS
+      ? `${name}: still ${round(to)} weekly sets, which is already priority volume.`
+      : `${name}: still ${round(to)} weekly sets, because no accessory lift for it has room for more.`
+  })
+  if (taken > 0) {
+    changes.push(
+      `${taken} set${taken === 1 ? '' : 's'} came off other muscles to pay for it — you cannot raise one muscle for free.`,
+    )
+  }
+
+  return [{ kind: 'PRIORITY_TRADE', text: changes.join(' ') }]
 }
 
 /** What the user's experience changed. The middle answer changes nothing, so it says nothing. */
@@ -249,6 +294,11 @@ export function shortfallNotes(ledger: VolumeLedger): EngineNote[] {
 
 function readable(value: string): string {
   return value.toLowerCase().replaceAll('_', ' ')
+}
+
+function sentenceStart(muscle: BudgetedMuscle): string {
+  const name = readable(muscle)
+  return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
 function round(value: number): string {

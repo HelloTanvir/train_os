@@ -127,8 +127,9 @@ property of the split rather than of the final plan.
 
 **Budget.** Each muscle has a floor, a target and a ceiling. Naming a priority muscle adds five
 sets to it and takes two from everything else, floored at each muscle's minimum. That trade is
-the whole mechanism, and the program page states it plainly — a user who believes priority is
-free will keep adding priorities until nothing recovers.
+the whole mechanism — a user who believes priority is free will keep adding priorities until nothing
+recovers. After the clock has cut, accessory sets move to the priority from muscles that can spare
+them, one for one, and the program page states how many really moved.
 
 **Experience.** How long the user has lifted changes how much work the block holds, not which
 lifts it uses. Under six months: three sets on compounds and two on isolation, weekly targets three
