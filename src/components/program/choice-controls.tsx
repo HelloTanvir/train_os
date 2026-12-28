@@ -44,7 +44,9 @@ export function SegmentedField<T extends string | number>({
               onChange={() => onChange(option)}
               className="peer sr-only"
             />
-            <span className={`${OPTION} block`}>{format(option)}</span>
+            <span className={`${OPTION} flex h-full items-center justify-center`}>
+              {format(option)}
+            </span>
           </label>
         ))}
       </div>

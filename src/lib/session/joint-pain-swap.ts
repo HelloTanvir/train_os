@@ -122,7 +122,11 @@ export async function swapPainfulLifts(
   // The target muscles are the same, but what the new lifts train on the side may not be.
   const ledger = buildVolumeLedger({
     days,
-    targets: weeklyTargets(await getMuscleBudgets(), constraints.priorityMuscles),
+    targets: weeklyTargets(
+      await getMuscleBudgets(),
+      constraints.priorityMuscles,
+      constraints.experience,
+    ),
     uncovered,
     trimmed,
     catalogue,

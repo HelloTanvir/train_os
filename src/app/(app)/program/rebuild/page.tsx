@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: 'Rebuild · Ledger' }
 
 /**
  * The rebuild path. Opens on the constraints the current block was built from, so a user
- * changing one thing does not have to re-enter the other three.
+ * changing one thing does not have to re-enter the others.
  */
 export default async function RebuildPage() {
   const user = await requireUser()

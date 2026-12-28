@@ -15,13 +15,20 @@ import { generateProgram } from '@/lib/program/generate'
 import { humanise } from '@/lib/format'
 import {
   BUDGETED_MUSCLES,
+  experienceSchema,
   PROGRAMMABLE_EQUIPMENT,
   type BudgetedMuscle,
+  type Experience,
   type ProgrammableEquipment,
 } from '@/lib/validation/domain'
 
 const DAYS = [3, 4, 5, 6] as const
 const LENGTHS = [45, 60, 90] as const
+const EXPERIENCE_LABELS: Record<Experience, string> = {
+  BEGINNER: 'Under 6 months',
+  INTERMEDIATE: '6 months to 2 years',
+  ADVANCED: 'Over 2 years',
+}
 const MAX_PRIORITIES = 2
 
 const INITIAL: ActionResult = { error: null }
@@ -48,6 +55,7 @@ export function ConstraintsForm({
 }) {
   const [daysPerWeek, setDaysPerWeek] = useState(initial.daysPerWeek)
   const [sessionMinutes, setSessionMinutes] = useState(initial.sessionMinutes)
+  const [experience, setExperience] = useState(initial.experience)
   const [equipment, setEquipment] = useState<ProgrammableEquipment[]>([
     ...initial.availableEquipment,
   ])
@@ -59,7 +67,7 @@ export function ConstraintsForm({
     sessionMinutes,
     availableEquipment: equipment.length > 0 ? equipment : ['BODYWEIGHT'],
     priorityMuscles: priorities,
-    experience: initial.experience,
+    experience,
     excludedExerciseIds: initial.excludedExerciseIds,
   }
 
@@ -67,7 +75,7 @@ export function ConstraintsForm({
     () => generateProgram({ constraints, catalogue, budgets, previous: replacing?.block }),
     // The constraints object is rebuilt every render, so the primitives are the real deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [daysPerWeek, sessionMinutes, equipment, priorities, catalogue, budgets, replacing],
+    [daysPerWeek, sessionMinutes, experience, equipment, priorities, catalogue, budgets, replacing],
   )
 
   const toggleEquipment = (value: ProgrammableEquipment) =>
@@ -86,7 +94,6 @@ export function ConstraintsForm({
 
   return (
     <form action={formAction}>
-      <input type="hidden" name="experience" value={initial.experience} />
       <input type="hidden" name="previousProgramId" value={replacing?.programId ?? ''} />
       {initial.excludedExerciseIds.map((id) => (
         <input key={id} type="hidden" name="excludedExerciseIds" value={id} />
@@ -109,6 +116,14 @@ export function ConstraintsForm({
             value={sessionMinutes}
             onChange={setSessionMinutes}
             format={(minutes) => `${minutes}m`}
+          />
+          <SegmentedField
+            legend="How long you have lifted consistently"
+            name="experience"
+            options={experienceSchema.options}
+            value={experience}
+            onChange={setExperience}
+            format={(level) => EXPERIENCE_LABELS[level]}
           />
           <PillField
             legend="Equipment you actually have"
