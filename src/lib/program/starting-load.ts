@@ -48,3 +48,24 @@ export function nextStartingLoad(
   }
   return same
 }
+
+/**
+ * A first weight from what the user lifted before Ledger, or null when it says nothing.
+ *
+ * It opens the lift where `nextStartingLoad` would have ended up, and the first set still
+ * corrects it. A set with no effort recorded is taken as having gone to failure: that is the
+ * weakest reading of it, so not knowing can only make the suggestion lighter.
+ */
+export function startingLoadFromHistory(
+  sets: readonly { weight: number; reps: number; rir: number | null }[],
+  { repRangeLow, targetRir, equipment, unit }: StartingLoadTarget,
+): number | null {
+  const loaded = sets.filter((set) => set.weight > 0)
+  if (!hasStartingLoad(equipment) || loaded.length === 0) return null
+
+  const target = { reps: repRangeLow, rir: targetRir }
+  const increment = loadIncrement(equipment, unit)
+  return Math.max(
+    ...loaded.map((set) => fittingLoad({ ...set, rir: set.rir ?? 0 }, target, increment)),
+  )
+}

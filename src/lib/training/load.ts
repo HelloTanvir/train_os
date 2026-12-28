@@ -29,7 +29,19 @@ export function roundToIncrement(weight: number, increment: number): number {
   return Number((Math.round(weight / increment) * increment).toFixed(2))
 }
 
-/** As above, but never up: for a load that has to be light enough. */
+const POUNDS_PER_KILOGRAM = 2.20462
+
+/**
+ * A load in the other unit, to the nearest quarter: the smallest step either set of plates makes,
+ * and coarse enough that 225 lb stored as 102.06 kg comes back as 225.
+ */
+export function convertLoad(weight: number, from: Unit, to: Unit): number {
+  if (from === to) return weight
+  const converted = from === 'KG' ? weight * POUNDS_PER_KILOGRAM : weight / POUNDS_PER_KILOGRAM
+  return roundToIncrement(converted, 0.25)
+}
+
+/** `roundToIncrement`, but never up: for a load that has to be light enough. */
 export function roundDownToIncrement(weight: number, increment: number): number {
   return Number((Math.floor(weight / increment) * increment).toFixed(2))
 }

@@ -279,7 +279,9 @@ function StartingNote({ slot, sets }: { slot: SlotInput; sets: readonly LoggedSe
       {change ??
         (started
           ? 'That weight suits. Stay there.'
-          : `New lift. Pick a weight you could lift ${repRangeLow + targetRir} to ${repRangeHigh + targetRir} times, and stop ${targetRir} ${targetRir === 1 ? 'rep' : 'reps'} short.`)}
+          : weight !== undefined
+            ? `Your imported history points to ${moved}. Stop ${targetRir} ${targetRir === 1 ? 'rep' : 'reps'} short, and the next set follows from this one.`
+            : `New lift. Pick a weight you could lift ${repRangeLow + targetRir} to ${repRangeHigh + targetRir} times, and stop ${targetRir} ${targetRir === 1 ? 'rep' : 'reps'} short.`)}
     </p>
   )
 }

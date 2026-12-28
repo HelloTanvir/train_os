@@ -3,12 +3,14 @@ import { notFound, redirect } from 'next/navigation'
 import { SessionScreen, type SessionSlotView } from '@/components/session/session-screen'
 import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
+import { getImportedPerformance } from '@/lib/db/history'
 import { JOINT_LOAD_SELECT } from '@/lib/db/programs'
 import { getPersonalBests, getPreviousPerformance, getVolumeAdjustments } from '@/lib/db/sessions'
 import type { JointPainPlan, LiftSwap } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import { effectiveDay } from '@/lib/program/effective'
 import { progressExercise, weekPrescription } from '@/lib/program/progression'
+import { startingLoadFromHistory } from '@/lib/program/starting-load'
 import { warmupRamps } from '@/lib/program/warmup'
 import { humanise } from '@/lib/format'
 import { findJointPainSwap } from '@/lib/session/joint-pain-swap'
@@ -73,8 +75,9 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
 
   const exerciseIds = session.programDay.slots.map((slot) => slot.exercise.id)
 
-  const [previous, bests, logged] = await Promise.all([
+  const [previous, imported, bests, logged] = await Promise.all([
     getPreviousPerformance(user.id, exerciseIds),
+    getImportedPerformance(user.id, exerciseIds),
     getPersonalBests(user.id, exerciseIds),
     // Sets already on the server, so a session picked up on a second device is not blank.
     db().setLog.findMany({
@@ -125,20 +128,27 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         })
       : null
 
+    const target = {
+      repRangeLow: slot.repRangeLow,
+      repRangeHigh: slot.repRangeHigh,
+      targetRir: prescription.rirHigh,
+      equipment: slot.exercise.equipment,
+      unit: user.unitPreference,
+    }
+    const startingLoad = last
+      ? null
+      : startingLoadFromHistory(imported.get(slot.exercise.id) ?? [], target)
+
     return {
       slotId: slot.id,
       exerciseId: slot.exercise.id,
       name: slot.exercise.name,
       slug: slot.exercise.slug,
       targetSets: slot.effectiveSets,
-      repRangeLow: slot.repRangeLow,
-      repRangeHigh: slot.repRangeHigh,
-      equipment: slot.exercise.equipment,
-      unit: user.unitPreference,
+      ...target,
       restSeconds: slot.restSeconds,
       supersetGroup: slot.supersetGroup,
       previous: last?.sets ?? [],
-      targetRir: prescription.rirHigh,
       personalBest: bests.get(slot.exercise.id) ?? null,
       logged: logged
         .filter((entry) => entry.programSlotId === slot.id)
@@ -169,7 +179,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
             reason: verdict.reason,
           }
         : null,
-      suggestedWeight: verdict?.nextWeight,
+      suggestedWeight: verdict?.nextWeight ?? startingLoad ?? undefined,
       suggestedReps: verdict ? verdict.nextRepTarget : undefined,
     }
   })

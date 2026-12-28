@@ -75,6 +75,7 @@ src/
     program/      the engine — pure, no I/O, fully unit tested
     training/     e1RM, load increments, volume maths
     insights/     trend detection
+    history/      reading and writing Hevy's file, matching its lifts to ours
     db/           Prisma client and queries
     auth/         Supabase clients, session helpers, role guards
     validation/   Zod schemas shared by client and server
@@ -102,6 +103,7 @@ action is a rule the next server action can forget.
 | One active program per user              | partial unique index on `(userId) WHERE status = 'ACTIVE'`      |
 | One session in progress per user         | partial unique index on `(userId) WHERE status = 'IN_PROGRESS'` |
 | Replaying an offline set is idempotent   | `@@unique([sessionId, clientId])`                               |
+| Importing a file twice changes nothing   | `@@unique([userId, startedAt])`                                 |
 | Feedback scores are 0–2                  | CHECK                                                           |
 | Autoregulation delta is within ±2        | CHECK                                                           |
 | Programmable requires a movement pattern | CHECK                                                           |
@@ -228,6 +230,18 @@ signal, a single long-running server, and on an iPhone, Ledger opened from the h
 
 Personal records compare against the all-time best rather than last session, which is what
 stops a record being awarded on the way back up from a deload.
+
+### Bringing history in, and taking it out
+
+Settings reads a Hevy workout export. The file is read in the browser, because its times carry no
+time zone, and the user sees which Ledger lift each Hevy lift matched before anything is saved.
+Imported workouts live in `ImportedWorkout` and `ImportedSet`, apart from sessions: they belong to no
+program and may not say how hard a set was. They do two things. The first time a lift comes up they
+suggest its weight, if the last workout with it is under 26 weeks old, and they count for personal
+records. Volume, trends and progression never read them.
+
+The export holds every set, logged or imported, in the same layout, so Ledger can read it back.
+It does not hold the program or the answers given after a session.
 
 ### Opening with no signal
 
