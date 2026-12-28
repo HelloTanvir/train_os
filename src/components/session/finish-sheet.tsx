@@ -268,7 +268,14 @@ export function FinishSheet({
                 {nextWeek ? `Next ${dayName}` : dayName}
               </h3>
               <p className="text-[12.5px] leading-[1.55]">
-                {describeVerdict(verdict, muscles, dayName, swaps, painfulJoint)}
+                {describeVerdict(
+                  verdict,
+                  muscles,
+                  dayName,
+                  swaps,
+                  painfulJoint,
+                  painfulExerciseIds.length > 0,
+                )}
               </p>
               <p className="text-dim mt-1.5 text-[11px] leading-[1.5]">
                 Based on: {verdict.reasons.join(', ') || 'a clean session'}.

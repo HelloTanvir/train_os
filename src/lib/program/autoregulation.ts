@@ -100,6 +100,8 @@ export function describeVerdict(
   /** Null when the block has no later session to change. */
   swaps: readonly LiftSwapSummary[] | null,
   painfulJoint: Joint | null,
+  /** False when the user was not sure which lift hurt. */
+  liftNamed: boolean,
 ): string {
   const readable = muscles.map((muscle) => muscle.toLowerCase().replaceAll('_', ' '))
   const list =
@@ -107,7 +109,12 @@ export function describeVerdict(
       ? `${readable.slice(0, -1).join(', ')} and ${readable[readable.length - 1]}`
       : (readable[0] ?? 'the muscles you trained')
 
-  if (verdict.volumeHeld) return describeJointPain(dayName, swaps, painfulJoint)
+  if (verdict.volumeHeld) {
+    const text = describeJointPain(dayName, swaps, painfulJoint)
+    if (liftNamed) return text
+    const suspects = painfulJoint ? `that loads your ${jointName(painfulJoint)} ` : ''
+    return `${text} Nothing you keep from today ${suspects}goes up next time, since any of it could be the cause.`
+  }
   if (verdict.setDelta > 0) {
     return `Adding ${verdict.setDelta} set${verdict.setDelta > 1 ? 's' : ''} to ${list} next ${dayName}.`
   }

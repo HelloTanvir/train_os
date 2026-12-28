@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
+import type { Joint } from '@/lib/validation/domain'
 import { db } from './client'
 import { getActiveProgram, type StoredProgram } from './programs'
 import { getPreviousPerformance } from './sessions'
@@ -118,10 +119,10 @@ describe.skipIf(!hasDatabase).sequential('what last time is judged by', () => {
 
   it('remembers pain only from the last session', async () => {
     await train(anchor(), { week: 1, weight: 100, painful: true })
-    expect((await lastTime(anchor().exercise.id))?.hurt).toBe(true)
+    expect((await lastTime(anchor().exercise.id))?.pain).toBe('NAMED')
 
     await train(anchor(), { week: 2, weight: 90 })
-    expect((await lastTime(anchor().exercise.id))?.hurt).toBe(false)
+    expect((await lastTime(anchor().exercise.id))?.pain).toBeNull()
   })
 
   it('remembers pain from a deload, although its sets are passed over', async () => {
@@ -130,7 +131,7 @@ describe.skipIf(!hasDatabase).sequential('what last time is judged by', () => {
 
     const last = await lastTime(anchor().exercise.id)
     expect(last?.sets.map((entry) => entry.weight)).toEqual([105])
-    expect(last?.hurt).toBe(true)
+    expect(last?.pain).toBe('NAMED')
   })
 
   it('remembers pain from a session where the lift was skipped because of it', async () => {
@@ -142,6 +143,112 @@ describe.skipIf(!hasDatabase).sequential('what last time is judged by', () => {
       painfulExerciseIds: [anchor().exercise.id],
     })
 
-    expect((await lastTime(anchor().exercise.id))?.hurt).toBe(true)
+    expect((await lastTime(anchor().exercise.id))?.pain).toBe('NAMED')
+  })
+
+  describe('when the user is not sure which lift hurt', () => {
+    type Slot = StoredProgram['days'][number]['slots'][number]
+    const lift = (slug: string) => program.days[0]!.slots.find((s) => s.exercise.slug === slug)!
+
+    /** One session of several lifts, each optionally done as another, ending in unplaced pain. */
+    async function trainWithPain(
+      slots: readonly Slot[],
+      painfulJoint: Joint | null,
+      week = 1,
+    ): Promise<void> {
+      const sessionId = await startSession(userId, program.days[0]!.id, week)
+      await recordSets(
+        userId,
+        sessionId,
+        slots.map((slot) => ({
+          clientId: crypto.randomUUID(),
+          exerciseId: slot.exercise.id,
+          programSlotId: slot.id,
+          setNumber: 1,
+          weight: 40,
+          reps: 8,
+          rir: 2,
+          isWarmup: false,
+          completedAt: new Date(),
+        })),
+      )
+      await finishSession(userId, sessionId, { ...CLEAN, jointPain: 2, painfulJoint })
+    }
+
+    const painOf = async (slot: Slot) => (await lastTime(slot.exercise.id))?.pain
+
+    it('suspects the lifts that load the joint, accessories included, and clears the rest', async () => {
+      const slots = program.days[0]!.slots
+      await trainWithPain(slots, 'WRIST')
+
+      const loads = await db().exercise.findMany({
+        where: { id: { in: slots.map((slot) => slot.exercise.id) } },
+        select: { id: true, wristLoad: true },
+      })
+      const expected = new Map(
+        loads.map(({ id, wristLoad }) => [id, wristLoad === 1 ? null : 'POSSIBLE']),
+      )
+      expect(new Set(expected.values())).toEqual(new Set([null, 'POSSIBLE']))
+      for (const slot of slots) expect(await painOf(slot)).toBe(expected.get(slot.exercise.id))
+    })
+
+    it('suspects every lift of the session when the joint is not known either', async () => {
+      const slots = program.days[0]!.slots
+      await trainWithPain(slots, null)
+      for (const slot of slots) expect(await painOf(slot)).toBe('POSSIBLE')
+    })
+
+    it('suspects a lift nobody has scored', async () => {
+      const { id, wristLoad } = await db().exercise.findUniqueOrThrow({
+        where: { id: lift('barbell-row').exercise.id },
+      })
+      await db().exercise.update({ where: { id }, data: { wristLoad: null } })
+      try {
+        await trainWithPain([lift('barbell-row')], 'WRIST')
+        expect(await painOf(lift('barbell-row'))).toBe('POSSIBLE')
+      } finally {
+        await db().exercise.update({ where: { id }, data: { wristLoad } })
+      }
+    })
+
+    it('lets go once the lift is trained without pain', async () => {
+      await trainWithPain([anchor()], null)
+      await train(anchor(), { week: 2, weight: 40 })
+      expect(await painOf(anchor())).toBeNull()
+    })
+
+    it('clears the other lifts when one is named', async () => {
+      const [first, second] = program.days[0]!.slots
+      const sessionId = await startSession(userId, program.days[0]!.id, 1)
+      const set = { setNumber: 1, weight: 40, reps: 8, rir: 2, isWarmup: false }
+      await recordSets(
+        userId,
+        sessionId,
+        [first!, second!].map((slot) => ({
+          ...set,
+          clientId: crypto.randomUUID(),
+          exerciseId: slot.exercise.id,
+          programSlotId: slot.id,
+          completedAt: new Date(),
+        })),
+      )
+      await finishSession(userId, sessionId, {
+        ...CLEAN,
+        jointPain: 2,
+        painfulExerciseIds: [first!.exercise.id],
+      })
+      expect(await painOf(first!)).toBe('NAMED')
+      expect(await painOf(second!)).toBeNull()
+    })
+
+    it('suspects a stand-in, not the planned lift it replaced', async () => {
+      await train(anchor(), { week: 1, weight: 40 })
+      const dip = await db().exercise.findFirstOrThrow({ where: { slug: 'weighted-dip' } })
+      const standIn = { ...anchor(), exercise: { ...anchor().exercise, id: dip.id } }
+      await trainWithPain([standIn], null, 2)
+
+      expect(await painOf(standIn)).toBe('POSSIBLE')
+      expect(await painOf(anchor())).toBeNull()
+    })
   })
 })
