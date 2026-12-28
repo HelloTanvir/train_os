@@ -210,24 +210,25 @@ describe('what a program must never be handed', () => {
   })
 })
 
-describe('refinePrimaryMuscle and the rear delt', () => {
+describe('lateral raises that train the rear delt', () => {
   /**
-   * 'Dumbbell Lying Rear Lateral Raise' matches the lateral-raise name rule, and the pattern
-   * used to overwrite its rear delts with side delts — crediting three sets to a muscle the
-   * movement barely trains while the one it does train went uncounted.
+   * Filed as lateral raises, these filled a side delt slot while training the rear delt, so
+   * the side delts lost the sets the slot was there to give them.
    */
   it.each([
     'Dumbbell Lying Rear Lateral Raise',
     'Bent-Over Lateral Raise',
+    'Bent Over Low-Pulley Side Lateral',
     'Reverse Lateral Raise',
     'Lying One-Arm Lateral Raise',
-  ])('keeps %s on the rear delt', (name) => {
-    expect(refinePrimaryMuscle('FRONT_DELT', 'LATERAL_RAISE', name)).toBe('REAR_DELT')
+  ])('files %s as rear delt work', (name) => {
+    expect(classify(name, ['FRONT_DELT'])).toBe('REAR_DELT')
   })
 
-  it('still corrects a plain side lateral to the side delt', () => {
-    expect(refinePrimaryMuscle('FRONT_DELT', 'LATERAL_RAISE', 'Side Lateral Raise')).toBe(
-      'SIDE_DELT',
-    )
-  })
+  it.each(['Side Lateral Raise', 'One-Arm Incline Lateral Raise', 'Cable Seated Lateral Raise'])(
+    'leaves %s a lateral raise',
+    (name) => {
+      expect(classify(name, ['FRONT_DELT'])).toBe('LATERAL_RAISE')
+    },
+  )
 })

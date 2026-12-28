@@ -52,6 +52,23 @@ describe('the import', () => {
     expect(deadlift?.secondaryMuscles).toContain('QUADS')
   })
 
+  it('only offers side delt lifts for a lateral raise slot', () => {
+    const raises = exercises.filter((exercise) => exercise.movementPattern === 'LATERAL_RAISE')
+    expect(raises.length).toBeGreaterThan(0)
+    expect(raises.filter((exercise) => exercise.primaryMuscle !== 'SIDE_DELT')).toEqual([])
+  })
+
+  it.each(['bent-over-low-pulley-side-lateral', 'lying-one-arm-lateral-raise'])(
+    'keeps %s available as rear delt work',
+    (slug) => {
+      expect(exercises.find((exercise) => exercise.slug === slug)).toMatchObject({
+        movementPattern: 'REAR_DELT',
+        primaryMuscle: 'REAR_DELT',
+        isProgrammable: true,
+      })
+    },
+  )
+
   it('marks a vetted subset programmable and leaves the rest browsable', () => {
     expect(report.programmable).toBeGreaterThan(150)
     expect(report.programmable).toBeLessThan(report.imported / 2)

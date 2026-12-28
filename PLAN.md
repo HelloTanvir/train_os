@@ -859,3 +859,17 @@ sets it previewed with, and the save is refused if they have moved.
 Accepted for now: the four questions cover a whole workout, so every muscle trained that day shares
 the answer. At sixty minutes extra sets often do not fit, and the note says so. Changing experience,
 or a muscle's priority, starts its count again.
+
+### 2026-12-28 — Pain the user cannot place holds every lift that could be the cause
+
+Only a named lift was held after joint pain. On a "Not sure", anchors that load the joint were swapped
+and everything that stayed, accessories included, could still go up in weight. Now each lift of that
+session that loads the joint more than a little is held, in weight and reps, until it is trained once
+without pain. If the joint is not known either, every lift of that session is held, and so is a lift
+nobody has scored: not knowing never clears one.
+
+Worked out when read, from the feedback and the session's own lifts, so nothing new is stored. A
+`PainfulLift` row would have kept a guess out of plans for 26 weeks.
+
+Lifts from other days are not held, even ones that load the same joint: they were not in the session
+that hurt. A swapped-in lift is not held either; if it has history, it can go up from that.

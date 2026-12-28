@@ -70,18 +70,28 @@ describe('joint pain', () => {
 
 describe('describeVerdict', () => {
   it('names the muscles and the day when adding', () => {
-    const text = describeVerdict(feedback({ pump: 0 }), ['CHEST', 'TRICEPS'], 'Push A', [], null)
+    const text = describeVerdict(
+      feedback({ pump: 0 }),
+      ['CHEST', 'TRICEPS'],
+      'Push A',
+      [],
+      null,
+      false,
+    )
     expect(text).toBe('Adding 1 set to chest and triceps next Push A.')
   })
 
   it('says the load stays flat when cutting', () => {
-    const text = describeVerdict(feedback({ workload: 2 }), ['QUADS'], 'Legs A', [], null)
+    const text = describeVerdict(feedback({ workload: 2 }), ['QUADS'], 'Legs A', [], null, false)
     expect(text).toBe('Cutting 1 set from quads next Legs A, load stays flat.')
   })
 
   describe('joint pain', () => {
-    const pain = (swaps: Parameters<typeof describeVerdict>[3], joint: Joint | null = null) =>
-      describeVerdict(feedback({ jointPain: 2 }), ['BACK'], 'Upper A', swaps, joint)
+    const pain = (
+      swaps: Parameters<typeof describeVerdict>[3],
+      joint: Joint | null = null,
+      liftNamed = true,
+    ) => describeVerdict(feedback({ jointPain: 2 }), ['BACK'], 'Upper A', swaps, joint, liftNamed)
 
     it('names the swap that will happen', () => {
       expect(
@@ -158,6 +168,14 @@ describe('describeVerdict', () => {
       expect(text).toContain('leave out whatever hurt')
     })
 
+    it('says what is held when the user is not sure which lift hurt', () => {
+      expect(pain([], 'SHOULDER', false)).toContain(
+        'Nothing you keep from today that loads your shoulder goes up next time',
+      )
+      expect(pain(null, null, false)).toContain('Nothing you keep from today goes up next time')
+      expect(pain([], 'SHOULDER')).not.toContain('goes up')
+    })
+
     it('says a lift done only for today changes nothing in the plan', () => {
       const text = pain([
         { exerciseId: 'a', from: 'Weighted dip', to: null, outcome: 'TODAY_ONLY' },
@@ -182,7 +200,7 @@ describe('describeVerdict', () => {
   })
 
   it('still offers something useful when volume is unchanged', () => {
-    expect(describeVerdict(feedback(), ['CHEST'], 'Push A', [], null)).toContain(
+    expect(describeVerdict(feedback(), ['CHEST'], 'Push A', [], null, false)).toContain(
       'add load or a rep',
     )
   })
