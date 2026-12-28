@@ -54,6 +54,7 @@ export interface SessionSlotView extends SlotInput {
  */
 export function SessionScreen({
   sessionId,
+  userId,
   dayName,
   weekIndex,
   rirLabel,
@@ -65,6 +66,7 @@ export function SessionScreen({
   totalWeeks,
 }: {
   sessionId: string
+  userId: string
   dayName: string
   weekIndex: number
   totalWeeks: number
@@ -76,17 +78,8 @@ export function SessionScreen({
   unit: Unit
 }) {
   const router = useRouter()
-  const {
-    log,
-    knownClientIds,
-    prepareRefresh,
-    syncState,
-    update,
-    completeSet,
-    undoSet,
-    drain,
-    stats,
-  } = useSessionLog(sessionId, slots)
+  const { log, knownClientIds, prepareRefresh, syncState, update, completeSet, undoSet, stats } =
+    useSessionLog(sessionId, slots)
   useOfflineCopy(sessionId, prepareRefresh)
 
   /**
@@ -243,13 +236,13 @@ export function SessionScreen({
         open={finishing}
         onOpenChange={setFinishing}
         sessionId={sessionId}
+        userId={userId}
         dayName={dayName}
         muscles={muscles}
         lifts={lifts}
         jointPainPlans={jointPainPlans}
         weekIndex={weekIndex}
         totalWeeks={totalWeeks}
-        flushQueue={drain}
       />
     </>
   )

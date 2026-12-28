@@ -1,0 +1,44 @@
+'use client'
+
+import { useEffect } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import { sendFinish } from '@/lib/session/send'
+import { RETRY_MS } from '@/lib/session/use-set-sync'
+import { useWaiting } from '@/lib/session/use-waiting'
+
+/** Sends workouts finished with no signal, from whichever screen is open when it returns. */
+export function SendWaiting({ userId }: { userId: string }) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const waiting = useWaiting(userId)
+
+  useEffect(() => {
+    if (waiting.length === 0) return
+
+    const send = async () => {
+      for (const workout of waiting) {
+        const outcome = await sendFinish(workout)
+        if (outcome.status === 'failed') return
+        if (outcome.status === 'refused') toast.error(`Workout not saved. ${outcome.reason}`)
+        // Every other screen is rendered fresh when it is next opened.
+        if (pathname === '/today') router.refresh()
+        else if (outcome.status === 'sent' && pathname === `/session/${workout.sessionId}`) {
+          router.replace('/today')
+        }
+      }
+    }
+
+    const onOnline = () => void send()
+    window.addEventListener('online', onOnline)
+    const initial = setTimeout(() => void send(), 0)
+    const timer = setInterval(() => void send(), RETRY_MS)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      clearTimeout(initial)
+      clearInterval(timer)
+    }
+  }, [pathname, router, waiting])
+
+  return null
+}

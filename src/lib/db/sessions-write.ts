@@ -159,10 +159,12 @@ export async function finishSession(
   sessionId: string,
   feedback: SessionFeedbackInput,
   adjustments: readonly AdjustmentWrite[] = [],
+  endedAt: Date = new Date(),
 ): Promise<void> {
   const session = await db().session.findFirst({
     where: { id: sessionId, userId },
     select: {
+      startedAt: true,
       programDayId: true,
       weekIndex: true,
       programDay: {
@@ -180,10 +182,16 @@ export async function finishSession(
   const { painfulExerciseIds = [], ...scores } = feedback
   const answers = { ...scores, painfulJoint: feedback.painfulJoint ?? null }
 
+  // A phone reports when the workout ended, which may be long before it could say so. Its clock
+  // can be wrong, so the time is kept between the start and now.
+  const ended = new Date(
+    Math.max(session.startedAt.getTime(), Math.min(endedAt.getTime(), Date.now())),
+  )
+
   await db().$transaction(async (tx) => {
     await tx.session.update({
       where: { id: sessionId },
-      data: { status: 'COMPLETED', endedAt: new Date() },
+      data: { status: 'COMPLETED', endedAt: ended },
     })
 
     const saved = await tx.sessionFeedback.upsert({
