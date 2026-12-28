@@ -226,8 +226,13 @@ export async function finishSession(
       select: { id: true },
     })
 
-    await tx.painfulLift.deleteMany({ where: { sessionFeedbackId: saved.id } })
+    // Rows still named are left alone, or sending the same finish again would bring back a lift
+    // the user has cleared since.
+    await tx.painfulLift.deleteMany({
+      where: { sessionFeedbackId: saved.id, exerciseId: { notIn: painfulExerciseIds } },
+    })
     await tx.painfulLift.createMany({
+      skipDuplicates: true,
       data: [...new Set(painfulExerciseIds)].map((exerciseId) => ({
         sessionFeedbackId: saved.id,
         exerciseId,
