@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/sheet'
 import { humanise } from '@/lib/format'
 import type { LiftView } from '@/lib/session/session-slots'
+import { cn } from '@/lib/utils'
 import type { Unit } from '@/lib/validation/domain'
 
 /**
@@ -40,7 +41,7 @@ export function SwapSheet({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label={`Swap ${current.name} for today`}
-        className={button({ variant: 'quiet', size: 'chip', className: 'w-auto flex-none' })}
+        className={cn(button({ variant: 'quiet', size: 'chip' }), 'w-auto flex-none')}
       >
         Swap
       </SheetTrigger>
