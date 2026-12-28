@@ -749,3 +749,18 @@ Their targets stay where they were, or a sixty-minute week would report nearly e
 
 Accepted for now: at sixty minutes an experienced lifter gains only a few sets, and the engine note
 says how many. Nobody is moved up a level automatically; the answer is asked again on each rebuild.
+
+### 2026-12-28 — A priority muscle gets real sets
+
+Naming a priority raised its target and nothing else. Set counts come from the templates, which never
+read the targets, so the plan was identical while its note said the muscle "got five extra sets".
+
+Accessory sets now move to the priority, one for one, from muscles that stay at their own lowered
+target after paying. When none can pay, a set is added only if the session has time for it. Main
+lifts never change. The note is counted from the finished plan, so it cannot promise what did not
+happen.
+
+Accepted for now: five sets is the aim, not a guarantee. With the seeded library at four days and
+sixty minutes, side delts go from 9 to 12 and chest from 11 to 12: chest's main lifts already fill
+most of a day's eight-set limit, and one of the side delt slots is filled by a rear delt lift. A muscle whose accessories were all cut for time gains nothing. Existing blocks keep
+their old plan and their old note.
