@@ -760,7 +760,7 @@ target after paying. When none can pay, a set is added only if the session has t
 lifts never change. The note is counted from the finished plan, so it cannot promise what did not
 happen.
 
-Accepted for now: five sets is the aim, not a guarantee. At four days and sixty minutes side delts go
-from 12 to 17, but chest only from 11 to 12, because its main lifts already fill most of a day's
-eight-set limit. A muscle whose accessories were all cut for time gains nothing. Existing blocks keep
+Accepted for now: five sets is the aim, not a guarantee. With the seeded library at four days and
+sixty minutes, side delts go from 9 to 12 and chest from 11 to 12: chest's main lifts already fill
+most of a day's eight-set limit, and one of the side delt slots is filled by a rear delt lift. A muscle whose accessories were all cut for time gains nothing. Existing blocks keep
 their old plan and their old note.
