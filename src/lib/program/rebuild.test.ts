@@ -5,13 +5,14 @@ import {
   getMuscleBudgets,
   getPreviousBlock,
   getProgrammableCatalogue,
+  getRememberedLifts,
   type StoredProgram,
 } from '@/lib/db/programs'
 import { getBlockToReplace } from '@/lib/db/carried-sets'
 import { recordSets, startSession } from '@/lib/db/sessions-write'
 import { finishSessionAction } from '@/lib/session/actions'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
-import { generateProgramAction, swapAccessoriesAction } from './actions'
+import { clearPainfulLiftAction, generateProgramAction, swapAccessoriesAction } from './actions'
 import { carriedKey } from './carry'
 import { DEFAULT_CONSTRAINTS } from './defaults'
 import { generateProgram } from './generate'
@@ -361,6 +362,96 @@ describe.skipIf(!hasDatabase).sequential('building the next block', () => {
       const after = all(await activeProgram())
       expect(after).not.toContain(CURL)
       expect(after).not.toContain('dumbbell-biceps-curl')
+    })
+
+    describe('and has cleared since', () => {
+      const idOf = async (slug: string) =>
+        (await db().exercise.findUniqueOrThrow({ where: { slug }, select: { id: true } })).id
+      const avoided = async () =>
+        (await getPreviousBlock(caller.id, await activeProgram())).painfulIds
+      const remembered = async (userId = caller.id) =>
+        (await getRememberedLifts(userId)).map(({ name }) => name)
+
+      it('can be chosen again, without touching the running block or the report', async () => {
+        await reportCurlPain()
+        const running = await activeProgram()
+        expect(await remembered()).toEqual(['Barbell curl'])
+
+        await clearPainfulLiftAction(await idOf(CURL))
+        expect(await remembered()).toEqual([])
+        expect(await avoided()).toEqual([])
+        expect(await activeProgram()).toEqual(running)
+        expect(
+          await db().painfulLift.count({
+            where: { sessionFeedback: { session: { userId: caller.id } } },
+          }),
+        ).toBe(1)
+
+        await expect(submit(running.id)).rejects.toThrow(BUILT)
+        const notes = (await activeProgram()).report?.notes.map((note) => note.text) ?? []
+        expect(notes.filter((text) => text.includes('because they hurt'))).toEqual([])
+      })
+
+      it('clears every report of the lift, and nobody else’s', async () => {
+        await reportCurlPain()
+        const rebuilder = caller.id
+        const other = (await createTestUser('rebuild-other')).id
+        await giveUserAProgram(other)
+        caller.id = other
+        await reportCurlPain()
+        await clearPainfulLiftAction(await idOf(CURL))
+
+        expect(await remembered(other)).toEqual([])
+        expect(await remembered(rebuilder)).toEqual(['Barbell curl'])
+      })
+
+      it('stays cleared when the same finish is sent again, but not when it hurts again', async () => {
+        const sessionId = await reportCurlPain()
+        const curl = await idOf(CURL)
+        await clearPainfulLiftAction(curl)
+
+        const pain = { pump: 1, soreness: 1, jointPain: 2, workload: 1 }
+        await finishSessionAction(sessionId, { ...pain, painfulExerciseIds: [curl] })
+        expect(await remembered()).toEqual([])
+
+        await db().session.create({
+          data: {
+            userId: caller.id,
+            programDayId: (await activeProgram()).days[1]!.id,
+            weekIndex: 1,
+            status: 'COMPLETED',
+            endedAt: new Date(),
+            feedback: { create: { ...pain, painfulLifts: { create: { exerciseId: curl } } } },
+          },
+        })
+        expect(await remembered()).toEqual(['Barbell curl'])
+      })
+
+      it('frees an anchor in the block it was swapped out of, until it is swapped again', async () => {
+        const bench = await idOf('dumbbell-bench-press')
+        const original = await activeProgram()
+        const sessionId = await startSession(caller.id, original.days[0]!.id, 1)
+        await finishSessionAction(sessionId, {
+          pump: 1,
+          soreness: 1,
+          jointPain: 2,
+          workload: 1,
+          painfulJoint: 'SHOULDER',
+          painfulExerciseIds: [bench],
+        })
+        expect(slugs(await activeProgram(), true)).not.toContain('dumbbell-bench-press')
+        expect(await avoided()).toEqual([bench])
+
+        await clearPainfulLiftAction(bench)
+        expect(await avoided()).toEqual([])
+
+        // As if it had come back to the block and gone again on a "Not sure", after the clearing.
+        await db().program.update({
+          where: { id: original.id },
+          data: { archivedAt: new Date(Date.now() + 1000) },
+        })
+        expect(await avoided()).toEqual([bench])
+      })
     })
   })
 })

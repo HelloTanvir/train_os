@@ -1,4 +1,5 @@
 import 'server-only'
+import type { Prisma } from '@/generated/prisma/client'
 import { DEFAULT_MUSCLE_BUDGETS, type MuscleBudget } from '@/lib/program/budget'
 import type { CatalogueExercise, SwapCandidate } from '@/lib/program/catalogue'
 import { PAINFUL_LIFT_WEEKS } from '@/lib/program/autoregulation'
@@ -190,47 +191,116 @@ export async function getActiveProgram(userId: string): Promise<StoredProgram | 
  * The active block as the next one needs to see it. The rebuild preview and the save both read
  * it from here, so they rotate away from the same thing.
  *
- * Lifts the user named as painful are remembered for `PAINFUL_LIFT_WEEKS`. One swapped because
- * they were not sure which hurt is remembered for this block only, since it was a guess. Joint
- * pain is the only change that replaces an anchor inside a block, so an anchor from earlier in
- * the lineage that is no longer one is such a lift.
+ * Lifts the user named as painful are remembered for `PAINFUL_LIFT_WEEKS`, or until they clear
+ * them. One swapped because they were not sure which hurt is remembered for this block only,
+ * since it was a guess.
  */
 export async function getPreviousBlock(
   userId: string,
   program: StoredProgram,
 ): Promise<PreviousBlock> {
   const block = previousBlockOf(program.days)
-  const replaced = db().programSlot.findMany({
-    where: {
-      role: 'ANCHOR',
-      exerciseId: { notIn: [...block.anchorIds] },
-      programDay: {
-        program: {
-          userId,
-          OR: [{ id: program.rootProgramId }, { rootProgramId: program.rootProgramId }],
-        },
-      },
-    },
-    distinct: ['exerciseId'],
-    select: { exerciseId: true },
-  })
-
-  const [named, guessed] = await Promise.all([getNamedPainfulLifts(userId), replaced])
-  return {
-    ...block,
-    painfulIds: [...new Set([...named, ...guessed.map((entry) => entry.exerciseId)])],
-  }
+  const [named, replaced] = await Promise.all([
+    getNamedPainfulLifts(userId),
+    getReplacedAnchors(userId, program.rootProgramId, block.anchorIds),
+  ])
+  return { ...block, painfulIds: [...new Set([...named, ...replaced])] }
 }
 
-/** Lifts the user said hurt in the last `PAINFUL_LIFT_WEEKS`. */
-export async function getNamedPainfulLifts(userId: string): Promise<string[]> {
+/**
+ * Anchors from earlier in the lineage that no longer are one. Joint pain is the only change that
+ * replaces an anchor inside a block, so each of these hurt or was suspected of it.
+ *
+ * One the user cleared after it was replaced is left out: they have said it is fine since.
+ */
+async function getReplacedAnchors(
+  userId: string,
+  rootProgramId: string,
+  anchorIds: readonly string[],
+): Promise<string[]> {
+  const slots = await db().programSlot.findMany({
+    where: {
+      role: 'ANCHOR',
+      exerciseId: { notIn: [...anchorIds] },
+      programDay: { program: { userId, OR: [{ id: rootProgramId }, { rootProgramId }] } },
+    },
+    select: {
+      exerciseId: true,
+      programDay: { select: { program: { select: { archivedAt: true } } } },
+    },
+  })
+  const cleared = await db().painfulLift.findMany({
+    where: {
+      exerciseId: { in: slots.map((slot) => slot.exerciseId) },
+      sessionFeedback: { session: { userId } },
+      clearedAt: { not: null },
+    },
+    select: { exerciseId: true, clearedAt: true },
+  })
+
+  const stillOut = slots.filter(({ exerciseId, programDay }) => {
+    const replacedAt = programDay.program.archivedAt
+    return !cleared.some(
+      (report) =>
+        report.exerciseId === exerciseId &&
+        report.clearedAt &&
+        replacedAt &&
+        report.clearedAt >= replacedAt,
+    )
+  })
+  return [...new Set(stillOut.map((slot) => slot.exerciseId))]
+}
+
+/** Reports that still keep a lift out: recent enough, and not cleared. */
+function rememberedPain(userId: string): Prisma.PainfulLiftWhereInput {
   const since = new Date(Date.now() - PAINFUL_LIFT_WEEKS * WEEK_MS)
+  return { clearedAt: null, sessionFeedback: { session: { userId, endedAt: { gte: since } } } }
+}
+
+/** Lifts the user said hurt in the last `PAINFUL_LIFT_WEEKS` and has not cleared since. */
+export async function getNamedPainfulLifts(userId: string): Promise<string[]> {
   const rows = await db().painfulLift.findMany({
-    where: { sessionFeedback: { session: { userId, endedAt: { gte: since } } } },
+    where: rememberedPain(userId),
     distinct: ['exerciseId'],
     select: { exerciseId: true },
   })
   return rows.map((row) => row.exerciseId)
+}
+
+export interface RememberedLift {
+  id: string
+  name: string
+  hurtAt: Date
+  avoidedUntil: Date
+}
+
+/** The same lifts, latest first, with the dates Settings shows beside them. */
+export async function getRememberedLifts(userId: string): Promise<RememberedLift[]> {
+  const rows = await db().painfulLift.findMany({
+    where: rememberedPain(userId),
+    orderBy: [{ sessionFeedback: { session: { endedAt: 'desc' } } }, { exercise: { name: 'asc' } }],
+    select: {
+      exercise: { select: { id: true, name: true } },
+      sessionFeedback: { select: { session: { select: { endedAt: true } } } },
+    },
+  })
+
+  const lifts = new Map<string, RememberedLift>()
+  for (const { exercise, sessionFeedback } of rows) {
+    const hurtAt = sessionFeedback.session.endedAt
+    if (!hurtAt || lifts.has(exercise.id)) continue
+    const avoidedUntil = new Date(hurtAt.getTime() + PAINFUL_LIFT_WEEKS * WEEK_MS)
+    lifts.set(exercise.id, { ...exercise, hurtAt, avoidedUntil })
+  }
+  return [...lifts.values()]
+}
+
+/** Lets new plans and swaps use the lift again. Reporting it again later starts a new memory. */
+export async function clearPainfulLift(userId: string, exerciseId: string): Promise<void> {
+  await db().painfulLift.updateMany({
+    where: { exerciseId, clearedAt: null, sessionFeedback: { session: { userId } } },
+    data: { clearedAt: new Date() },
+  })
 }
 
 /**

@@ -6,8 +6,8 @@ import { BlockChanges } from '@/components/program/block-changes'
 import { LiftProgress } from '@/components/program/lift-progress'
 import { requireUser } from '@/lib/auth/guards'
 import { getBlock, getLiftNames, getNextLoads, type StoredBlock } from '@/lib/db/block-review'
-import { getBlockToReplace } from '@/lib/db/carried-sets'
-import { getActiveProgram } from '@/lib/db/programs'
+import { getCarriedSets } from '@/lib/db/carried-sets'
+import { getActiveProgram, getNamedPainfulLifts, getPreviousBlock } from '@/lib/db/programs'
 import { formatDate, joinNames } from '@/lib/format'
 import { describeCarriedSets, MIN_WORKOUTS_TO_LEARN } from '@/lib/program/carry'
 import { compareBlocks, reviewBlock, type BlockReview } from '@/lib/insights/block-review'
@@ -24,16 +24,14 @@ export default async function BlockReviewPage({ params }: { params: Promise<{ id
   const review = reviewBlock(block.review)
   // Only the block being run has a next weight: an older one's lifts have moved on since.
   const running = active?.rootProgramId === id ? active : null
-  const [nextLoads, fromFeedback] = running
+  const [nextLoads, painfulNames, hasNamedLift, sets] = running
     ? await Promise.all([
         getNextLoads(user.id, user.unitPreference, running),
-        getBlockToReplace(user.id, running).then(async ({ painfulIds, carried }) => ({
-          painfulNames: await getLiftNames(painfulIds),
-          sets: describeCarriedSets(carried?.sets ?? {}),
-        })),
+        getPreviousBlock(user.id, running).then(({ painfulIds }) => getLiftNames(painfulIds)),
+        getNamedPainfulLifts(user.id).then((ids) => ids.length > 0),
+        getCarriedSets(user.id, running).then(describeCarriedSets),
       ])
-    : [new Map(), { painfulNames: [], sets: '' }]
-  const { painfulNames, sets } = fromFeedback
+    : [new Map(), [], false, '']
   const isSoFar = review.sessions.left > 0
 
   return (
@@ -72,6 +70,16 @@ export default async function BlockReviewPage({ params }: { params: Promise<{ id
                 <li>
                   What hurt. {joinNames(painfulNames)} {painfulNames.length === 1 ? 'is' : 'are'}{' '}
                   left out unless there is nothing else for the same movement.
+                  {hasNamedLift && (
+                    <>
+                      {' '}
+                      If one feels fine again,{' '}
+                      <Link href="/settings#painful-lifts" className="text-signal underline">
+                        clear it in Settings
+                      </Link>
+                      .
+                    </>
+                  )}
                 </li>
               )}
               <li>

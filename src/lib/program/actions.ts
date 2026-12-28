@@ -2,9 +2,11 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { z } from 'zod'
 import { requireUser } from '@/lib/auth/guards'
 import { getBlockToReplace } from '@/lib/db/carried-sets'
 import {
+  clearPainfulLift,
   getActiveProgram,
   getMuscleBudgets,
   getPreviousBlock,
@@ -248,6 +250,20 @@ export async function startDeloadAction(): Promise<ActionResult> {
   await setCurrentWeek(user.id, program.id, deloadWeek)
   refreshProgramViews()
   return OK
+}
+
+/**
+ * Forgets that a lift hurt, before the 26 weeks are up.
+ *
+ * The running block is frozen and keeps its lifts; this only lets the next choice consider the
+ * lift again. The report itself stays, so the block review still tells what happened, and a
+ * weight that hurt last time is still not raised.
+ */
+export async function clearPainfulLiftAction(exerciseId: string): Promise<void> {
+  const user = await requireUser()
+  await clearPainfulLift(user.id, z.string().min(1).parse(exerciseId))
+  revalidatePath('/settings')
+  refreshProgramViews()
 }
 
 /**
