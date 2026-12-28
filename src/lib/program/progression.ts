@@ -83,13 +83,22 @@ export interface ProgressionVerdict {
   reason: string
 }
 
+/** Why a lift is held after joint pain: the user named it, or was not sure which lift it was. */
+export type PainLink = 'NAMED' | 'POSSIBLE'
+
+const PAIN_REASON: Record<PainLink, string> = {
+  NAMED: 'This lift hurt last time, so nothing goes up. Skip it if it still hurts.',
+  POSSIBLE:
+    'You had joint pain last time and this lift may be why, so nothing goes up. Skip it if it hurts.',
+}
+
 export interface ProgressionInput {
   /** Last session's working sets, in the order they were performed. */
   sets: readonly PerformedSet[]
   /** How many sets *that* session asked for. Fewer performed means the range was not filled. */
   prescribedSets: number
-  /** The user named this lift as painful after that session. */
-  hurtLastTime: boolean
+  /** How this lift is tied to joint pain reported after that session, if it is. */
+  painLastTime: PainLink | null
   repRangeLow: number
   repRangeHigh: number
   /** The week being prescribed for, which is not always the week the sets were done in. */
@@ -171,11 +180,11 @@ function judge(input: ProgressionInput): ProgressionVerdict {
 
   const lowestReps = Math.min(...sets.map((set) => set.reps))
 
-  if (input.hurtLastTime) {
+  if (input.painLastTime) {
     return {
       action: 'HOLD',
       nextRepTarget: Math.min(Math.max(lowestReps, repRangeLow), repRangeHigh),
-      reason: 'This lift hurt last time, so nothing goes up. Skip it if it still hurts.',
+      reason: PAIN_REASON[input.painLastTime],
     }
   }
 

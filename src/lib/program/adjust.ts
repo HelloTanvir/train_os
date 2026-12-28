@@ -2,6 +2,7 @@ import {
   JOINT_LOAD_FIELD,
   type BudgetedMuscle,
   type Joint,
+  type JointLoads,
   type SlotRole,
 } from '@/lib/validation/domain'
 import type { CatalogueExercise, SwapCandidate } from './catalogue'
@@ -272,6 +273,15 @@ export function replacedLifts(
 
 /** A joint load that is no reason to change the lift. */
 const LITTLE_LOAD = 1
+
+/**
+ * Whether a lift could be behind pain the user could not place. Not knowing never clears one: with
+ * no joint named any lift could be, and so could a lift nobody has scored.
+ */
+export function mayHaveHurt(loads: JointLoads, joint: Joint | null): boolean {
+  const load = joint && loads[JOINT_LOAD_FIELD[joint]]
+  return !load || load > LITTLE_LOAD
+}
 
 /**
  * What to do with one lift, given the joint that hurts.

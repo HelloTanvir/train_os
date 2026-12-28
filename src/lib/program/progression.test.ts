@@ -63,7 +63,7 @@ function progress(sets: PerformedSet[], overrides: Partial<ProgressionInput> = {
   return progressExercise({
     sets,
     prescribedSets: sets.length,
-    hurtLastTime: false,
+    painLastTime: null,
     repRangeLow: 5,
     repRangeHigh: 8,
     week: weekPrescription(2, 'INTERMEDIATE'),
@@ -204,7 +204,10 @@ describe('after a session that worked up to its weight', () => {
     const sets = [set(40, 8, 6), set(60, 8, 2)]
 
     expect(progress(sets, { week: weekPrescription(6, 'INTERMEDIATE') }).nextWeight).toBe(60)
-    expect(progress(sets, { hurtLastTime: true })).toMatchObject({ action: 'HOLD', nextWeight: 60 })
+    expect(progress(sets, { painLastTime: 'NAMED' })).toMatchObject({
+      action: 'HOLD',
+      nextWeight: 60,
+    })
   })
 
   it('leaves a session that only went down as it was', () => {
@@ -224,17 +227,24 @@ describe('what overrides the reps', () => {
   })
 
   it('adds neither load nor reps to a lift that hurt', () => {
-    const filled = progress([set(100, 8, 2)], { hurtLastTime: true })
+    const filled = progress([set(100, 8, 2)], { painLastTime: 'NAMED' })
     expect(filled.action).toBe('HOLD')
     expect(filled.nextRepTarget).toBe(8)
 
-    const partway = progress([set(100, 6, 2)], { hurtLastTime: true })
+    const partway = progress([set(100, 6, 2)], { painLastTime: 'NAMED' })
     expect(partway.action).toBe('HOLD')
     expect(partway.nextRepTarget).toBe(6)
   })
 
+  it('holds a lift that may have hurt, and does not claim that it did', () => {
+    const verdict = progress([set(100, 8, 2)], { painLastTime: 'POSSIBLE' })
+    expect(verdict.action).toBe('HOLD')
+    expect(verdict.nextWeight).toBeUndefined()
+    expect(verdict.reason).toContain('may be why')
+  })
+
   it('still lowers a lift that hurt and was too heavy', () => {
-    expect(progress([set(100, 3, 0)], { hurtLastTime: true }).action).toBe('LOWER_LOAD')
+    expect(progress([set(100, 3, 0)], { painLastTime: 'NAMED' }).action).toBe('LOWER_LOAD')
   })
 })
 

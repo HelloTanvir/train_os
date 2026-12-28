@@ -172,8 +172,8 @@ leaves the loads exactly where they are. Per exercise, double progression — wh
 reaches the top of the rep range, the load goes up and the reps reset, however hard the sets were:
 reps to spare at the top of the range mean the weight is too light. When every set misses the
 bottom of the range, the load comes down to one the estimated max says will fit. A lift the user
-named as painful in its last session never goes up. The next block carries on from the last normal
-week, not from the deload.
+named as painful in its last session never goes up, and nor does one that may have been the cause.
+The next block carries on from the last normal week, not from the deload.
 
 **Starting weights.** Nothing suggests a weight for a lift with no history: a figure converted from
 another lift or from body weight would still need a set to correct it. The first set does that. Each
@@ -187,7 +187,8 @@ asks two more questions: where, and which lift. A lift that is named, anchor or 
 swapped for the one that asks least of that joint, for the same muscle, in the slot's reps and no
 more tiring; failing that it steps down one level of fatigue cost, never to a lift that asks more
 of the joint. The other lifts stay. If the user is not sure which lift hurt, only the anchors that
-load the joint are swapped, and if they are not sure of the joint, fatigue alone decides. A lift
+load the joint are swapped, and if they are not sure of the joint, fatigue alone decides. Lifts from
+that session that stay, and load the joint, hold their weight until trained once without pain. A lift
 with nothing gentler stays, and the finish sheet says so. A named lift is then kept out of new
 blocks and swaps for 26 weeks, or until the user clears it in Settings, unless its movement has
 nothing else. Joint loads are coaching judgement held in `prisma/seed/content/joint-load.ts`, not

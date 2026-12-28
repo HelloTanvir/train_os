@@ -1,11 +1,13 @@
 import 'server-only'
 import { z } from 'zod'
+import { mayHaveHurt, replacedLifts } from '@/lib/program/adjust'
 import { effectiveDay } from '@/lib/program/effective'
-import { DELOAD_WEEKS } from '@/lib/program/progression'
+import { DELOAD_WEEKS, type PainLink } from '@/lib/program/progression'
 import type { DayOccurrence } from '@/lib/program/schedule'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { db } from './client'
 import { E1RM_SQL } from './e1rm-sql'
+import { JOINT_LOAD_SELECT } from './programs'
 
 const previousSetRowSchema = z.object({
   sessionId: z.string(),
@@ -28,8 +30,8 @@ export interface PreviousPerformance {
   sets: PreviousSet[]
   /** How many sets that session asked for, after autoregulation. */
   prescribedSets: number
-  /** Whether the user named the lift as painful the last time it came up, deload included. */
-  hurt: boolean
+  /** How the lift is tied to joint pain the last time it came up, deload included. */
+  pain: PainLink | null
 }
 
 /**
@@ -71,9 +73,9 @@ export async function getPreviousPerformance(
   `
 
   const parsed = z.array(previousSetRowSchema).parse(rows)
-  const [prescribed, painfulIds] = await Promise.all([
+  const [prescribed, painLinks] = await Promise.all([
     getPrescribedSets(userId, [...new Set(parsed.map((row) => row.sessionId))]),
-    getLiftsThatJustHurt(userId, exerciseIds),
+    getPainLinks(userId, exerciseIds),
   ])
   const byExercise = new Map<string, PreviousPerformance>()
 
@@ -81,7 +83,7 @@ export async function getPreviousPerformance(
     const performance = byExercise.get(exerciseId) ?? {
       sets: [],
       prescribedSets: prescribed.get(sessionId)?.get(exerciseId) ?? 0,
-      hurt: painfulIds.has(exerciseId),
+      pain: painLinks.get(exerciseId) ?? null,
     }
     performance.sets.push(set)
     byExercise.set(exerciseId, performance)
@@ -91,38 +93,88 @@ export async function getPreviousPerformance(
 }
 
 /**
- * Lifts named as painful in or since the last session they were trained in.
+ * Lifts tied to joint pain in or since the last session they were trained in.
  *
  * Asked separately from the sets, because pain counts where the sets do not: in a deload, and
  * in a session where the lift was skipped because it hurt.
+ *
+ * When the user was not sure which lift hurt, every lift of that session that loads the joint is
+ * a possible cause. As in the swap, a planned lift replaced for the day is not one.
  */
-async function getLiftsThatJustHurt(
+async function getPainLinks(
   userId: string,
   exerciseIds: readonly string[],
-): Promise<Set<string>> {
-  const rows = await db().$queryRaw`
-    WITH trained AS (
-      SELECT l."exerciseId", MAX(s."startedAt") AS "lastAt"
-      FROM "SetLog" l
-      JOIN "Session" s ON s."id" = l."sessionId"
-      WHERE s."userId" = ${userId}
-        AND s."status" = 'COMPLETED'
-        AND l."exerciseId" = ANY(${[...exerciseIds]}::text[])
-        AND l."isWarmup" = false
-      GROUP BY l."exerciseId"
+): Promise<Map<string, PainLink>> {
+  const reports = await db().session.findMany({
+    where: { userId, status: 'COMPLETED', feedback: { jointPain: 2 } },
+    select: {
+      startedAt: true,
+      setLogs: { select: { programSlotId: true, exerciseId: true } },
+      programDay: { select: { slots: { select: { id: true, exerciseId: true } } } },
+      feedback: { select: { painfulJoint: true, painfulLifts: { select: { exerciseId: true } } } },
+    },
+  })
+  if (reports.length === 0) return new Map()
+
+  const [lastTrained, lifts] = await Promise.all([
+    getLastTrained(userId, exerciseIds),
+    db().exercise.findMany({
+      where: { id: { in: [...exerciseIds] } },
+      select: { id: true, ...JOINT_LOAD_SELECT },
+    }),
+  ])
+
+  const links = new Map<string, PainLink>()
+  for (const { startedAt, setLogs, programDay, feedback } of reports) {
+    const named = feedback?.painfulLifts.map((lift) => lift.exerciseId) ?? []
+    const replaced = replacedLifts(
+      programDay.slots.map((slot) => ({
+        plannedId: slot.exerciseId,
+        performedIds: setLogs
+          .filter((set) => set.programSlotId === slot.id)
+          .map((set) => set.exerciseId),
+      })),
     )
-    SELECT DISTINCT p."exerciseId"
-    FROM "PainfulLift" p
-    JOIN "SessionFeedback" f ON f."id" = p."sessionFeedbackId"
-    JOIN "Session" s ON s."id" = f."sessionId"
-    JOIN trained ON trained."exerciseId" = p."exerciseId"
+    const inSession = new Set([
+      ...programDay.slots.map((slot) => slot.exerciseId).filter((id) => !replaced.includes(id)),
+      ...setLogs.map((set) => set.exerciseId),
+    ])
+
+    for (const lift of lifts) {
+      const lastAt = lastTrained.get(lift.id)
+      if (!lastAt || startedAt < lastAt) continue
+
+      if (named.includes(lift.id)) links.set(lift.id, 'NAMED')
+      else if (
+        named.length === 0 &&
+        inSession.has(lift.id) &&
+        mayHaveHurt(lift, feedback?.painfulJoint ?? null) &&
+        !links.has(lift.id)
+      ) {
+        links.set(lift.id, 'POSSIBLE')
+      }
+    }
+  }
+  return links
+}
+
+/** When the last session with a working set of each lift started. */
+async function getLastTrained(
+  userId: string,
+  exerciseIds: readonly string[],
+): Promise<Map<string, Date>> {
+  const rows = await db().$queryRaw`
+    SELECT l."exerciseId", MAX(s."startedAt") AS "lastAt"
+    FROM "SetLog" l
+    JOIN "Session" s ON s."id" = l."sessionId"
     WHERE s."userId" = ${userId}
       AND s."status" = 'COMPLETED'
-      AND s."startedAt" >= trained."lastAt"
+      AND l."exerciseId" = ANY(${[...exerciseIds]}::text[])
+      AND l."isWarmup" = false
+    GROUP BY l."exerciseId"
   `
-
-  const parsed = z.array(z.object({ exerciseId: z.string() })).parse(rows)
-  return new Set(parsed.map((row) => row.exerciseId))
+  const parsed = z.array(z.object({ exerciseId: z.string(), lastAt: z.date() })).parse(rows)
+  return new Map(parsed.map((row) => [row.exerciseId, row.lastAt]))
 }
 
 /**
