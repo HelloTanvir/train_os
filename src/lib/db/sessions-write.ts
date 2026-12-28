@@ -1,6 +1,6 @@
 import 'server-only'
 import { isUniqueViolation } from './errors'
-import type { SessionFeedbackInput, SetLogInput } from '@/lib/validation/session'
+import type { SessionFeedbackInput, SessionStartInput, SetLogInput } from '@/lib/validation/session'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { db } from './client'
 import { programLineage } from './sessions'
@@ -18,11 +18,16 @@ import { programLineage } from './sessions'
  * programId — changing what somebody else's app prescribes next week. Nothing else in the
  * stack refuses it: Prisma bypasses RLS and there is no constraint tying a session's user to
  * its day's owner.
+ *
+ * A phone names the session itself, because it may have started with no signal. The same start
+ * sent twice finds its own row, and one that already ended is created COMPLETED: it is history by
+ * the time it arrives, so it neither needs the one open place nor waits for it.
  */
 export async function startSession(
   userId: string,
   programDayId: string,
   weekIndex: number,
+  phone?: Pick<SessionStartInput, 'sessionId' | 'startedAt' | 'endedAt'>,
 ): Promise<string> {
   const day = await db().programDay.findFirst({
     where: { id: programDayId, program: { userId } },
@@ -34,28 +39,52 @@ export async function startSession(
     throw new Error('That week is not part of this block.')
   }
 
-  const open = await db().session.findFirst({
-    where: { userId, status: 'IN_PROGRESS' },
-    select: { id: true },
-  })
-  if (open) return open.id
+  const findExisting = async (): Promise<string | undefined> => {
+    const own = phone && (await findSession({ id: phone.sessionId, userId }))
+    if (own) return own.id
+    return phone?.endedAt ? undefined : (await findSession({ userId, status: 'IN_PROGRESS' }))?.id
+  }
+
+  const existing = await findExisting()
+  if (existing) return existing
+
+  // The phone's clock can be wrong, but nothing starts in the future.
+  const startedAt = new Date(Math.min(phone?.startedAt.getTime() ?? Infinity, Date.now()))
+  const ending = phone?.endedAt && {
+    status: 'COMPLETED' as const,
+    endedAt: endTime(startedAt, phone.endedAt),
+  }
 
   try {
     const created = await db().session.create({
-      data: { userId, programDayId, weekIndex, status: 'IN_PROGRESS' },
+      data: {
+        ...(phone && { id: phone.sessionId }),
+        userId,
+        programDayId,
+        weekIndex,
+        startedAt,
+        ...(ending ?? { status: 'IN_PROGRESS' }),
+      },
       select: { id: true },
     })
     return created.id
   } catch (error) {
-    if (!isUniqueViolation(error)) throw error
-
-    const existing = await db().session.findFirst({
-      where: { userId, status: 'IN_PROGRESS' },
-      select: { id: true },
-    })
-    if (!existing) throw error
-    return existing.id
+    const winner = isUniqueViolation(error) ? await findExisting() : undefined
+    if (!winner) throw error
+    return winner
   }
+}
+
+function findSession(where: { id?: string; userId: string; status?: 'IN_PROGRESS' }) {
+  return db().session.findFirst({ where, select: { id: true } })
+}
+
+/**
+ * A phone reports when the workout ended, which may be long before it could say so. Its clock can
+ * be wrong, so the time is kept between the start and now.
+ */
+function endTime(startedAt: Date, endedAt: Date): Date {
+  return new Date(Math.max(startedAt.getTime(), Math.min(endedAt.getTime(), Date.now())))
 }
 
 /** Confirms the session belongs to this user before anything is written into it. */
@@ -184,16 +213,10 @@ export async function finishSession(
   const { painfulExerciseIds = [], ...scores } = feedback
   const answers = { ...scores, painfulJoint: feedback.painfulJoint ?? null }
 
-  // A phone reports when the workout ended, which may be long before it could say so. Its clock
-  // can be wrong, so the time is kept between the start and now.
-  const ended = new Date(
-    Math.max(session.startedAt.getTime(), Math.min(endedAt.getTime(), Date.now())),
-  )
-
   await db().$transaction(async (tx) => {
     await tx.session.update({
       where: { id: sessionId },
-      data: { status: 'COMPLETED', endedAt: ended },
+      data: { status: 'COMPLETED', endedAt: endTime(session.startedAt, endedAt) },
     })
 
     const saved = await tx.sessionFeedback.upsert({

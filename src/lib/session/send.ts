@@ -1,7 +1,12 @@
 import type { SetLogInput } from '@/lib/validation/session'
-import { deleteSetAction, finishSessionAction, syncSetsAction } from './actions'
+import { deleteSetAction, finishSessionAction, startSessionAction, syncSetsAction } from './actions'
 import { clearSession, isDeletion, readQueue, removeQueued } from './queue'
-import { forgetWaiting, type WaitingWorkout } from './waiting'
+import {
+  forgetWaiting,
+  readWaitingSession,
+  type WaitingFinish,
+  type WaitingWorkout,
+} from './waiting'
 
 /**
  * One send at a time per session, shared by everyone who asks for it. The open session and the
@@ -17,15 +22,51 @@ function shared<T>(running: Map<string, Promise<T>>, id: string, work: () => Pro
   return next
 }
 
+export type StartOutcome =
+  | { status: 'sent' }
+  | { status: 'failed' }
+  /** Another workout is already open, and there can only be one. */
+  | { status: 'blocked'; openSessionId: string }
+
+/**
+ * Tells the server about a workout started on this phone.
+ *
+ * One that is already finished is created finished, so it never competes with a workout open on
+ * another device: both are kept.
+ */
+export async function sendStart({
+  sessionId,
+  start,
+  finish,
+}: WaitingWorkout): Promise<StartOutcome> {
+  if (!start) return { status: 'sent' }
+  try {
+    const opened = await startSessionAction({ sessionId, ...start, endedAt: finish?.endedAt })
+    if (opened.sessionId !== sessionId) {
+      return { status: 'blocked', openSessionId: opened.sessionId }
+    }
+    await forgetWaiting(sessionId, 'start')
+    return { status: 'sent' }
+  } catch {
+    return { status: 'failed' }
+  }
+}
+
 /** `pending` when something was logged or undone while this was sending. */
-export type SetsOutcome = 'synced' | 'pending' | 'failed'
+export type SetsOutcome = 'synced' | 'pending' | 'failed' | 'blocked'
 
 const sendingSets = new Map<string, Promise<SetsOutcome>>()
 
-/** Sends whatever the offline queue is holding for a session. */
+/** Sends whatever the phone is holding for a session: its start, if that is waiting, then its sets. */
 export function sendSets(sessionId: string): Promise<SetsOutcome> {
   return shared(sendingSets, sessionId, async () => {
     try {
+      const workout = await readWaitingSession(sessionId)
+      if (workout) {
+        const { status } = await sendStart(workout)
+        if (status !== 'sent') return status
+      }
+
       const sets: SetLogInput[] = []
       for (const entry of await readQueue(sessionId)) {
         if (!isDeletion(entry)) {
@@ -66,27 +107,25 @@ const sendingFinishes = new Map<string, Promise<FinishOutcome>>()
  * stranded in IndexedDB — invisible to insights, to personal bests and to the next session's
  * ghost values, and unrecoverable once the draft is cleared.
  */
-export function sendFinish({
-  sessionId,
-  feedback,
-  endedAt,
-}: WaitingWorkout): Promise<FinishOutcome> {
+export function sendFinish(
+  sessionId: string,
+  { feedback, endedAt }: WaitingFinish,
+): Promise<FinishOutcome> {
   return shared(sendingFinishes, sessionId, async () => {
     try {
       let sets = await sendSets(sessionId)
-      // It may have been a send already under way, from before the last set was logged.
-      if (sets === 'pending') sets = await sendSets(sessionId)
+      // It may have been a send already under way, from before the last set or the finish.
+      if (sets === 'pending' || sets === 'blocked') sets = await sendSets(sessionId)
       if (sets !== 'synced') return { status: 'failed' }
 
       const { error } = await finishSessionAction(sessionId, feedback, endedAt)
-      // The sets stay, and the session is still open to be finished again.
       if (error) {
-        await forgetWaiting(sessionId)
+        await forgetWaiting(sessionId, 'finish')
         return { status: 'refused', reason: error }
       }
 
       await clearSession(sessionId)
-      await forgetWaiting(sessionId)
+      await forgetWaiting(sessionId, 'finish')
       return { status: 'sent' }
     } catch {
       return { status: 'failed' }

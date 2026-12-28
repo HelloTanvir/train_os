@@ -22,8 +22,10 @@ import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { BUDGETED_MUSCLES } from '@/lib/validation/domain'
 import {
   sessionFeedbackSchema,
+  sessionStartSchema,
   setLogBatchSchema,
   type SessionFeedbackInput,
+  type SessionStartInput,
   type SetLogInput,
 } from '@/lib/validation/session'
 import { findJointPainSwap, swapPainfulLifts } from './joint-pain-swap'
@@ -40,12 +42,13 @@ function refresh(): void {
   revalidatePath('/insights')
 }
 
-export async function startSessionAction(programDayId: string, weekIndex: number): Promise<void> {
+/** Resolves with another session's id when that one is already open. */
+export async function startSessionAction(input: SessionStartInput): Promise<{ sessionId: string }> {
   const user = await requireUser()
+  const { programDayId, weekIndex, ...phone } = sessionStartSchema.parse(input)
   // startSession verifies the day belongs to this user and that the week is inside the
   // block, so the raw client arguments are never trusted past this line.
-  const sessionId = await startSession(user.id, programDayId, weekIndex)
-  redirect(`/session/${sessionId}`)
+  return { sessionId: await startSession(user.id, programDayId, weekIndex, phone) }
 }
 
 /**

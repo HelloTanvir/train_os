@@ -814,3 +814,24 @@ change. If the user is not sure what hurt, a planned lift replaced for the day i
 
 Accepted for now: a stand-in can be named as painful only once a set of it is logged, and the
 session's estimated time does not change.
+
+### 2026-12-28 — Starting a workout with no signal
+
+This replaces what the offline entry of 2026-12-26 accepted. While there is signal, Today settles the
+id its next workout will have and saves that workout's page under it. `/session/[id]?day=…&week=…`
+shows the plan when no such session exists yet, so it is one page at one address before and after the
+start: when the session arrives it is updated in place, with the rest timer still running.
+
+A start waits on the phone like a finish does, and is sent before the sets. The id makes sending it
+twice harmless. The rule of one session in progress is still the database's: if another device has a
+workout open, this one stays on the phone until it is finished, and is then created COMPLETED, which
+never needs the open place. Both are kept, even for the same day, because both happened.
+
+One workout is kept ahead, not several. The next one's loads and sets depend on how this one goes,
+and the server works those out, so later ones would be guesses.
+
+Considered and not used: a temporary id swapped for the server's, which would rename every queued
+set, draft and saved page in the middle of a workout.
+
+Accepted for now: after a workout finished with no signal, Ledger has to be opened with signal once
+before the next can start. Each visit to Today also asks the server for one more page.

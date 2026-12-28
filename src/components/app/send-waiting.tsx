@@ -14,16 +14,18 @@ export function SendWaiting({ userId }: { userId: string }) {
   const waiting = useWaiting(userId)
 
   useEffect(() => {
-    if (waiting.length === 0) return
+    const finished = waiting?.filter((workout) => workout.finish) ?? []
+    if (finished.length === 0) return
 
     const send = async () => {
-      for (const workout of waiting) {
-        const outcome = await sendFinish(workout)
+      for (const { sessionId, finish } of finished) {
+        if (!finish) continue
+        const outcome = await sendFinish(sessionId, finish)
         if (outcome.status === 'failed') return
         if (outcome.status === 'refused') toast.error(`Workout not saved. ${outcome.reason}`)
         // Every other screen is rendered fresh when it is next opened.
         if (pathname === '/today') router.refresh()
-        else if (outcome.status === 'sent' && pathname === `/session/${workout.sessionId}`) {
+        else if (outcome.status === 'sent' && pathname === `/session/${sessionId}`) {
           router.replace('/today')
         }
       }

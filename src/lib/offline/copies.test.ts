@@ -8,7 +8,10 @@ class FakeCache {
   match = async (path: string) => this.entries.get(path)?.clone()
   put = async (path: string, response: Response) => void this.entries.set(path, response)
   keys = async () => [...this.entries.keys()].map((path) => ({ url: `https://ledger.test${path}` }))
-  delete = async (request: { url: string }) => this.entries.delete(new URL(request.url).pathname)
+  delete = async (request: { url: string }) => {
+    const { pathname, search } = new URL(request.url)
+    return this.entries.delete(pathname + search)
+  }
 }
 
 let stores: Map<string, FakeCache>
@@ -73,6 +76,16 @@ describe('keeping pages on the phone', () => {
 
     expect(kept('ledger-pages')).toEqual([TODAY])
     expect(kept('ledger-assets')).not.toContain('/_next/static/chunks/session.js')
+  })
+
+  it('keeps a planned session under its full address until it is started', async () => {
+    const planned = `${SESSION}?day=d1&week=1`
+    server[planned] = page('session')
+    await keepPages([TODAY, planned])
+    expect(kept('ledger-pages')).toEqual([planned, TODAY])
+
+    await keepPages([TODAY, SESSION])
+    expect(kept('ledger-pages')).toEqual([SESSION, TODAY])
   })
 
   it('does not save the page a finished session redirects to', async () => {

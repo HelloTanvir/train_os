@@ -4,8 +4,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { hasUnstoredEntries, readQueue } from './queue'
 import { sendSets } from './send'
 
-/** `unstored` is `offline` with nothing on the phone to fall back on: closing the page loses it. */
-export type SyncState = 'synced' | 'pending' | 'offline' | 'unstored'
+/**
+ * `unstored` is `offline` with nothing on the phone to fall back on: closing the page loses it.
+ * `blocked` means a different workout is open elsewhere, so this one stays here until it is done.
+ */
+export type SyncState = 'synced' | 'pending' | 'offline' | 'unstored' | 'blocked'
 
 /** How long to wait before retrying a send that failed. */
 export const RETRY_MS = 8000
