@@ -33,11 +33,11 @@ async function activeProgram(): Promise<StoredProgram> {
 }
 
 /** Submits the form as the page would, having previewed against the given program. */
-function submit(previousProgramId: string) {
+function submit(previousProgramId: string, experience = DEFAULT_CONSTRAINTS.experience) {
   const form = new FormData()
   form.set('daysPerWeek', String(DEFAULT_CONSTRAINTS.daysPerWeek))
   form.set('sessionMinutes', String(DEFAULT_CONSTRAINTS.sessionMinutes))
-  form.set('experience', DEFAULT_CONSTRAINTS.experience)
+  form.set('experience', experience)
   for (const item of DEFAULT_CONSTRAINTS.availableEquipment) form.append('availableEquipment', item)
   form.set('previousProgramId', previousProgramId)
   return generateProgramAction({ error: null }, form)
@@ -150,6 +150,28 @@ describe.skipIf(!hasDatabase).sequential('building the next block', () => {
       painfulJoint: 'SHOULDER',
     })
   }
+
+  it('keeps a beginner on beginner targets when lifts are swapped mid-block', async () => {
+    await expect(submit((await activeProgram()).id, 'BEGINNER')).rejects.toThrow(BUILT)
+    const targets = async () =>
+      (await activeProgram()).report!.ledger.rows.map(({ muscle, target }) => [muscle, target])
+    const built = await activeProgram()
+    const before = await targets()
+    expect(before).toContainEqual(['CHEST', 9])
+
+    expect(await swapAccessoriesAction()).toEqual({ error: null })
+    expect(await targets()).toEqual(before)
+
+    const day = (await activeProgram()).days[0]!
+    const sessionId = await startSession(caller.id, day.id, 1)
+    const pain = { pump: 1, soreness: 1, jointPain: 2, workload: 1 }
+    expect(await finishSessionAction(sessionId, pain)).toEqual({ error: null })
+
+    const after = await activeProgram()
+    expect(slugs(after, true)).not.toEqual(slugs(built, true))
+    expect(after.constraints.experience).toBe('BEGINNER')
+    expect(await targets()).toEqual(before)
+  })
 
   it('does not bring back an anchor that was swapped for joint pain', async () => {
     const original = await activeProgram()

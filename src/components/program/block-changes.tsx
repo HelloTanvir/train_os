@@ -47,6 +47,16 @@ function Change({ change }: { change: BlockChange }) {
         </>
       )
     }
+    case 'ONE_DAY_SWAP':
+      return (
+        <>
+          <Title>{change.dayName}: swapped for that day only</Title>
+          <Reason>
+            You did {joinNames(change.swaps.map(({ from, to }) => `${to} in place of ${from}`))}.
+            The plan did not change.
+          </Reason>
+        </>
+      )
     case 'DROPPED':
       return (
         <>

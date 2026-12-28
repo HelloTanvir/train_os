@@ -11,11 +11,11 @@ import {
 
 describe('the block ramp', () => {
   it('runs for the whole block', () => {
-    expect(blockWeeks()).toHaveLength(BLOCK_WEEKS)
+    expect(blockWeeks('INTERMEDIATE')).toHaveLength(BLOCK_WEEKS)
   })
 
   it('climbs in effort week by week, then deloads', () => {
-    expect(blockWeeks().map((week) => week.label)).toEqual([
+    expect(blockWeeks('INTERMEDIATE').map((week) => week.label)).toEqual([
       '3 RIR',
       '2 RIR',
       '2 RIR',
@@ -26,20 +26,20 @@ describe('the block ramp', () => {
   })
 
   it('never lets the RIR target rise mid-block', () => {
-    const working = blockWeeks().filter((week) => !week.isDeload)
+    const working = blockWeeks('INTERMEDIATE').filter((week) => !week.isDeload)
     const targets = working.map((week) => week.rirLow)
     expect(targets).toEqual([...targets].sort((a, b) => b - a))
   })
 
   it('backs the effort off again on the deload', () => {
-    const deload = weekPrescription(6)
+    const deload = weekPrescription(6, 'INTERMEDIATE')
     expect(deload.isDeload).toBe(true)
-    expect(deload.rirLow).toBeGreaterThan(weekPrescription(5).rirLow)
+    expect(deload.rirLow).toBeGreaterThan(weekPrescription(5, 'INTERMEDIATE').rirLow)
   })
 
   it('clamps a week index outside the block rather than throwing at the UI', () => {
-    expect(weekPrescription(0).weekIndex).toBe(1)
-    expect(weekPrescription(99).weekIndex).toBe(BLOCK_WEEKS)
+    expect(weekPrescription(0, 'INTERMEDIATE').weekIndex).toBe(1)
+    expect(weekPrescription(99, 'INTERMEDIATE').weekIndex).toBe(BLOCK_WEEKS)
   })
 })
 
@@ -66,7 +66,7 @@ function progress(sets: PerformedSet[], overrides: Partial<ProgressionInput> = {
     hurtLastTime: false,
     repRangeLow: 5,
     repRangeHigh: 8,
-    week: weekPrescription(2),
+    week: weekPrescription(2, 'INTERMEDIATE'),
     equipment: 'BARBELL',
     unit: 'KG',
     ...overrides,
@@ -89,9 +89,9 @@ describe('raising the load', () => {
    * target refused the increase to everyone who had followed the plan exactly.
    */
   it.each([2, 3, 4, 5])('honours an increase earned the week before week %i', (weekIndex) => {
-    const { rirHigh } = weekPrescription(weekIndex - 1)
+    const { rirHigh } = weekPrescription(weekIndex - 1, 'INTERMEDIATE')
     const verdict = progress([set(100, 8, rirHigh), set(100, 8, rirHigh)], {
-      week: weekPrescription(weekIndex),
+      week: weekPrescription(weekIndex, 'INTERMEDIATE'),
     })
 
     expect(verdict.action).toBe('ADD_LOAD')
@@ -203,7 +203,7 @@ describe('after a session that worked up to its weight', () => {
   it('keeps that weight through a deload, and for a lift that hurt', () => {
     const sets = [set(40, 8, 6), set(60, 8, 2)]
 
-    expect(progress(sets, { week: weekPrescription(6) }).nextWeight).toBe(60)
+    expect(progress(sets, { week: weekPrescription(6, 'INTERMEDIATE') }).nextWeight).toBe(60)
     expect(progress(sets, { hurtLastTime: true })).toMatchObject({ action: 'HOLD', nextWeight: 60 })
   })
 
@@ -217,7 +217,7 @@ describe('what overrides the reps', () => {
     ['earned an increase', [set(100, 8, 0)]],
     ['missed the range', [set(100, 2, 0)]],
   ])('keeps the load through the deload after a week that %s', (_case, sets) => {
-    const verdict = progress(sets, { week: weekPrescription(6) })
+    const verdict = progress(sets, { week: weekPrescription(6, 'INTERMEDIATE') })
 
     expect(verdict.action).toBe('HOLD')
     expect(verdict.nextWeight).toBeUndefined()
@@ -255,7 +255,7 @@ describe('three blocks of following the plan', () => {
     let last: PerformedSet[] = []
 
     for (let elapsed = 0; elapsed < BLOCK_WEEKS * 3; elapsed += 1) {
-      const week = weekPrescription((elapsed % BLOCK_WEEKS) + 1)
+      const week = weekPrescription((elapsed % BLOCK_WEEKS) + 1, 'INTERMEDIATE')
       if (elapsed > 0) {
         load = progress(last, { week, prescribedSets: PLANNED_SETS }).nextWeight ?? load
       }

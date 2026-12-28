@@ -35,7 +35,7 @@ export default async function ProgramPage() {
         />
         <div className="mt-4">
           <p className="text-dim mb-4 text-[12.5px] leading-[1.55]">
-            Four answers and Ledger builds the block. Everything below updates as you change them,
+            Five answers and Ledger builds the block. Everything below updates as you change them,
             so you can see the trade before you commit to it.
           </p>
           <ConstraintsForm catalogue={catalogue} budgets={budgets} initial={DEFAULT_CONSTRAINTS} />
@@ -55,7 +55,7 @@ export default async function ProgramPage() {
   const schedule = scheduleFor(program, progress)
   const next = nextScheduledSession(schedule)
   const currentWeek = trainingWeek(schedule)
-  const week = weekPrescription(currentWeek)
+  const week = weekPrescription(currentWeek, program.constraints.experience)
 
   return (
     <>
@@ -73,7 +73,7 @@ export default async function ProgramPage() {
       <div className="mt-4">
         <Card>
           <CardLabel>{program.name}</CardLabel>
-          <WeekStrip currentWeek={currentWeek} />
+          <WeekStrip currentWeek={currentWeek} experience={program.constraints.experience} />
           <p className="text-faint text-[11px] leading-[1.5]">
             Load stays, effort climbs. Week {program.weeks} halves the volume, then the next block
             rotates accessories.

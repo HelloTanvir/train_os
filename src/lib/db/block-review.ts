@@ -31,6 +31,7 @@ const REVIEW_SELECT = {
       slots: {
         orderBy: { order: 'asc' },
         select: {
+          id: true,
           order: true,
           role: true,
           targetSets: true,
@@ -81,7 +82,14 @@ export async function getBlock(userId: string, rootProgramId: string): Promise<S
         setLogs: {
           where: { isWarmup: false },
           orderBy: { setNumber: 'asc' },
-          select: { exerciseId: true, weight: true, reps: true, rir: true },
+          select: {
+            exerciseId: true,
+            exercise: { select: { name: true } },
+            programSlotId: true,
+            weight: true,
+            reps: true,
+            rir: true,
+          },
         },
       },
     }),
@@ -131,7 +139,7 @@ export async function getBlock(userId: string, rootProgramId: string): Promise<S
         ...session,
         dayIndex: programDay.dayIndex,
         versionId: programDay.programId,
-        sets: setLogs,
+        sets: setLogs.map(({ exercise, ...set }) => ({ ...set, exerciseName: exercise.name })),
       })),
       skipped: skipped.map(({ programDay, weekIndex }) => ({
         dayIndex: programDay.dayIndex,
@@ -226,7 +234,7 @@ export async function getNextLoads(
         hurtLastTime: last.hurt,
         repRangeLow: slot.repRangeLow,
         repRangeHigh: slot.repRangeHigh,
-        week: weekPrescription(upcoming ?? 1),
+        week: weekPrescription(upcoming ?? 1, program.constraints.experience),
         equipment: slot.exercise.equipment,
         unit,
       }),

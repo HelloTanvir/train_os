@@ -9,6 +9,8 @@ import {
   type ReviewVersion,
 } from './block-review'
 
+type PlannedSlot = Omit<ReviewSlot, 'id' | 'order'>
+
 const WEEKS = 6
 const at = (day: number) => new Date(Date.UTC(2026, 0, day))
 
@@ -18,7 +20,7 @@ const slot = (
   primaryMuscle: string,
   movementPattern: string,
   targetSets = 3,
-): Omit<ReviewSlot, 'order'> => ({
+): PlannedSlot => ({
   role,
   targetSets,
   exercise: { id: name, name, primaryMuscle, movementPattern },
@@ -32,10 +34,10 @@ const SKULLCRUSHER = slot('Skullcrusher', 'ISOLATION', 'TRICEPS', 'TRICEPS_PRESS
 const CURL = slot('Curl', 'ISOLATION', 'BICEPS', 'CURL')
 const SQUAT = slot('Squat', 'ANCHOR', 'QUADS', 'SQUAT', 4)
 
-const day = (dayIndex: number, name: string, ...slots: Omit<ReviewSlot, 'order'>[]) => ({
+const day = (dayIndex: number, name: string, ...slots: PlannedSlot[]) => ({
   dayIndex,
   name,
-  slots: slots.map((entry, order) => ({ ...entry, order })),
+  slots: slots.map((entry, order) => ({ ...entry, order, id: `${dayIndex}-${entry.exercise.id}` })),
 })
 
 const version = (overrides: Partial<ReviewVersion> = {}): ReviewVersion => ({
@@ -57,7 +59,14 @@ const session = (
   weekIndex,
   versionId,
   startedAt: at(1 + weekIndex * 7 + dayIndex),
-  sets: lifts.map(([exerciseId, weight, reps, rir = 2]) => ({ exerciseId, weight, reps, rir })),
+  sets: lifts.map(([exerciseId, weight, reps, rir = 2]) => ({
+    exerciseId,
+    exerciseName: exerciseId,
+    programSlotId: `${dayIndex}-${exerciseId}`,
+    weight,
+    reps,
+    rir,
+  })),
 })
 
 const review = (overrides: Partial<BlockReviewInput> = {}) =>
@@ -267,6 +276,25 @@ describe('reviewBlock', () => {
     expect(changes).toEqual([])
   })
 
+  it('names a lift done in place of a planned one, and still counts its sets', () => {
+    const swapped = session(0, 2, [
+      ['Skullcrusher', 30, 12],
+      ['Skullcrusher', 30, 12],
+    ])
+    for (const set of swapped.sets) set.programSlotId = '0-Pushdown'
+    const { changes, sets } = review({ sessions: [swapped] })
+
+    expect(changes).toEqual([
+      {
+        kind: 'ONE_DAY_SWAP',
+        week: 2,
+        dayName: 'Upper',
+        swaps: [{ from: 'Pushdown', to: 'Skullcrusher' }],
+      },
+    ])
+    expect(sets.done).toBe(2)
+  })
+
   it('puts changes in week order', () => {
     const { changes } = review({
       adjustments: [easy('CHEST', 0, 4), easy('CHEST', 0, 2)],
@@ -315,6 +343,7 @@ describe('compareBlocks', () => {
         constraints: {
           ...DEFAULT_CONSTRAINTS,
           daysPerWeek: 3,
+          experience: 'ADVANCED',
           sessionMinutes: 45,
           availableEquipment: ['DUMBBELL', 'BODYWEIGHT'],
           priorityMuscles: ['SIDE_DELT'],
@@ -324,6 +353,7 @@ describe('compareBlocks', () => {
     )
     expect(settings).toEqual([
       'Days a week: 4 to 3.',
+      expect.stringMatching(/^Training experience: “6 months to 2 years” is now “/),
       'Minutes a session: 60 to 45.',
       'Equipment removed: barbell, machine, cable.',
       'Priority muscles: none to side delt.',

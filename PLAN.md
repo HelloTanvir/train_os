@@ -742,3 +742,23 @@ truth, and would go stale when a set logged offline arrived late.
 
 Accepted for now: a version with no readable report has no reason, and the page says that rather
 than guess; and a change to a block renames it, so the numbers in the block list can skip.
+
+### 2026-12-28 — Training experience changes how much, not which lifts
+
+`experience` was a hidden field fixed at INTERMEDIATE that the engine never read. It is now a
+question, and `EXPERIENCE_RULES` holds everything the answer changes: sets per role, weekly targets,
+extra sets and the closest any week goes to failure. The middle answer gives the same plan as
+before, and every existing block stored it, so nothing already built changes and no migration is
+needed.
+
+Less work for new lifters has support: untrained people gain strength about as well on few sets at
+first. Stopping them at 2 RIR is a judgement about form on heavy lifts, since studies disagree on
+whether beginners judge reps in reserve worse. The lines at six months and two years, and the exact
+set counts, are product choices.
+
+Experienced lifters get extra sets only from time left over after the clock has cut. A fourth set on
+every accessory was tried first; at four days and sixty minutes it dropped six lifts instead of two.
+Their targets stay where they were, or a sixty-minute week would report nearly every muscle short.
+
+Accepted for now: at sixty minutes an experienced lifter gains only a few sets, and the engine note
+says how many. Nobody is moved up a level automatically; the answer is asked again on each rebuild.

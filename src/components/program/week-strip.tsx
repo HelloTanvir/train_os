@@ -1,4 +1,5 @@
 import { blockWeeks } from '@/lib/program/progression'
+import type { Experience } from '@/lib/validation/domain'
 
 /**
  * The block at a glance: effort climbing week by week, then the deload.
@@ -10,10 +11,16 @@ import { blockWeeks } from '@/lib/program/progression'
  * colour. `text-current/40` came out at 3.25:1 against --raise, which fails AA — and an
  * opacity utility hides that, because the token it is derived from passes.
  */
-export function WeekStrip({ currentWeek }: { currentWeek: number }) {
+export function WeekStrip({
+  currentWeek,
+  experience,
+}: {
+  currentWeek: number
+  experience: Experience
+}) {
   return (
     <div className="my-3 flex gap-1">
-      {blockWeeks().map((week) => {
+      {blockWeeks(experience).map((week) => {
         const isPast = week.weekIndex < currentWeek
         const isNow = week.weekIndex === currentWeek
 

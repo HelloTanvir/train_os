@@ -6,6 +6,7 @@ import { Card, CardLabel } from '@/components/ledger/card'
 import { PillField, SegmentedField } from '@/components/program/choice-controls'
 import { VolumeBars } from '@/components/program/volume-bars'
 import { WeekView } from '@/components/program/week-view'
+import { EXPERIENCE_LABEL } from '@/lib/program/experience'
 import type { MuscleBudget } from '@/lib/program/budget'
 import type { CatalogueExercise } from '@/lib/program/catalogue'
 import type { PreviousBlock } from '@/lib/program/compose'
@@ -15,6 +16,7 @@ import { generateProgram } from '@/lib/program/generate'
 import { humanise } from '@/lib/format'
 import {
   BUDGETED_MUSCLES,
+  experienceSchema,
   PROGRAMMABLE_EQUIPMENT,
   type BudgetedMuscle,
   type ProgrammableEquipment,
@@ -48,6 +50,7 @@ export function ConstraintsForm({
 }) {
   const [daysPerWeek, setDaysPerWeek] = useState(initial.daysPerWeek)
   const [sessionMinutes, setSessionMinutes] = useState(initial.sessionMinutes)
+  const [experience, setExperience] = useState(initial.experience)
   const [equipment, setEquipment] = useState<ProgrammableEquipment[]>([
     ...initial.availableEquipment,
   ])
@@ -59,7 +62,7 @@ export function ConstraintsForm({
     sessionMinutes,
     availableEquipment: equipment.length > 0 ? equipment : ['BODYWEIGHT'],
     priorityMuscles: priorities,
-    experience: initial.experience,
+    experience,
     excludedExerciseIds: initial.excludedExerciseIds,
   }
 
@@ -67,7 +70,7 @@ export function ConstraintsForm({
     () => generateProgram({ constraints, catalogue, budgets, previous: replacing?.block }),
     // The constraints object is rebuilt every render, so the primitives are the real deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [daysPerWeek, sessionMinutes, equipment, priorities, catalogue, budgets, replacing],
+    [daysPerWeek, sessionMinutes, experience, equipment, priorities, catalogue, budgets, replacing],
   )
 
   const toggleEquipment = (value: ProgrammableEquipment) =>
@@ -86,7 +89,6 @@ export function ConstraintsForm({
 
   return (
     <form action={formAction}>
-      <input type="hidden" name="experience" value={initial.experience} />
       <input type="hidden" name="previousProgramId" value={replacing?.programId ?? ''} />
       {initial.excludedExerciseIds.map((id) => (
         <input key={id} type="hidden" name="excludedExerciseIds" value={id} />
@@ -109,6 +111,14 @@ export function ConstraintsForm({
             value={sessionMinutes}
             onChange={setSessionMinutes}
             format={(minutes) => `${minutes}m`}
+          />
+          <SegmentedField
+            legend="How long you have lifted consistently"
+            name="experience"
+            options={experienceSchema.options}
+            value={experience}
+            onChange={setExperience}
+            format={(level) => EXPERIENCE_LABEL[level]}
           />
           <PillField
             legend="Equipment you actually have"

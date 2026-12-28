@@ -8,7 +8,7 @@ import {
 } from './budget'
 
 const sets = (priorities: Parameters<typeof weeklyTargets>[1], muscle: 'CHEST' | 'BACK' | 'ABS') =>
-  weeklyTargets(DEFAULT_MUSCLE_BUDGETS, priorities).get(muscle)?.weeklySets
+  weeklyTargets(DEFAULT_MUSCLE_BUDGETS, priorities, 'INTERMEDIATE').get(muscle)?.weeklySets
 
 describe('DEFAULT_MUSCLE_BUDGETS', () => {
   it('covers every budgeted muscle', () => {
@@ -29,7 +29,7 @@ describe('DEFAULT_MUSCLE_BUDGETS', () => {
 
 describe('weeklyTargets with no priority', () => {
   it('gives every muscle its plain target', () => {
-    const targets = weeklyTargets(DEFAULT_MUSCLE_BUDGETS, [])
+    const targets = weeklyTargets(DEFAULT_MUSCLE_BUDGETS, [], 'INTERMEDIATE')
     for (const muscle of BUDGETED_MUSCLES) {
       expect(targets.get(muscle)?.weeklySets).toBe(DEFAULT_MUSCLE_BUDGETS[muscle].target)
       expect(targets.get(muscle)?.adjustment).toBe('UNCHANGED')
@@ -49,7 +49,7 @@ describe('weeklyTargets with one priority', () => {
   })
 
   it('marks the trade so the program page can show it', () => {
-    const targets = weeklyTargets(DEFAULT_MUSCLE_BUDGETS, ['CHEST'])
+    const targets = weeklyTargets(DEFAULT_MUSCLE_BUDGETS, ['CHEST'], 'INTERMEDIATE')
     expect(targets.get('CHEST')).toMatchObject({ isPriority: true, adjustment: 'RAISED' })
     expect(targets.get('BACK')).toMatchObject({ isPriority: false, adjustment: 'LOWERED' })
   })
@@ -62,13 +62,19 @@ describe('weeklyTargets with one priority', () => {
 
   it('reports no adjustment for a muscle already sitting on its floor', () => {
     const budgets = { ...DEFAULT_MUSCLE_BUDGETS, ABS: { floor: 8, target: 8, ceiling: 14 } }
-    expect(weeklyTargets(budgets, ['CHEST']).get('ABS')?.adjustment).toBe('UNCHANGED')
+    expect(weeklyTargets(budgets, ['CHEST'], 'INTERMEDIATE').get('ABS')?.adjustment).toBe(
+      'UNCHANGED',
+    )
   })
 })
 
 describe('weeklyTargets with two priorities', () => {
   it('raises both and lowers the rest once, not twice', () => {
-    const targets = weeklyTargets(DEFAULT_MUSCLE_BUDGETS, ['SIDE_DELT', 'HAMSTRINGS'])
+    const targets = weeklyTargets(
+      DEFAULT_MUSCLE_BUDGETS,
+      ['SIDE_DELT', 'HAMSTRINGS'],
+      'INTERMEDIATE',
+    )
 
     expect(targets.get('SIDE_DELT')?.weeklySets).toBe(
       DEFAULT_MUSCLE_BUDGETS.SIDE_DELT.target + PRIORITY_BONUS_SETS,
@@ -85,7 +91,7 @@ describe('weeklyTargets with two priorities', () => {
 describe('the ceiling clamp', () => {
   it('caps a priority raise that would exceed what is recoverable', () => {
     const budgets = { ...DEFAULT_MUSCLE_BUDGETS, CHEST: { floor: 8, target: 14, ceiling: 16 } }
-    const chest = weeklyTargets(budgets, ['CHEST']).get('CHEST')
+    const chest = weeklyTargets(budgets, ['CHEST'], 'INTERMEDIATE').get('CHEST')
 
     expect(chest?.weeklySets).toBe(16)
     expect(chest?.adjustment).toBe('CAPPED')

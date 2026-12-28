@@ -1,11 +1,13 @@
 import type { Constraints } from '@/lib/program/constraints'
 import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
-import { setsForWeek, weekPrescription, type PerformedSet } from '@/lib/program/progression'
+import { EXPERIENCE_LABEL } from '@/lib/program/experience'
+import { isDeloadWeek, setsForWeek, type PerformedSet } from '@/lib/program/progression'
 import type { DayOccurrence } from '@/lib/program/schedule'
 import { compareSetStrength } from '@/lib/training/e1rm'
 import type { BudgetedMuscle, SlotRole } from '@/lib/validation/domain'
 
 export interface ReviewSlot {
+  id: string
   order: number
   role: SlotRole
   targetSets: number
@@ -29,10 +31,16 @@ export interface ReviewVersion {
   days: ReviewDay[]
 }
 
+export interface ReviewSet extends PerformedSet {
+  exerciseId: string
+  exerciseName: string
+  programSlotId: string | null
+}
+
 export interface ReviewSession extends DayOccurrence {
   versionId: string
   startedAt: Date
-  sets: (PerformedSet & { exerciseId: string })[]
+  sets: ReviewSet[]
 }
 
 export interface ReviewAdjustment extends DayOccurrence {
@@ -82,6 +90,13 @@ export type BlockChange =
       change: number
       muscles: BudgetedMuscle[]
       reason: string
+    }
+  /** Lifts done in place of the planned ones for one session, with the plan left alone. */
+  | {
+      kind: 'ONE_DAY_SWAP'
+      week: number
+      dayName: string
+      swaps: { from: string; to: string }[]
     }
   | { kind: 'DROPPED'; week: number; dayNames: string[] }
   | { kind: 'EARLY_DELOAD'; week: number; missed: number }
@@ -151,6 +166,7 @@ export function reviewBlock(input: BlockReviewInput): BlockReview {
     changes: [
       ...liftChanges(input),
       ...setChanges(input, latest, trained, droppedKeys),
+      ...oneDaySwaps(input),
       ...droppedDays(dropped, latest),
       ...earlyDeload(input, latest, untouched),
     ].sort((a, b) => a.week - b.week),
@@ -171,7 +187,7 @@ function reviewLifts({ versions, sessions }: BlockReviewInput, latest: ReviewVer
   return [...anchors].map(([exerciseId, name]): LiftReview => {
     const trained = sessions
       .map((session) => ({
-        isDeload: weekPrescription(session.weekIndex).isDeload,
+        isDeload: isDeloadWeek(session.weekIndex),
         best: bestSet(session.sets.filter((set) => set.exerciseId === exerciseId)),
       }))
       .flatMap(({ isDeload, best }) => (best ? [{ isDeload, best }] : []))
@@ -300,6 +316,23 @@ function setChanges(
   })
 }
 
+/** A set whose lift is not its slot's was done in that lift's place. */
+function oneDaySwaps({ versions, sessions }: BlockReviewInput): BlockChange[] {
+  return sessions.flatMap((session) => {
+    const day = dayOf(versionOf(versions, session), session.dayIndex)
+    if (!day) return []
+
+    const swaps = day.slots.flatMap((slot) => {
+      const standIns = session.sets
+        .filter((set) => set.programSlotId === slot.id && set.exerciseId !== slot.exercise.id)
+        .map((set) => set.exerciseName)
+      return [...new Set(standIns)].map((to) => ({ from: slot.exercise.name, to }))
+    })
+    if (swaps.length === 0) return []
+    return [{ kind: 'ONE_DAY_SWAP', week: session.weekIndex, dayName: day.name, swaps }]
+  })
+}
+
 function droppedDays(dropped: readonly DayOccurrence[], latest: ReviewVersion): BlockChange[] {
   const byWeek = new Map<number, string[]>()
   for (const { dayIndex, weekIndex } of dropped) {
@@ -377,6 +410,10 @@ function settingChanges(before: Constraints, after: Constraints): string[] {
 
   if (before.daysPerWeek !== after.daysPerWeek) {
     changes.push(`Days a week: ${before.daysPerWeek} to ${after.daysPerWeek}.`)
+  }
+  if (before.experience !== after.experience) {
+    const [from, to] = [EXPERIENCE_LABEL[before.experience], EXPERIENCE_LABEL[after.experience]]
+    changes.push(`Training experience: “${from}” is now “${to}”.`)
   }
   if (before.sessionMinutes !== after.sessionMinutes) {
     changes.push(`Minutes a session: ${before.sessionMinutes} to ${after.sessionMinutes}.`)
