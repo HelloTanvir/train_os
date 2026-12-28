@@ -15,6 +15,7 @@ import {
   skipDay,
   startSession,
 } from '@/lib/db/sessions-write'
+import { replacedLifts } from '@/lib/program/adjust'
 import { autoregulate } from '@/lib/program/autoregulation'
 import { isWeekStarted, scheduleFor, trainingWeek } from '@/lib/program/schedule'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
@@ -114,12 +115,17 @@ export async function finishSessionAction(
     where: { id: sessionId, userId: user.id },
     select: {
       weekIndex: true,
+      setLogs: { select: { programSlotId: true, exerciseId: true } },
       programDay: {
         select: {
           dayIndex: true,
           program: { select: { id: true, rootProgramId: true } },
           slots: {
-            select: { role: true, exercise: { select: { id: true, primaryMuscle: true } } },
+            select: {
+              id: true,
+              role: true,
+              exercise: { select: { id: true, primaryMuscle: true } },
+            },
           },
         },
       },
@@ -129,7 +135,9 @@ export async function finishSessionAction(
 
   const exerciseIds = session.programDay.slots.map((slot) => slot.exercise.id)
   const painfulIds = parsed.data.painfulExerciseIds ?? []
-  if (!painfulIds.every((id) => exerciseIds.includes(id))) {
+  // A lift done in place of a planned one can hurt too.
+  const inSession = new Set([...exerciseIds, ...session.setLogs.map((set) => set.exerciseId)])
+  if (!painfulIds.every((id) => inSession.has(id))) {
     return { error: 'That lift is not part of this session.' }
   }
 
@@ -157,7 +165,21 @@ export async function finishSessionAction(
       exerciseIds,
     })
     if (swap) {
-      await swapPainfulLifts(user.id, swap, parsed.data.painfulJoint ?? null, painfulIds)
+      const replacedIds = replacedLifts(
+        session.programDay.slots.map((slot) => ({
+          plannedId: slot.exercise.id,
+          performedIds: session.setLogs
+            .filter((set) => set.programSlotId === slot.id)
+            .map((set) => set.exerciseId),
+        })),
+      )
+      await swapPainfulLifts(
+        user.id,
+        swap,
+        parsed.data.painfulJoint ?? null,
+        painfulIds,
+        replacedIds,
+      )
     }
   }
 

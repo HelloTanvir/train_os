@@ -9,13 +9,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
-import type { ExerciseGuideContent } from '@/lib/validation/guide'
-
-export interface SheetGuide {
-  name: string
-  summary: string
-  content: ExerciseGuideContent
-}
+import type { LiftView } from '@/lib/session/session-slots'
 
 /**
  * The exercise guide, over the session rather than instead of it.
@@ -25,7 +19,7 @@ export interface SheetGuide {
  * most useful cost the user their rest. The content is loaded with the session, so opening
  * this fetches nothing.
  */
-export function ExerciseSheet({ guide }: { guide: SheetGuide }) {
+export function ExerciseSheet({ guide }: { guide: LiftView['guide'] }) {
   const [open, setOpen] = useState(false)
   const { steps, cues, commonMistakes } = guide.content
 

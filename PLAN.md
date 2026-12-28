@@ -794,3 +794,23 @@ Accepted for now: five sets is the aim, not a guarantee. With the seeded library
 sixty minutes, side delts go from 9 to 12 and chest from 11 to 12: chest's main lifts already fill
 most of a day's eight-set limit, and one of the side delt slots is filled by a rear delt lift. A muscle whose accessories were all cut for time gains nothing. Existing blocks keep
 their old plan and their old note.
+
+### 2026-12-28 — A lift can be swapped for one day
+
+A taken machine used to mean skipping the lift or logging the wrong one. Each slot now offers up to
+six lifts for the same muscle and movement, from the rule joint-pain swaps already use: see
+`alternativesFor`. The frozen plan and next week are untouched.
+
+There is no swap table and no migration. A set already records both its slot and its exercise, so a
+swap is a set whose exercise is not its slot's; a table would say the same thing twice and be one
+more thing to sync. Until the first set is ticked, the pick lives in the draft on the phone, so a
+second device does not see it before then. The alternatives are loaded with the page, history and
+guides included, so swapping needs no signal.
+
+Two readings of the log assumed that every set was the planned lift. The sets a session asked for
+are now counted for the stand-in too, or one good set would have raised its weight. And joint pain
+can name the stand-in, which is recorded for the usual 26 weeks but has nothing in the plan to
+change. If the user is not sure what hurt, a planned lift replaced for the day is not blamed.
+
+Accepted for now: a stand-in can be named as painful only once a set of it is logged, and the
+session's estimated time does not change.

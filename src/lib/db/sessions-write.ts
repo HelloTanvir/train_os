@@ -97,6 +97,8 @@ export async function recordSets(
         completedAt: set.completedAt,
       },
       update: {
+        // Undone, swapped for another lift and ticked again, a set keeps its clientId.
+        exerciseId: set.exerciseId,
         setNumber: set.setNumber,
         weight: set.weight,
         reps: set.reps,

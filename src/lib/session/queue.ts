@@ -177,9 +177,12 @@ export const sessionDraftSchema = z.object({
   slots: z.array(
     z.object({
       slotId: z.string(),
+      /** The lift picked for today. Missing when none was, and in drafts from before swaps. */
+      exerciseId: z.string().optional(),
       sets: z.array(
         z.object({
           clientId: z.string(),
+          exerciseId: z.string().optional(),
           setNumber: z.number().int(),
           weight: z.string(),
           reps: z.string(),

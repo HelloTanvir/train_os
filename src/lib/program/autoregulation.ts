@@ -88,7 +88,8 @@ export interface LiftSwapSummary {
   from: string
   /** Null when the lift stays. */
   to: string | null
-  outcome: LiftSwapOutcome
+  /** `TODAY_ONLY` is a lift that stood in for a planned one, so the plan has nothing to change. */
+  outcome: LiftSwapOutcome | 'TODAY_ONLY'
 }
 
 /** The sentence shown back to the user before they accept the adjustment. */
@@ -96,7 +97,8 @@ export function describeVerdict(
   verdict: AutoregulationVerdict,
   muscles: readonly BudgetedMuscle[],
   dayName: string,
-  swaps: readonly LiftSwapSummary[],
+  /** Null when the block has no later session to change. */
+  swaps: readonly LiftSwapSummary[] | null,
   painfulJoint: Joint | null,
 ): string {
   const readable = muscles.map((muscle) => muscle.toLowerCase().replaceAll('_', ' '))
@@ -129,20 +131,25 @@ export function jointName(joint: Joint): string {
  */
 function describeJointPain(
   dayName: string,
-  swaps: readonly LiftSwapSummary[],
+  swaps: readonly LiftSwapSummary[] | null,
   painfulJoint: Joint | null,
 ): string {
-  if (swaps.length === 0) {
+  if (!swaps) {
     return `There is no later ${dayName} in this block to change. Joint pain is a stop sign, so leave out whatever hurt until it settles.`
   }
 
   const joint = painfulJoint ? jointName(painfulJoint) : 'joint'
-  const keptAs = (outcome: LiftSwapOutcome) =>
+  const keptAs = (outcome: LiftSwapSummary['outcome']) =>
     swaps.filter((swap) => swap.outcome === outcome).map((swap) => swap.from)
   const uninvolved = keptAs('NOT_INVOLVED')
   const stuck = keptAs('NOTHING_GENTLER')
 
   const sentences = [`Volume holds next ${dayName}.`]
+
+  if (swaps.length === 0) {
+    sentences.push('Joint pain is a stop sign, so leave out whatever hurt until it settles.')
+    return sentences.join(' ')
+  }
 
   if (uninvolved.length === swaps.length) {
     sentences.push(
@@ -163,6 +170,14 @@ function describeJointPain(
     const one = uninvolved.length === 1
     sentences.push(
       `${uninvolved.join(' and ')} ${one ? 'stays, because it asks' : 'stay, because they ask'} little of your ${joint}.`,
+    )
+  }
+
+  const stoodIn = keptAs('TODAY_ONLY')
+  if (stoodIn.length > 0) {
+    const one = stoodIn.length === 1
+    sentences.push(
+      `${stoodIn.join(' and ')} ${one ? 'was' : 'were'} only for today. New plans avoid ${one ? 'it' : 'them'} for ${PAINFUL_LIFT_WEEKS} weeks.`,
     )
   }
 

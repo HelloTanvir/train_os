@@ -158,8 +158,23 @@ describe('describeVerdict', () => {
       expect(text).toContain('leave out whatever hurt')
     })
 
+    it('says a lift done only for today changes nothing in the plan', () => {
+      const text = pain([
+        { exerciseId: 'a', from: 'Weighted dip', to: null, outcome: 'TODAY_ONLY' },
+      ])
+      expect(text).toBe(
+        'Volume holds next Upper A. Weighted dip was only for today. New plans avoid it for 26 weeks. Joint pain is a stop sign.',
+      )
+    })
+
+    it('still holds volume when every main lift was replaced for the day', () => {
+      expect(pain([])).toBe(
+        'Volume holds next Upper A. Joint pain is a stop sign, so leave out whatever hurt until it settles.',
+      )
+    })
+
     it('promises nothing when the block has no later session', () => {
-      const text = pain([])
+      const text = pain(null)
       expect(text).not.toContain('swapped')
       expect(text).not.toContain('Volume holds')
       expect(text).toContain('stop sign')

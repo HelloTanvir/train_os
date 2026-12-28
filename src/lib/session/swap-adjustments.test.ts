@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/lib/db/client'
 import { getActiveProgram, type StoredProgram } from '@/lib/db/programs'
 import { getVolumeAdjustments } from '@/lib/db/sessions'
-import { startSession } from '@/lib/db/sessions-write'
+import { recordSets, startSession } from '@/lib/db/sessions-write'
 import { swapAccessoriesAction } from '@/lib/program/actions'
 import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
 import { JOINT_ANSWERS, type JointAnswer } from '@/lib/validation/domain'
@@ -318,6 +318,56 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
       const sessionId = await openSession(0)
       await finish(sessionId, { ...PAIN, painfulJoint: 'ELBOW', painfulExerciseIds: [] })
       expect(await named(sessionId)).toEqual([])
+    })
+
+    describe('after swapping a lift for the day', () => {
+      /** Does the first anchor as a dip, and the second as planned. */
+      const swapPress = async () => {
+        const program = await activeProgram()
+        const [press, row] = program.days[0]!.slots
+        const dip = await db().exercise.findFirstOrThrow({ where: { slug: 'weighted-dip' } })
+        const sessionId = await openSession(0)
+        const set = {
+          setNumber: 1,
+          weight: 20,
+          reps: 6,
+          rir: 2,
+          isWarmup: false,
+          completedAt: new Date(),
+        }
+        await recordSets(caller.id, sessionId, [
+          { ...set, clientId: crypto.randomUUID(), exerciseId: dip.id, programSlotId: press!.id },
+          {
+            ...set,
+            clientId: crypto.randomUUID(),
+            exerciseId: row!.exercise.id,
+            programSlotId: row!.id,
+          },
+        ])
+        return { sessionId, program, dipId: dip.id }
+      }
+
+      it('records the stand-in, holds volume and leaves the plan alone', async () => {
+        const { sessionId, program, dipId } = await swapPress()
+        await finish(sessionId, { ...PAIN, painfulExerciseIds: [dipId] })
+
+        expect(await named(sessionId)).toEqual([{ exercise: { slug: 'weighted-dip' } }])
+        expect((await activeProgram()).id).toBe(program.id)
+        expect((await adjustmentsFor(0)).size).toBe(0)
+      })
+
+      it('does not blame the planned lift when the user is not sure', async () => {
+        const { sessionId } = await swapPress()
+        await finish(sessionId, PAIN)
+        expect(await anchorSlugs(0)).toEqual(['dumbbell-bench-press', 'single-arm-dumbbell-row'])
+      })
+
+      it('swaps the planned lift when the user names it', async () => {
+        const { sessionId } = await swapPress()
+        const painfulExerciseIds = [await idOf(0, 'dumbbell-bench-press')]
+        await finish(sessionId, { ...PAIN, painfulExerciseIds })
+        expect(await anchorSlugs(0)).toEqual(['machine-chest-press', 'barbell-row'])
+      })
     })
 
     it('refuses a lift from outside the session, and a lift without real pain', async () => {
