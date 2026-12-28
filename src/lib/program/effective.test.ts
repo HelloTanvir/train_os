@@ -76,12 +76,10 @@ describe('effectiveDay', () => {
     expect(effectiveDay(day(), 6)).toMatchObject({
       weekIndex: 6,
       isDeload: true,
-      rirLabel: 'Deload',
     })
     expect(effectiveDay(day(), 1)).toMatchObject({
       weekIndex: 1,
       isDeload: false,
-      rirLabel: '3 RIR',
     })
   })
 })

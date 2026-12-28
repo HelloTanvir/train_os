@@ -1,4 +1,5 @@
-import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
+import { BUDGETED_MUSCLES, type BudgetedMuscle, type Experience } from '@/lib/validation/domain'
+import { EXPERIENCE_RULES } from './experience'
 
 export interface MuscleBudget {
   /** Below this, the muscle is not being trained enough to grow. */
@@ -63,6 +64,8 @@ export interface WeeklyTarget extends MuscleBudget {
  * the program page states it plainly, because a user who thinks priority is free will keep
  * adding priorities until nothing recovers.
  *
+ * A new lifter's targets start lower, and the trade is made from there.
+ *
  * A priority raise is clamped at the ceiling. With the default numbers the clamp never
  * fires; it is there so that moving a target in the admin panel cannot quietly prescribe
  * volume nobody can recover from.
@@ -70,13 +73,19 @@ export interface WeeklyTarget extends MuscleBudget {
 export function weeklyTargets(
   budgets: Record<BudgetedMuscle, MuscleBudget>,
   priorityMuscles: readonly BudgetedMuscle[],
+  experience: Experience,
 ): Map<BudgetedMuscle, WeeklyTarget> {
   const priorities = new Set(priorityMuscles)
   const hasPriority = priorities.size > 0
   const targets = new Map<BudgetedMuscle, WeeklyTarget>()
 
   for (const muscle of BUDGETED_MUSCLES) {
-    const budget = budgets[muscle]
+    const { floor, target, ceiling } = budgets[muscle]
+    const budget = {
+      floor,
+      target: Math.max(floor, target - EXPERIENCE_RULES[experience].targetReduction),
+      ceiling,
+    }
     const isPriority = priorities.has(muscle)
 
     let weeklySets: number
