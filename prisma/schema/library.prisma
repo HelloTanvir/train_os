@@ -56,6 +56,7 @@ model Exercise {
   programSlots ProgramSlot[]
   setLogs      SetLog[]
   painReports  PainfulLift[]
+  importedSets ImportedSet[]
 
   @@index([status, isProgrammable])
   @@index([primaryMuscle])

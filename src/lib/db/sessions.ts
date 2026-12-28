@@ -198,6 +198,8 @@ export interface BestSet {
  * could have the eight-rep set recorded as their best, and then be shown a personal record
  * for nine. `compareSetStrength` already ranks unloaded sets on effective reps; this is the
  * same rule, in the same order, on the database side.
+ *
+ * Imported sets count, or the first weeks would call weights the user passed long ago records.
  */
 export async function getPersonalBests(
   userId: string,
@@ -208,12 +210,22 @@ export async function getPersonalBests(
   const rows = await db().$queryRawUnsafe(
     `
     SELECT DISTINCT ON (l."exerciseId") l."exerciseId", l."weight", l."reps", l."rir"
-    FROM "SetLog" l
-    JOIN "Session" s ON s."id" = l."sessionId"
-    WHERE s."userId" = $1
-      AND s."status" = 'COMPLETED'
-      AND l."exerciseId" = ANY($2::text[])
-      AND l."isWarmup" = false
+    FROM (
+      SELECT logged."exerciseId", logged."weight", logged."reps", logged."rir"
+      FROM "SetLog" logged
+      JOIN "Session" s ON s."id" = logged."sessionId"
+      WHERE s."userId" = $1
+        AND s."status" = 'COMPLETED'
+        AND logged."exerciseId" = ANY($2::text[])
+        AND logged."isWarmup" = false
+      UNION ALL
+      SELECT i."exerciseId", i."weight", i."reps", COALESCE(i."rir", 0)
+      FROM "ImportedSet" i
+      JOIN "ImportedWorkout" w ON w."id" = i."workoutId"
+      WHERE w."userId" = $1
+        AND i."exerciseId" = ANY($2::text[])
+        AND i."isWarmup" = false
+    ) l
     ORDER BY l."exerciseId", ${E1RM_SQL} DESC, (l."reps" + l."rir") DESC
   `,
     userId,

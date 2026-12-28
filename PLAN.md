@@ -707,3 +707,25 @@ clean-up of dead subscriptions and handling at sign-out, to survive a restart du
 
 The cost is that it needs one long-running server, so it is off on Vercel. `web-push` signs the
 requests. The address comes from the client, so only the browser makers' push hosts are accepted.
+
+### 2026-12-28 — Imported history lives beside sessions, not among them
+
+Settings now imports a Hevy export and exports everything in the same layout. A session needs a
+program day and every set needs reps in reserve; a workout from another app has neither. Loosening
+those columns would make every query on sessions handle sets with no plan and no effort, and
+inventing them would let progression act on things that never happened. So imports have two tables
+of their own, and only the starting weight and the personal best read them.
+
+A set with no effort recorded counts as taken to failure when a starting weight is sized from it.
+That is its weakest reading, so not knowing can only make the suggestion lighter. The 26-week limit
+on how old it may be is a product choice. A lift that has hurt in Ledger gets no suggestion.
+
+Lifts match by the same words or a short list of known names, never by likeness: a wrong match
+suggests a wrong weight. The user can correct any of them before saving, and importing the file
+again corrects them afterwards.
+
+Hevy came first as the likely source, on user count and because its file names its unit and marks
+warm-ups. The reader was written from published samples and has not seen an export of our own.
+
+Accepted for now: imported sets take the user's unit when they are imported, since `SetLog` stores
+none, so changing units later leaves both as they were. Trends start from the first Ledger session.

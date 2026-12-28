@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { loadIncrement, nextLoad, roundDownToIncrement, roundToIncrement } from './load'
+import {
+  convertLoad,
+  loadIncrement,
+  nextLoad,
+  roundDownToIncrement,
+  roundToIncrement,
+} from './load'
 
 describe('loadIncrement', () => {
   it('uses a pair of the smallest plates for a barbell', () => {
@@ -46,5 +52,17 @@ describe('nextLoad', () => {
 
   it('adds the coarser step on a machine', () => {
     expect(nextLoad(60, 'MACHINE', 'KG')).toBe(65)
+  })
+})
+
+describe('convertLoad', () => {
+  it('gives back the round number a converted load came from', () => {
+    expect(convertLoad(102.06, 'KG', 'LB')).toBe(225)
+    expect(convertLoad(45.36, 'KG', 'LB')).toBe(100)
+    expect(convertLoad(220.46, 'LB', 'KG')).toBe(100)
+  })
+
+  it('leaves a load in its own unit alone', () => {
+    expect(convertLoad(61.3, 'KG', 'KG')).toBe(61.3)
   })
 })
