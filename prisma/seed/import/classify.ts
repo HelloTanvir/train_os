@@ -30,7 +30,10 @@ export function classifyMovementPattern(input: ClassifierInput): MovementPattern
   if (has(name, /face pull|rear delt|rear lateral|reverse (pec|fly|flye)|bent[- ]?over lateral/)) {
     return 'REAR_DELT'
   }
-  if (has(name, /lateral raise|side raise|side lateral|lateral machine/)) return 'LATERAL_RAISE'
+  // A lateral raise done face down or bent over is rear delt work, whatever it is called.
+  if (has(name, /lateral raise|side raise|side lateral|lateral machine/)) {
+    return has(name, /lying|bent[- ]?over|reverse/) ? 'REAR_DELT' : 'LATERAL_RAISE'
+  }
   if (has(name, /shrug|upright row/)) return null
 
   // Arms, split by whether the elbow is loaded overhead or at the side.
@@ -242,11 +245,6 @@ export function inferRepRange(mechanic: 'isolation' | 'compound' | null): {
  * lateral raise arrives labelled front delt. Where the pattern says otherwise, the pattern
  * wins — it is the more specific information.
  *
- * Only where the source had nothing more specific to say, though. A 'Dumbbell Lying Rear
- * Lateral Raise' matches the lateral-raise name rule and used to have its rear delts
- * overwritten with side delts, so the ledger credited three sets to a muscle the movement
- * barely trains while the one it does train went uncounted.
- *
  * The machine and cable deadlifts arrive labelled quads, so they could not fill a hinge slot
  * for the hamstrings it is there for. Only those two are corrected, not every quad-labelled
  * hinge: how much a trap-bar deadlift favours the quads depends on how it is done.
@@ -257,10 +255,7 @@ export function refinePrimaryMuscle(
   name = '',
 ): Muscle | null {
   if (pattern === 'REAR_DELT') return 'REAR_DELT'
-
-  if (pattern === 'LATERAL_RAISE') {
-    return /rear|bent[- ]?over|reverse|lying/i.test(name) ? 'REAR_DELT' : 'SIDE_DELT'
-  }
+  if (pattern === 'LATERAL_RAISE') return 'SIDE_DELT'
 
   if (pattern === 'HINGE' && primary === 'QUADS' && /^(cable|leverage) deadlift/i.test(name)) {
     return 'HAMSTRINGS'
