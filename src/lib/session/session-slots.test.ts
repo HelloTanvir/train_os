@@ -116,6 +116,32 @@ describe.skipIf(!hasDatabase).sequential('the lifts offered for one day', () => 
     expect(slot!.progression).toBeNull()
   })
 
+  it('starts a stand-in from imported history when Ledger has none', async () => {
+    const pressId = await idOf('machine-chest-press')
+    await db().importedWorkout.create({
+      data: {
+        userId: user.id,
+        title: 'Push',
+        startedAt: new Date(Date.now() - 7 * 86_400_000),
+        sets: {
+          create: {
+            exerciseId: pressId,
+            liftName: 'Chest press',
+            position: 0,
+            weight: 60,
+            reps: 8,
+            isWarmup: false,
+          },
+        },
+      },
+    })
+    const [slot] = await firstDay()
+    const press = slot!.alternatives.find((lift) => lift.exerciseId === pressId)
+    expect(press?.previous).toEqual([])
+    expect(press?.suggestedWeight).toBeGreaterThan(0)
+    expect(slot!.suggestedWeight).toBeUndefined()
+  })
+
   it('keeps a lift already logged in the slot, whatever the list says now', async () => {
     const curlId = await idOf('barbell-curl')
     const [slot] = await firstDay({

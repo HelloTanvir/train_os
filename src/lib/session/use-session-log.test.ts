@@ -384,6 +384,23 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
       expect(await serverSets()).toEqual([])
     })
 
+    it('opens on the weight imported history suggests, and the first set takes over', async () => {
+      await screen.close()
+      screen = await openSession(undefined, { previous: [], suggestedWeight: 80 })
+      await screen.reps(0, '5')
+      await screen.tap(0)
+      await saved(screen)
+      await screen.tick(1, 60, '10')
+      await saved(screen)
+      await screen.tap(2)
+      await saved(screen)
+      expect(await loggedSets()).toEqual([
+        [80, 5],
+        [60, 5],
+        [70, 5],
+      ])
+    })
+
     it('starts a bodyweight lift at 0', async () => {
       await screen.close()
       screen = await openSession(undefined, {

@@ -100,3 +100,45 @@ model BodyMetric {
 
   @@unique([userId, date])
 }
+
+/// A workout from another app. Kept apart from Session because it belongs to no program and may
+/// not say how hard its sets were. It suggests starting weights and counts for records; volume,
+/// trends and progression never read it.
+model ImportedWorkout {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title     String
+  startedAt DateTime
+  endedAt   DateTime?
+
+  sets ImportedSet[]
+
+  /// What makes importing the same file twice change nothing.
+  @@unique([userId, startedAt])
+}
+
+model ImportedSet {
+  id        String          @id @default(uuid())
+  workoutId String
+  workout   ImportedWorkout @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+
+  /// Null when the lift matched nothing in the library.
+  exerciseId String?
+  exercise   Exercise? @relation(fields: [exerciseId], references: [id], onDelete: SetNull)
+  /// What the other app called it.
+  liftName   String
+
+  /// Order within the workout.
+  position Int
+  /// In the user's unit at the time of the import, as in SetLog.
+  weight   Float
+  reps     Int
+  /// Null when the other app did not record effort.
+  rir      Int?
+  isWarmup Boolean
+
+  @@unique([workoutId, position])
+  @@index([exerciseId])
+}

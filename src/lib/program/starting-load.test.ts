@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextStartingLoad, type StartingLoadTarget } from './starting-load'
+import { nextStartingLoad, startingLoadFromHistory, type StartingLoadTarget } from './starting-load'
 
 /** 3 sets of 8-12 with 3 in reserve, on a barbell. */
 const target: StartingLoadTarget = {
@@ -93,5 +93,35 @@ describe('a first session', () => {
     expect(loads[1]).toBeGreaterThan(loads[0] ?? 0)
     expect(loads[2]).toBeGreaterThan(loads[1] ?? 0)
     expect((loads[2] ?? 0) / RIGHT).toBeLessThan(0.95)
+  })
+})
+
+describe('opening a lift from imported history', () => {
+  const from = (sets: { weight: number; reps: number; rir: number | null }[], overrides = {}) =>
+    startingLoadFromHistory(sets, { ...target, ...overrides })
+
+  it('sizes the best set for the bottom of the range', () => {
+    // 100 for 5 with 1 left is a max of 120, and 8 reps with 3 left is 120 / 1.367.
+    expect(from([{ weight: 100, reps: 5, rir: 1 }])).toBe(87.5)
+    expect(
+      from([
+        { weight: 60, reps: 5, rir: 1 },
+        { weight: 100, reps: 5, rir: 1 },
+      ]),
+    ).toBe(87.5)
+  })
+
+  it('goes lighter when the effort is not known, never heavier', () => {
+    const unknown = from([{ weight: 100, reps: 5, rir: null }])!
+    for (const rir of [0, 1, 4]) {
+      expect(unknown).toBeLessThanOrEqual(from([{ weight: 100, reps: 5, rir }])!)
+    }
+  })
+
+  it('says nothing without a weight to go on', () => {
+    expect(from([])).toBeNull()
+    expect(from([{ weight: 0, reps: 10, rir: 2 }])).toBeNull()
+    // Added weight leaves out the body, so an estimated max from it means nothing.
+    expect(from([{ weight: 20, reps: 5, rir: 1 }], { equipment: 'BODYWEIGHT' })).toBeNull()
   })
 })

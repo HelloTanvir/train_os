@@ -99,9 +99,13 @@ export function SwapSheet({
   )
 }
 
-function lastTime({ previous }: LiftView, unit: Unit): string {
+function lastTime({ previous, suggestedWeight }: LiftView, unit: Unit): string {
   const [first] = previous
-  if (!first) return 'No history yet'
+  if (!first) {
+    return suggestedWeight === undefined
+      ? 'No history yet'
+      : `Imported history points to ${suggestedWeight} ${unit.toLowerCase()}`
+  }
   const load = first.weight > 0 ? `${first.weight} ${unit.toLowerCase()} × ` : ''
   return `Last time ${load}${first.reps}${load ? '' : ' reps'}`
 }

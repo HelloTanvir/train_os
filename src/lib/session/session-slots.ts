@@ -1,5 +1,6 @@
 import 'server-only'
 import { db } from '@/lib/db/client'
+import { getImportedPerformance } from '@/lib/db/history'
 import {
   getNamedPainfulLifts,
   getProgrammableCatalogue,
@@ -16,6 +17,7 @@ import {
   weekPrescription,
   type ProgressionAction,
 } from '@/lib/program/progression'
+import { startingLoadFromHistory } from '@/lib/program/starting-load'
 import { warmupRamps, type WarmupRamp } from '@/lib/program/warmup'
 import type { JointLoads, MovementPattern, SlotRole, Unit } from '@/lib/validation/domain'
 import { exerciseGuideContentSchema, type ExerciseGuideContent } from '@/lib/validation/guide'
@@ -117,9 +119,10 @@ export async function getSessionSlots(
   })
 
   const liftIds = [...new Set([...plannedIds, ...alternativeIds.flat()])]
-  const [rows, previous, bests] = await Promise.all([
+  const [rows, previous, imported, bests] = await Promise.all([
     db().exercise.findMany({ where: { id: { in: liftIds } }, select: LIFT_SELECT }),
     getPreviousPerformance(user.id, liftIds),
+    getImportedPerformance(user.id, liftIds),
     getPersonalBests(user.id, liftIds),
   ])
   const byId = new Map(rows.map((row) => [row.id, row]))
@@ -145,6 +148,15 @@ export async function getSessionSlots(
           unit: user.unitPreference,
         })
       : null
+    const startingLoad = last
+      ? null
+      : startingLoadFromHistory(imported.get(exerciseId) ?? [], {
+          repRangeLow: slot.repRangeLow,
+          repRangeHigh: slot.repRangeHigh,
+          targetRir: week.rirHigh,
+          equipment: lift.equipment,
+          unit: user.unitPreference,
+        })
     const { kneeLoad, hipLoad, lowerBackLoad, shoulderLoad, elbowLoad, wristLoad } = lift
     const content = exerciseGuideContentSchema.parse({
       steps: lift.guide?.steps ?? [],
@@ -161,7 +173,7 @@ export async function getSessionSlots(
         joints: { kneeLoad, hipLoad, lowerBackLoad, shoulderLoad, elbowLoad, wristLoad },
         previous: last?.sets ?? [],
         personalBest: bests.get(exerciseId) ?? null,
-        suggestedWeight: verdict?.nextWeight,
+        suggestedWeight: verdict?.nextWeight ?? startingLoad ?? undefined,
         suggestedReps: verdict?.nextRepTarget,
         progression: verdict && {
           action: verdict.action,

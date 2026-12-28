@@ -41,7 +41,10 @@ export interface LiftInput {
   equipment: Equipment
   previous: { setNumber: number; weight: number; reps: number; rir: number }[]
   personalBest: WorkingSet | null
-  /** §7.8's prescription for today, where last session earned one. */
+  /**
+   * §7.8's prescription for today, where last session earned one. On a lift with no session yet,
+   * where to start going by imported history.
+   */
   suggestedWeight?: number | undefined
   suggestedReps?: number | undefined
 }
@@ -113,7 +116,7 @@ export function previousSet(
 export type CompleteResult = { ok: true } | { ok: false; reason: string }
 
 export interface SuggestedSet {
-  /** Undefined when only the lifter can say, which is the first set of a new loaded lift. */
+  /** Undefined when only the lifter can say: the first set of a loaded lift with no history. */
   weight: number | undefined
   reps: number | undefined
   /** How the set before suited a lift with no history. Null when there is nothing to say. */
@@ -150,7 +153,11 @@ export function suggestedSet(
 
   const before = sets.slice(0, index).findLast((set) => set.done && !isOtherLift(slot, set))
   if (!before) {
-    return { weight: isFindingLoad(slot) ? undefined : 0, reps: undefined, fit: null }
+    return {
+      weight: isFindingLoad(slot) ? slot.suggestedWeight : 0,
+      reps: undefined,
+      fit: null,
+    }
   }
 
   const performed = {
