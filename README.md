@@ -187,6 +187,13 @@ blocks and swaps for 26 weeks, unless its movement has nothing else. Joint loads
 measurements, so a swap should ask less of a joint and is not a promise that it is safe for it. A
 rule that merely weighs pain heavily will eventually find a combination of answers that outvotes it.
 
+**The block review.** Every block has a page that says what was planned, what was done, and what
+changed and why. It is worked out from the frozen programs, the set changes and the log each time
+it is opened, so nothing is stored for it. Sets are compared with what each session asked for after
+set changes and the deload, and the next weight comes from the same `progressExercise` the session
+screen uses. It reports what happened and which rule acted, and never claims that a change caused a
+result. Set changes last one week each and do not carry into the next block, and the page says so.
+
 **Missed sessions.** One is noise, and the banner says so. Three in a row offers to drop what is
 left of a week already under way; a week not yet started is left whole. More than two weeks away
 rebuilds with reduced starting loads and explains why. Nothing ever suggests doubling up to
