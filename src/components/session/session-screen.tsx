@@ -27,7 +27,7 @@ import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
 import type { JointPainPlan } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
-import type { BudgetedMuscle, JointAnswer, Unit } from '@/lib/validation/domain'
+import type { BudgetedMuscle, Experience, JointAnswer, Unit } from '@/lib/validation/domain'
 
 /**
  * The live session.
@@ -42,6 +42,7 @@ export function SessionScreen({
   dayName,
   weekIndex,
   rirLabel,
+  experience,
   slots,
   muscles,
   jointPainPlans,
@@ -53,6 +54,7 @@ export function SessionScreen({
   weekIndex: number
   totalWeeks: number
   rirLabel: string
+  experience: Experience
   slots: SessionSlotView[]
   muscles: BudgetedMuscle[]
   jointPainPlans: Record<JointAnswer, JointPainPlan<LiftSwapSummary>> | null
@@ -269,6 +271,7 @@ export function SessionScreen({
         jointPainPlans={jointPainPlans}
         weekIndex={weekIndex}
         totalWeeks={totalWeeks}
+        experience={experience}
         flushQueue={drain}
       />
     </>

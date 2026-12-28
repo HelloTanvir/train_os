@@ -1,5 +1,6 @@
-import type { BudgetedMuscle, MovementPattern, SlotRole } from '@/lib/validation/domain'
+import type { BudgetedMuscle, Experience, MovementPattern, SlotRole } from '@/lib/validation/domain'
 import type { CatalogueExercise } from './catalogue'
+import { EXPERIENCE_RULES } from './experience'
 import { PATTERN_MUSCLES, ROLE_PRESCRIPTION } from './patterns'
 import { fitsAnchorReps } from './rep-range'
 import {
@@ -123,6 +124,7 @@ export function composeDay(
   state: SelectionState,
   options: SelectionOptions,
   carried: readonly (CatalogueExercise | undefined)[] = [],
+  experience: Experience = 'INTERMEDIATE',
 ): { day: ComposedDay; uncovered: UncoveredPattern[] } {
   const template = dayTemplate(key)
   const slots: ComposedSlot[] = []
@@ -145,7 +147,7 @@ export function composeDay(
       order: slots.length,
       exercise,
       role: templateSlot.role,
-      targetSets: prescription.sets,
+      targetSets: EXPERIENCE_RULES[experience].setsPerRole[templateSlot.role],
       repRangeLow: keepsOwnReps ? exercise.defaultRepLow : prescription.repLow,
       repRangeHigh: keepsOwnReps ? exercise.defaultRepHigh : prescription.repHigh,
       restSeconds: prescription.restSeconds,
@@ -161,6 +163,7 @@ export function composeWeek(
   catalogue: readonly CatalogueExercise[],
   options: SelectionOptions,
   previous?: PreviousBlock,
+  experience: Experience = 'INTERMEDIATE',
 ): { days: ComposedDay[]; uncovered: UncoveredPattern[] } {
   const state = newSelectionState()
   const carried = carryAnchors(dayKeys, catalogue, options, previous)
@@ -184,7 +187,15 @@ export function composeWeek(
   const uncovered: UncoveredPattern[] = []
 
   dayKeys.forEach((key, dayIndex) => {
-    const composed = composeDay(key, dayIndex, catalogue, state, selection, carried[dayIndex])
+    const composed = composeDay(
+      key,
+      dayIndex,
+      catalogue,
+      state,
+      selection,
+      carried[dayIndex],
+      experience,
+    )
     days.push(composed.day)
     uncovered.push(...composed.uncovered)
   })
@@ -192,7 +203,7 @@ export function composeWeek(
   return { days, uncovered }
 }
 
-function directSets(day: ComposedDay, muscle: BudgetedMuscle): number {
+export function directSets(day: ComposedDay, muscle: BudgetedMuscle): number {
   return day.slots
     .filter((slot) => slot.exercise.primaryMuscle === muscle)
     .reduce((total, slot) => total + slot.targetSets, 0)

@@ -29,7 +29,14 @@ const shortfallSchema = z.object({
 })
 
 const noteSchema = z.object({
-  kind: z.enum(['PRIORITY_TRADE', 'REDISTRIBUTED', 'UNCOVERED', 'SHORTFALL', 'ALL_CLEAR']),
+  kind: z.enum([
+    'EXPERIENCE',
+    'PRIORITY_TRADE',
+    'REDISTRIBUTED',
+    'UNCOVERED',
+    'SHORTFALL',
+    'ALL_CLEAR',
+  ]),
   text: z.string(),
 })
 

@@ -1,6 +1,6 @@
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { applyVolumeAdjustments, type AdjustableSlot, type AdjustedSlot } from './adjust'
-import { setsForWeek, weekPrescription } from './progression'
+import { isDeloadWeek, setsForWeek } from './progression'
 
 export type EffectiveSlot<S extends AdjustableSlot = AdjustableSlot> = AdjustedSlot<S> & {
   /** What this week actually asks for, after adjustment and the deload. */
@@ -10,7 +10,6 @@ export type EffectiveSlot<S extends AdjustableSlot = AdjustableSlot> = AdjustedS
 export interface EffectiveDay<S extends AdjustableSlot = AdjustableSlot> {
   weekIndex: number
   isDeload: boolean
-  rirLabel: string
   slots: EffectiveSlot<S>[]
 }
 
@@ -32,13 +31,11 @@ export function effectiveDay<S extends AdjustableSlot>(
   weekIndex: number,
   adjustments: ReadonlyMap<BudgetedMuscle, number> = new Map(),
 ): EffectiveDay<S> {
-  const week = weekPrescription(weekIndex)
   const adjusted = applyVolumeAdjustments(day, adjustments)
 
   return {
     weekIndex,
-    isDeload: week.isDeload,
-    rirLabel: week.label,
+    isDeload: isDeloadWeek(weekIndex),
     slots: adjusted.map((slot) => ({
       ...slot,
       effectiveSets: setsForWeek(slot.targetSets, weekIndex),

@@ -1,7 +1,7 @@
 import 'server-only'
 import { z } from 'zod'
 import { effectiveDay } from '@/lib/program/effective'
-import { blockWeeks } from '@/lib/program/progression'
+import { DELOAD_WEEKS } from '@/lib/program/progression'
 import type { DayOccurrence } from '@/lib/program/schedule'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { db } from './client'
@@ -31,10 +31,6 @@ export interface PreviousPerformance {
   /** Whether the user named the lift as painful the last time it came up, deload included. */
   hurt: boolean
 }
-
-const DELOAD_WEEKS = blockWeeks()
-  .filter((week) => week.isDeload)
-  .map((week) => week.weekIndex)
 
 /**
  * What the user did last time, per exercise: the ghost values in the log, and what the next

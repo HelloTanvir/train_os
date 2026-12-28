@@ -27,6 +27,7 @@ import {
   JOINT_ANSWERS,
   JOINT_LOAD_FIELD,
   type BudgetedMuscle,
+  type Experience,
   type JointAnswer,
 } from '@/lib/validation/domain'
 
@@ -75,6 +76,7 @@ export function FinishSheet({
   jointPainPlans,
   weekIndex,
   totalWeeks,
+  experience,
   flushQueue,
 }: {
   open: boolean
@@ -87,6 +89,7 @@ export function FinishSheet({
   jointPainPlans: Record<JointAnswer, JointPainPlan<LiftSwapSummary>> | null
   weekIndex: number
   totalWeeks: number
+  experience: Experience
   /** Sends anything still queued. Resolves false if it could not. */
   flushQueue: () => Promise<boolean>
 }) {
@@ -130,7 +133,7 @@ export function FinishSheet({
     : null
   // Null in the final week: there is no week after the deload, and promising one was a lie
   // the sheet told every user who finished a block.
-  const nextWeek = weekIndex < totalWeeks ? weekPrescription(weekIndex + 1) : null
+  const nextWeek = weekIndex < totalWeeks ? weekPrescription(weekIndex + 1, experience) : null
 
   const answer = (key: keyof SessionFeedbackScores, value: number) => {
     setAnswers((current) => ({ ...current, [key]: value }))

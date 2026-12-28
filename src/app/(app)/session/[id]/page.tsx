@@ -9,6 +9,7 @@ import type { JointPainPlan, LiftSwap } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import { constraintsSchema } from '@/lib/program/constraints'
 import { effectiveDay } from '@/lib/program/effective'
+import { weekPrescription } from '@/lib/program/progression'
 import { findJointPainSwap } from '@/lib/session/joint-pain-swap'
 import { getSessionSlots } from '@/lib/session/session-slots'
 import {
@@ -85,10 +86,11 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
     }),
   ])
   const week = effectiveDay(session.programDay, session.weekIndex, adjustments)
+  const constraints = constraintsSchema.parse(program.generatedFromConfig)
   const slots = await getSessionSlots(user, {
     slots: week.slots,
     weekIndex: session.weekIndex,
-    constraints: constraintsSchema.parse(program.generatedFromConfig),
+    constraints,
     logged,
   })
 
@@ -110,7 +112,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       dayName={session.programDay.name}
       weekIndex={session.weekIndex}
       totalWeeks={session.programDay.program.weeks}
-      rirLabel={week.rirLabel}
+      rirLabel={weekPrescription(session.weekIndex, constraints.experience).label}
+      experience={constraints.experience}
       slots={slots}
       muscles={muscles}
       jointPainPlans={jointPainSwap && summarisePlans(jointPainSwap.plans)}

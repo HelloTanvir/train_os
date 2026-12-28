@@ -126,7 +126,7 @@ export async function getSessionSlots(
     getPersonalBests(user.id, liftIds),
   ])
   const byId = new Map(rows.map((row) => [row.id, row]))
-  const week = weekPrescription(weekIndex)
+  const week = weekPrescription(weekIndex, constraints.experience)
 
   const liftView = (index: number, exerciseId: string): LiftView[] => {
     const slot = slots[index]
