@@ -3,11 +3,12 @@
 import { useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { sendNotes } from '@/lib/session/notes'
 import { sendFinish } from '@/lib/session/send'
 import { RETRY_MS } from '@/lib/session/use-set-sync'
 import { useWaiting } from '@/lib/session/use-waiting'
 
-/** Sends workouts finished with no signal, from whichever screen is open when it returns. */
+/** Sends workouts and notes finished with no signal, from whichever screen is open when it returns. */
 export function SendWaiting({ userId }: { userId: string }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -41,6 +42,14 @@ export function SendWaiting({ userId }: { userId: string }) {
       clearInterval(timer)
     }
   }, [pathname, router, waiting])
+
+  // Notes wait less urgently: once when the app opens, and whenever signal returns.
+  useEffect(() => {
+    const send = () => void sendNotes(userId).catch(() => undefined)
+    send()
+    window.addEventListener('online', send)
+    return () => window.removeEventListener('online', send)
+  }, [userId])
 
   return null
 }

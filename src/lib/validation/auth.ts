@@ -17,6 +17,11 @@ export const signUpSchema = credentialsSchema.extend({
     .max(80, 'That name is too long.'),
 })
 
+export const passwordChangeSchema = z.object({
+  current: z.string().min(1, 'Type the password you use now.'),
+  next: credentialsSchema.shape.password,
+})
+
 export type Credentials = z.infer<typeof credentialsSchema>
 export type SignUpInput = z.infer<typeof signUpSchema>
 

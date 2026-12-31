@@ -971,3 +971,24 @@ settings and imported history stay.
 
 Correcting and deleting need signal. Cancelling with no signal works only for a workout the server
 has not heard of; any other would come back.
+
+### 2026-12-31 — What the user says about a lift, and the password
+
+**`LiftPreference` holds one user's note on a lift and whether they never want it.** It is about the
+person and not a plan, so it outlives every program and starting over. A lift that hurts stays a
+`PainfulLift`, which expires; this does not.
+
+**"Never give me this lift" also changes the plan the user is on.** The closest lift for the same
+muscle and movement takes its sets, in a new version of the block, as a joint-pain swap does. With
+nothing left that fits their equipment, the sets come off and the plan says so.
+
+- `getActiveProgram` returns the lifts to leave out as they are now, not from the block's snapshot,
+  because every reader uses them for the next choice.
+- A main lift missing from a later version used to mean joint pain. Now a lift any version was told
+  to leave out does not count, or allowing it again would have reported a pain nobody had.
+
+**Notes are kept on the phone first,** like sets, because they are typed standing at a machine.
+
+**Changing the password asks for the current one and signs out other devices.** A forgotten one is
+still set with `deploy/ledger.sh password`, and the sign-in page now says so: a self-hosted Ledger
+sends no mail, so a reset link would never arrive.

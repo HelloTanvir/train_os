@@ -1,22 +1,16 @@
 import 'server-only'
 import {
   getActiveProgram,
-  getMuscleBudgets,
   getPreviousBlock,
   getSwapCandidates,
   type StoredProgram,
 } from '@/lib/db/programs'
-import { daysToPayload, saveProgram } from '@/lib/db/programs-write'
+import { saveChangedLifts } from '@/lib/db/changed-lifts'
 import { planJointPainSwaps, swapsFor, type JointPainPlan } from '@/lib/program/adjust'
 import { jointName } from '@/lib/program/autoregulation'
-import { weeklyTargets } from '@/lib/program/budget'
-import { targetsAfterCuts } from '@/lib/program/carry'
 import type { SwapCandidate } from '@/lib/program/catalogue'
-import { shortfallNotes } from '@/lib/program/generate'
-import { buildVolumeLedger } from '@/lib/program/ledger'
 import { pairSupersets } from '@/lib/program/supersets'
-import { estimateSessionMinutes } from '@/lib/program/time'
-import { jointSchema, type Joint, type JointAnswer, type Split } from '@/lib/validation/domain'
+import { jointSchema, type Joint, type JointAnswer } from '@/lib/validation/domain'
 
 /** The session's place in its block. Position, not day id: a mid-block swap changes the ids. */
 export interface SessionPosition {
@@ -58,9 +52,8 @@ export async function findJointPainSwap(
   // Swapping one lift that hurt for another is no help. The session's own lifts stay in, because
   // they are what is being compared against.
   const { painfulIds } = await getPreviousBlock(userId, program)
-  const candidates = catalogue.filter(
-    ({ id }) => !painfulIds.includes(id) || exerciseIds.includes(id),
-  )
+  const unwanted = new Set([...painfulIds, ...program.constraints.excludedExerciseIds])
+  const candidates = catalogue.filter(({ id }) => !unwanted.has(id) || exerciseIds.includes(id))
   const equipment = new Set(program.constraints.availableEquipment)
   const trained = day.slots.filter((slot) => exerciseIds.includes(slot.exercise.id))
   const planFor = (joint: Joint | null) => planJointPainSwaps(trained, candidates, equipment, joint)
@@ -119,59 +112,11 @@ export async function swapPainfulLifts(
     return { key: day.name, name: day.name, dayIndex: day.dayIndex, slots }
   })
 
-  const { constraints, report } = program
-  const uncovered = report?.uncovered ?? []
-  const trimmed = report?.trimmed ?? []
-  const carried = report?.carried ?? {}
-  // The target muscles are the same, but what the new lifts train on the side may not be.
-  const ledger = buildVolumeLedger({
-    days,
-    targets: targetsAfterCuts(
-      weeklyTargets(await getMuscleBudgets(), constraints.priorityMuscles, constraints.experience),
-      carried,
-    ),
-    uncovered,
-    trimmed,
-    catalogue,
-    availableEquipment: new Set(constraints.availableEquipment),
-    daysPerWeek: constraints.daysPerWeek,
-    sessionMinutes: constraints.sessionMinutes,
-  })
-  const shortfalls = shortfallNotes(ledger)
-  const earlierNotes = (report?.notes ?? []).filter(
-    ({ kind }) => kind !== 'SHORTFALL' && (kind !== 'ALL_CLEAR' || shortfalls.length === 0),
-  )
   const changes = swaps.map(({ from, to }) => `${from.name} was swapped for ${to.name}`).join(', ')
-
-  await saveProgram(userId, {
-    split: program.split as Split,
-    splitName: report?.splitName ?? program.name,
-    weeks: program.weeks,
-    // The block continues where it was. This is a change of exercise, not a restart, so the
-    // week carries over and the lineage carries with it — otherwise the new day ids would
-    // orphan every session already logged this week and the app would offer them again.
-    startAtWeek: program.currentWeek,
-    rootProgramId: program.rootProgramId,
-    constraints,
-    report: {
-      splitName: report?.splitName ?? program.name,
-      splitRationale: report?.splitRationale ?? '',
-      estimatedMinutesPerDay: days.map((day) => estimateSessionMinutes(day.slots)),
-      ledger,
-      notes: [
-        {
-          kind: 'REDISTRIBUTED',
-          text: `You reported ${painfulJoint ? jointName(painfulJoint) : 'joint'} pain, so ${changes}. The number of sets is unchanged.`,
-        },
-        ...earlierNotes,
-        ...shortfalls,
-      ],
-      uncovered,
-      trimmed,
-      carried,
-    },
-    days: daysToPayload(days),
+  await saveChangedLifts(userId, program, {
+    days,
+    catalogue,
+    note: `You reported ${painfulJoint ? jointName(painfulJoint) : 'joint'} pain, so ${changes}. The number of sets is unchanged.`,
   })
-
   return true
 }

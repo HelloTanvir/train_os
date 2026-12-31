@@ -7,6 +7,7 @@ import {
   getProgrammableCatalogue,
   JOINT_LOAD_SELECT,
 } from '@/lib/db/programs'
+import { getLiftNotes } from '@/lib/db/lift-preferences'
 import { getPersonalBests, getPreviousPerformance } from '@/lib/db/sessions'
 import { humanise } from '@/lib/format'
 import { alternativesFor } from '@/lib/program/adjust'
@@ -28,6 +29,8 @@ import type { LiftInput, SlotInput } from './use-session-log'
 export interface LiftView extends LiftInput {
   name: string
   joints: JointLoads
+  /** The user's own words about it. */
+  note: string | null
   warmup: WarmupRamp
   guide: {
     name: string
@@ -125,11 +128,12 @@ export async function getSessionSlots(
   })
 
   const liftIds = [...new Set([...plannedIds, ...alternativeIds.flat()])]
-  const [rows, previous, imported, bests] = await Promise.all([
+  const [rows, previous, imported, bests, notes] = await Promise.all([
     db().exercise.findMany({ where: { id: { in: liftIds } }, select: LIFT_SELECT }),
     getPreviousPerformance(user.id, liftIds),
     getImportedPerformance(user.id, liftIds),
     getPersonalBests(user.id, liftIds),
+    getLiftNotes(user.id, liftIds),
   ])
   const byId = new Map(rows.map((row) => [row.id, row]))
   const week = weekPrescription(weekIndex, constraints.experience)
@@ -175,6 +179,7 @@ export async function getSessionSlots(
       {
         exerciseId,
         name: lift.name,
+        note: notes.get(exerciseId) ?? null,
         equipment: lift.equipment,
         joints: { kneeLoad, hipLoad, lowerBackLoad, shoulderLoad, elbowLoad, wristLoad },
         previous: last?.sets ?? [],

@@ -7,10 +7,11 @@ import { serverEnv } from '@/lib/env/server'
 import {
   credentialsSchema,
   firstIssue,
+  passwordChangeSchema,
   signUpSchema,
   type AuthFormState,
 } from '@/lib/validation/auth'
-import { BLOCKED_PATH } from './guards'
+import { BLOCKED_PATH, requireUser } from './guards'
 import { displayNameFromMetadata } from './session'
 import { createSupabaseWriterClient } from './supabase-server'
 
@@ -99,6 +100,46 @@ export async function signInWithGoogleAction(): Promise<AuthFormState> {
   }
 
   redirect(data.url)
+}
+
+export type PasswordChangeState = AuthFormState & { changed: boolean }
+
+/**
+ * Asks for the current password, because a phone left unlocked on a bench is signed in too.
+ *
+ * Every other device is signed out: someone changing it may be doing so because another person
+ * knows the old one.
+ */
+export async function changePasswordAction(
+  _previous: PasswordChangeState,
+  formData: FormData,
+): Promise<PasswordChangeState> {
+  const user = await requireUser()
+  const parsed = passwordChangeSchema.safeParse({
+    current: formData.get('current'),
+    next: formData.get('next'),
+  })
+  if (!parsed.success) return { error: firstIssue(parsed.error), changed: false }
+  const { current, next } = parsed.data
+
+  const supabase = await createSupabaseWriterClient()
+  const check = await supabase.auth.signInWithPassword({ email: user.email, password: current })
+  if (check.error) {
+    const wrong = check.error.code === 'invalid_credentials'
+    return {
+      error: wrong ? 'That is not your current password.' : 'That did not work. Try again shortly.',
+      changed: false,
+    }
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: next })
+  if (error) {
+    const same = error.code === 'same_password'
+    return { error: same ? 'That is the password you have now.' : error.message, changed: false }
+  }
+
+  await supabase.auth.signOut({ scope: 'others' })
+  return { error: null, changed: true }
 }
 
 export async function signOutAction(): Promise<void> {

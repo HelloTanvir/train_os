@@ -1,9 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { AvoidLift } from '@/components/library/avoid-lift'
 import { ExerciseDetailBody } from '@/components/library/exercise-detail'
+import { LiftNote } from '@/components/session/lift-note'
 import { requireUser } from '@/lib/auth/guards'
 import { findExerciseDetail } from '@/lib/db/exercises'
+import { getLiftPreference } from '@/lib/db/lift-preferences'
 
 export async function generateMetadata({
   params,
@@ -22,12 +25,13 @@ export default async function ExercisePage({
   params: Promise<{ slug: string }>
   searchParams: Promise<{ from?: string | string[] }>
 }) {
-  await requireUser()
+  const user = await requireUser()
 
   const { slug } = await params
   const fromToday = (await searchParams).from === 'today'
   const exercise = await findExerciseDetail(slug)
   if (!exercise) notFound()
+  const { note, isAvoided } = await getLiftPreference(user.id, exercise.id)
 
   return (
     <>
@@ -39,7 +43,13 @@ export default async function ExercisePage({
       </div>
 
       <div className="mt-4">
+        <LiftNote exerciseId={exercise.id} name={exercise.name} userId={user.id} saved={note} />
         <ExerciseDetailBody exercise={exercise} />
+        {exercise.isProgrammable && (
+          <div className="mt-6">
+            <AvoidLift exerciseId={exercise.id} name={exercise.name} isAvoided={isAvoided} />
+          </div>
+        )}
       </div>
     </>
   )

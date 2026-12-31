@@ -9,6 +9,7 @@ import { constraintsSchema } from '@/lib/program/constraints'
 import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
 import { parseProgramReport, type ProgramReport } from '@/lib/validation/program-report'
 import { db } from './client'
+import { getAvoidedIds } from './lift-preferences'
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -143,10 +144,10 @@ const PROGRAM_INCLUDE = {
 } as const
 
 export async function getActiveProgram(userId: string): Promise<StoredProgram | null> {
-  const row = await db().program.findFirst({
-    where: { userId, status: 'ACTIVE' },
-    include: PROGRAM_INCLUDE,
-  })
+  const [row, excludedExerciseIds] = await Promise.all([
+    db().program.findFirst({ where: { userId, status: 'ACTIVE' }, include: PROGRAM_INCLUDE }),
+    getAvoidedIds(userId),
+  ])
 
   if (!row) return null
 
@@ -160,7 +161,9 @@ export async function getActiveProgram(userId: string): Promise<StoredProgram | 
     createdAt: row.createdAt,
     // The stored snapshot is application-written JSON, but it is still JSON in a column and
     // an older program may predate a schema change, so it is parsed rather than cast.
-    constraints: constraintsSchema.parse(row.generatedFromConfig),
+    // The lifts to leave out are the exception: every use of them here is for the next choice, so
+    // they are what the user says now and not what they said when the block was built.
+    constraints: { ...constraintsSchema.parse(row.generatedFromConfig), excludedExerciseIds },
     report: parseProgramReport(row.generationReport),
     days: row.days.map((day) => ({
       id: day.id,
@@ -208,8 +211,9 @@ export async function getPreviousBlock(
 }
 
 /**
- * Anchors from earlier in the lineage that no longer are one. Joint pain is the only change that
- * replaces an anchor inside a block, so each of these hurt or was suspected of it.
+ * Anchors from earlier in the lineage that no longer are one. Only joint pain and the user asking
+ * never to be given a lift replace an anchor inside a block, so any the block was not told to leave
+ * out hurt or was suspected of it.
  *
  * One the user cleared after it was replaced is left out: they have said it is fine since.
  */
@@ -218,11 +222,19 @@ async function getReplacedAnchors(
   rootProgramId: string,
   anchorIds: readonly string[],
 ): Promise<string[]> {
+  const lineage = { userId, OR: [{ id: rootProgramId }, { rootProgramId }] }
+  const versions = await db().program.findMany({
+    where: lineage,
+    select: { generatedFromConfig: true },
+  })
+  const unwantedIds = versions.flatMap(
+    (version) => constraintsSchema.parse(version.generatedFromConfig).excludedExerciseIds,
+  )
   const slots = await db().programSlot.findMany({
     where: {
       role: 'ANCHOR',
-      exerciseId: { notIn: [...anchorIds] },
-      programDay: { program: { userId, OR: [{ id: rootProgramId }, { rootProgramId }] } },
+      exerciseId: { notIn: [...anchorIds, ...unwantedIds] },
+      programDay: { program: lineage },
     },
     select: {
       exerciseId: true,
