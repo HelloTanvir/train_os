@@ -27,6 +27,8 @@ export type StartOutcome =
   | { status: 'failed' }
   /** Another workout is already open, and there can only be one. */
   | { status: 'blocked'; openSessionId: string }
+  /** Cancelled, deleted, or its plan was, on another device. */
+  | { status: 'gone' }
 
 /**
  * Tells the server about a workout started on this phone.
@@ -42,6 +44,10 @@ export async function sendStart({
   if (!start) return { status: 'sent' }
   try {
     const opened = await startSessionAction({ sessionId, ...start, endedAt: finish?.endedAt })
+    if (opened.sessionId === null) {
+      await forgetWaiting(sessionId, 'start')
+      return { status: 'gone' }
+    }
     if (opened.sessionId !== sessionId) {
       return { status: 'blocked', openSessionId: opened.sessionId }
     }
@@ -53,7 +59,7 @@ export async function sendStart({
 }
 
 /** `pending` when something was logged or undone while this was sending. */
-export type SetsOutcome = 'synced' | 'pending' | 'failed' | 'blocked'
+export type SetsOutcome = 'synced' | 'pending' | 'failed' | 'blocked' | 'gone'
 
 const sendingSets = new Map<string, Promise<SetsOutcome>>()
 
@@ -75,12 +81,14 @@ export function sendSets(sessionId: string): Promise<SetsOutcome> {
         }
 
         const result = await deleteSetAction(sessionId, entry.clientId)
+        if (result.gone) return 'gone'
         if (result.error) return 'failed'
         await removeQueued(sessionId, [entry])
       }
 
       if (sets.length > 0) {
         const result = await syncSetsAction({ sessionId, sets })
+        if (result.gone) return 'gone'
         if (result.error) return 'failed'
         await removeQueued(sessionId, sets)
       }
@@ -116,7 +124,8 @@ export function sendFinish(
       let sets = await sendSets(sessionId)
       // It may have been a send already under way, from before the last set or the finish.
       if (sets === 'pending' || sets === 'blocked') sets = await sendSets(sessionId)
-      if (sets !== 'synced') return { status: 'failed' }
+      // The finish gets the same answer, and with it the reason to show.
+      if (sets !== 'synced' && sets !== 'gone') return { status: 'failed' }
 
       const { error } = await finishSessionAction(sessionId, feedback, endedAt)
       if (error) {

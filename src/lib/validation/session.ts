@@ -23,6 +23,11 @@ export const setLogInputSchema = z.object({
 
 export type SetLogInput = z.infer<typeof setLogInputSchema>
 
+/** What can be corrected about a set once its workout is finished. */
+export const setCorrectionSchema = setLogInputSchema.pick({ weight: true, reps: true, rir: true })
+
+export type SetCorrection = z.infer<typeof setCorrectionSchema>
+
 export const setLogBatchSchema = z.object({
   sessionId: z.string().min(1),
   sets: z.array(setLogInputSchema).min(1).max(200),

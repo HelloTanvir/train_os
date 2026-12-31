@@ -93,6 +93,23 @@ export function isWeekStarted(input: ScheduleInput, weekIndex: number): boolean 
   return [...input.completed, ...input.skipped].some((entry) => entry.weekIndex === weekIndex)
 }
 
+/**
+ * Whether the block has gone past a workout: something after it has been trained or dropped.
+ *
+ * Deleting a workout that is behind the user must not bring its day back. The next session is the
+ * first unfinished one, so a week-two day would be offered in the middle of week five.
+ */
+export function hasMovedPast(
+  workout: DayOccurrence,
+  { completed, skipped }: Pick<ScheduleInput, 'completed' | 'skipped'>,
+): boolean {
+  return [...completed, ...skipped].some(
+    (entry) =>
+      entry.weekIndex > workout.weekIndex ||
+      (entry.weekIndex === workout.weekIndex && entry.dayIndex > workout.dayIndex),
+  )
+}
+
 function occurrenceKeys(occurrences: readonly DayOccurrence[]): string[] {
   return occurrences.map((entry) => `${entry.dayIndex}:${entry.weekIndex}`)
 }

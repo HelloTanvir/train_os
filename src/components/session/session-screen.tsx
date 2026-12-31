@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
+import { CancelWorkout } from '@/components/session/cancel-workout'
 import { ExerciseSheet } from '@/components/session/exercise-sheet'
 import { FinishSheet } from '@/components/session/finish-sheet'
 import { LoadGuide } from '@/components/session/load-guide'
@@ -119,10 +120,16 @@ export function SessionScreen({
   const onSessionChange = useCallback(
     (row: Record<string, unknown>) => {
       if (row['status'] === 'IN_PROGRESS') refresh()
+      if (row['status'] === 'ABANDONED') router.replace('/today')
     },
-    [refresh],
+    [refresh, router],
   )
   useRealtimeRows({ table: 'Session', filter: `id=eq.${sessionId}`, onChange: onSessionChange })
+
+  // The same, heard from the server's answer to a set.
+  useEffect(() => {
+    if (syncState === 'gone') router.replace('/today')
+  }, [router, syncState])
 
   const [rest, setRest] = useState<RestState | null>(null)
   const [refusals, setRefusals] = useState<Record<string, string>>({})
@@ -322,6 +329,9 @@ export function SessionScreen({
         >
           Finish workout
         </Button>
+        <div className="mt-2.5">
+          <CancelWorkout sessionId={sessionId} setsDone={stats.completed} />
+        </div>
       </div>
 
       <RestTimer key={restId} rest={rest} onDismiss={() => setRest(null)} />
@@ -424,6 +434,7 @@ function SyncBadge({ state }: { state: SyncState }) {
     offline: 'Offline · saved on this phone',
     unstored: 'Not saved · keep this open',
     blocked: 'Saved on this phone',
+    gone: 'Removed',
   }
   const tone = {
     synced: 'text-faint',
@@ -431,6 +442,7 @@ function SyncBadge({ state }: { state: SyncState }) {
     offline: 'text-warn',
     unstored: 'text-warn',
     blocked: 'text-warn',
+    gone: 'text-warn',
   }
 
   return (

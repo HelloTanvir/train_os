@@ -1,20 +1,22 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
 import { getActiveProgram } from '@/lib/db/programs'
 import { getProgramProgress } from '@/lib/db/sessions'
 import {
-  abandonSession,
+  cancelSession,
+  deleteAllTraining,
   deleteSet,
   finishSession,
   recordSets,
   skipDay,
   startSession,
+  WorkoutGoneError,
 } from '@/lib/db/sessions-write'
+import { correctSet, deleteWorkout } from '@/lib/db/past-workouts'
 import { replacedLifts } from '@/lib/program/adjust'
 import { autoregulate } from '@/lib/program/autoregulation'
 import { isWeekStarted, scheduleFor, trainingWeek } from '@/lib/program/schedule'
@@ -23,9 +25,11 @@ import { BUDGETED_MUSCLES } from '@/lib/validation/domain'
 import {
   sessionFeedbackSchema,
   sessionStartSchema,
+  setCorrectionSchema,
   setLogBatchSchema,
   type SessionFeedbackInput,
   type SessionStartInput,
+  type SetCorrection,
   type SetLogInput,
 } from '@/lib/validation/session'
 import { findJointPainSwap, swapPainfulLifts } from './joint-pain-swap'
@@ -36,19 +40,36 @@ export interface SessionActionResult {
 
 const OK: SessionActionResult = { error: null }
 
+export interface SetsActionResult extends SessionActionResult {
+  /** The workout was cancelled or deleted, so there is no use in sending this again. */
+  gone?: boolean
+}
+
+const GONE: SetsActionResult = { error: 'That workout was removed.', gone: true }
+
 function refresh(): void {
   revalidatePath('/today')
   revalidatePath('/program')
-  revalidatePath('/insights')
+  revalidatePath('/insights', 'layout')
 }
 
-/** Resolves with another session's id when that one is already open. */
-export async function startSessionAction(input: SessionStartInput): Promise<{ sessionId: string }> {
+/**
+ * Resolves with another session's id when that one is already open, and with null when the workout
+ * or its plan has been removed.
+ */
+export async function startSessionAction(
+  input: SessionStartInput,
+): Promise<{ sessionId: string | null }> {
   const user = await requireUser()
   const { programDayId, weekIndex, ...phone } = sessionStartSchema.parse(input)
   // startSession verifies the day belongs to this user and that the week is inside the
   // block, so the raw client arguments are never trusted past this line.
-  return { sessionId: await startSession(user.id, programDayId, weekIndex, phone) }
+  try {
+    return { sessionId: await startSession(user.id, programDayId, weekIndex, phone) }
+  } catch (error) {
+    if (error instanceof WorkoutGoneError) return { sessionId: null }
+    throw error
+  }
 }
 
 /**
@@ -61,7 +82,7 @@ export async function startSessionAction(input: SessionStartInput): Promise<{ se
 export async function syncSetsAction(payload: {
   sessionId: string
   sets: SetLogInput[]
-}): Promise<SessionActionResult> {
+}): Promise<SetsActionResult> {
   const user = await requireUser()
   const parsed = setLogBatchSchema.safeParse(payload)
   if (!parsed.success) return { error: 'Those sets do not look right.' }
@@ -69,7 +90,8 @@ export async function syncSetsAction(payload: {
   try {
     await recordSets(user.id, parsed.data.sessionId, parsed.data.sets)
     return OK
-  } catch {
+  } catch (error) {
+    if (error instanceof WorkoutGoneError) return GONE
     // The client keeps the queue and tries again; there is nothing useful to show mid-set.
     return { error: 'Could not save those sets yet.' }
   }
@@ -78,17 +100,55 @@ export async function syncSetsAction(payload: {
 export async function deleteSetAction(
   sessionId: string,
   clientId: string,
+): Promise<SetsActionResult> {
+  const user = await requireUser()
+  try {
+    await deleteSet(user.id, sessionId, clientId)
+    return OK
+  } catch (error) {
+    if (error instanceof WorkoutGoneError) return GONE
+    throw error
+  }
+}
+
+/** Drops an open workout. One the server never heard of counts as dropped. */
+export async function cancelSessionAction(sessionId: string): Promise<SessionActionResult> {
+  const user = await requireUser()
+  const cancelled = await cancelSession(user.id, z.string().min(1).parse(sessionId))
+  refresh()
+  return cancelled ? OK : { error: 'You already finished this workout on another device.' }
+}
+
+/** Changes one set of a finished workout, or deletes it when there are no numbers. */
+export async function correctSetAction(
+  sessionId: string,
+  clientId: string,
+  correction: SetCorrection | null,
 ): Promise<SessionActionResult> {
   const user = await requireUser()
-  await deleteSet(user.id, sessionId, clientId)
+  const parsed = setCorrectionSchema.nullable().safeParse(correction)
+  if (!parsed.success) return { error: 'Those numbers are outside what Ledger takes.' }
+
+  if (!(await correctSet(user.id, { sessionId, clientId }, parsed.data))) {
+    return { error: 'That set is no longer here.' }
+  }
+  refresh()
   return OK
 }
 
-export async function abandonSessionAction(sessionId: string): Promise<void> {
+export async function deleteWorkoutAction(sessionId: string): Promise<void> {
   const user = await requireUser()
-  await abandonSession(user.id, sessionId)
+  await deleteWorkout(user.id, z.string().min(1).parse(sessionId))
   refresh()
-  redirect('/today')
+  revalidatePath('/settings')
+}
+
+/** Deletes every plan and workout. The account, its settings and imported history stay. */
+export async function startOverAction(): Promise<void> {
+  const user = await requireUser()
+  await deleteAllTraining(user.id)
+  refresh()
+  revalidatePath('/settings')
 }
 
 /**
@@ -115,7 +175,7 @@ export async function finishSessionAction(
   if (!ended.success) return { error: 'That finish time does not look right.' }
 
   const session = await db().session.findFirst({
-    where: { id: sessionId, userId: user.id },
+    where: { id: sessionId, userId: user.id, status: { not: 'ABANDONED' } },
     select: {
       weekIndex: true,
       setLogs: { select: { programSlotId: true, exerciseId: true } },
@@ -134,7 +194,7 @@ export async function finishSessionAction(
       },
     },
   })
-  if (!session) return { error: 'That session does not belong to you.' }
+  if (!session) return { error: 'It was removed on another device.' }
 
   const exerciseIds = session.programDay.slots.map((slot) => slot.exercise.id)
   const painfulIds = parsed.data.painfulExerciseIds ?? []

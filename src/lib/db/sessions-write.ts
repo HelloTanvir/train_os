@@ -1,9 +1,16 @@
 import 'server-only'
 import { isUniqueViolation } from './errors'
 import type { SessionFeedbackInput, SessionStartInput, SetLogInput } from '@/lib/validation/session'
+import type { Prisma } from '@/generated/prisma/client'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { db } from './client'
 import { programLineage } from './sessions'
+
+/**
+ * The workout was cancelled or deleted, or its whole plan was. A phone that was out of signal at
+ * the time may still be holding part of it, and sending that again will never work.
+ */
+export class WorkoutGoneError extends Error {}
 
 /**
  * Opens a session, or hands back the one already open.
@@ -22,6 +29,9 @@ import { programLineage } from './sessions'
  * A phone names the session itself, because it may have started with no signal. The same start
  * sent twice finds its own row, and one that already ended is created COMPLETED: it is history by
  * the time it arrives, so it neither needs the one open place nor waits for it.
+ *
+ * A phone also keeps one id per planned day, so a workout started again after it was cancelled can
+ * arrive under the cancelled one's id. The start time tells that from the old start sent late.
  */
 export async function startSession(
   userId: string,
@@ -33,7 +43,7 @@ export async function startSession(
     where: { id: programDayId, program: { userId } },
     select: { program: { select: { weeks: true } } },
   })
-  if (!day) throw new Error('That day does not belong to you.')
+  if (!day) throw new WorkoutGoneError('That day does not belong to you.')
 
   if (!Number.isInteger(weekIndex) || weekIndex < 1 || weekIndex > day.program.weeks) {
     throw new Error('That week is not part of this block.')
@@ -43,6 +53,17 @@ export async function startSession(
     const own = phone && (await findSession({ id: phone.sessionId, userId }))
     if (own) return own.id
     return phone?.endedAt ? undefined : (await findSession({ userId, status: 'IN_PROGRESS' }))?.id
+  }
+
+  if (phone) {
+    const discarded = await db().session.findFirst({
+      where: { id: phone.sessionId, userId, status: 'ABANDONED' },
+      select: { id: true, endedAt: true },
+    })
+    if (discarded?.endedAt && phone.startedAt <= discarded.endedAt) {
+      throw new WorkoutGoneError('That workout was removed.')
+    }
+    if (discarded) await db().session.deleteMany({ where: { id: discarded.id } })
   }
 
   const existing = await findExisting()
@@ -87,13 +108,13 @@ function endTime(startedAt: Date, endedAt: Date): Date {
   return new Date(Math.max(startedAt.getTime(), Math.min(endedAt.getTime(), Date.now())))
 }
 
-/** Confirms the session belongs to this user before anything is written into it. */
+/** Confirms the session is this user's, and still there, before anything is written into it. */
 async function assertOwnedSession(userId: string, sessionId: string): Promise<void> {
   const session = await db().session.findFirst({
-    where: { id: sessionId, userId },
+    where: { id: sessionId, userId, status: { not: 'ABANDONED' } },
     select: { id: true },
   })
-  if (!session) throw new Error('That session does not belong to you.')
+  if (!session) throw new WorkoutGoneError('That session does not belong to you.')
 }
 
 /**
@@ -193,7 +214,7 @@ export async function finishSession(
   endedAt: Date = new Date(),
 ): Promise<void> {
   const session = await db().session.findFirst({
-    where: { id: sessionId, userId },
+    where: { id: sessionId, userId, status: { not: 'ABANDONED' } },
     select: {
       startedAt: true,
       programDayId: true,
@@ -261,12 +282,43 @@ export async function finishSession(
   })
 }
 
-export async function abandonSession(userId: string, sessionId: string): Promise<void> {
-  await assertOwnedSession(userId, sessionId)
-  await db().session.update({
-    where: { id: sessionId },
+/**
+ * Drops a workout that is still open. Returns false when it has been finished since, which is not
+ * the user's to lose by tapping Cancel on another device.
+ */
+export async function cancelSession(userId: string, sessionId: string): Promise<boolean> {
+  return db().$transaction(async (tx) => {
+    if (await discardSession(tx, { id: sessionId, userId, status: 'IN_PROGRESS' })) return true
+    return (await tx.session.count({ where: { id: sessionId, userId, status: 'COMPLETED' } })) === 0
+  })
+}
+
+/**
+ * Empties a session and leaves its row behind as ABANDONED, which nothing reads as training.
+ *
+ * The row stays because a phone may still be holding the start, a set or the finish. Without it
+ * the late start would create the workout again.
+ */
+export async function discardSession(
+  tx: Prisma.TransactionClient,
+  where: { id: string; userId: string; status: 'IN_PROGRESS' | 'COMPLETED' },
+): Promise<boolean> {
+  const { count } = await tx.session.updateMany({
+    where,
     data: { status: 'ABANDONED', endedAt: new Date() },
   })
+  if (count === 0) return false
+  await tx.setLog.deleteMany({ where: { sessionId: where.id } })
+  await tx.sessionFeedback.deleteMany({ where: { sessionId: where.id } })
+  return true
+}
+
+/**
+ * Deletes every plan the user has had, and with them every workout, set, answer, dropped day and
+ * lift that hurt: all of it hangs off a program. The account and imported history do not.
+ */
+export async function deleteAllTraining(userId: string): Promise<void> {
+  await db().program.deleteMany({ where: { userId } })
 }
 
 /**

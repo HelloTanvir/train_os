@@ -945,3 +945,29 @@ the page asks for `#still`, which stops the same file at the hard end of the rep
 
 Accepted for now: the figures are simplified and were drawn from the written steps, not checked by a
 coach. Imported photos and uploads are not saved for offline use; with no signal they are left out.
+
+### 2026-12-31 — Undoing things: cancel, correct, delete, start over
+
+A workout opened by mistake could only be finished, which counted it as done. A wrong weight could
+not be corrected once the workout was saved, and it steers the next suggestion. Nothing cleared test
+data.
+
+**Cancelling and deleting leave the `Session` row behind, empty and ABANDONED.** The phone names
+sessions and may still be holding a start, a set or a finish for one. With the row gone, a start sent
+late would create the workout again. Nothing reads an ABANDONED row as training. A phone reuses its
+id for a planned day, so a start later than the cancellation is a new workout and replaces the row.
+
+**The server can now answer "gone"** to a start or a set: the workout was removed, or its plan was.
+The phone stops sending it. Before, it would have retried every eight seconds for ever, with Today
+stuck on "Workout finished".
+
+**Deleting a finished workout** also deletes the set changes it caused, unless the workout they were
+for is done: by then they explain what that one asked for. If the block has gone past it, its day is
+recorded as dropped, because the schedule offers the first unfinished day and would go back weeks.
+A plan rebuilt around a painful lift stays, since plans are frozen.
+
+**Start over deletes the user's programs,** and everything else hangs off them. The account, its
+settings and imported history stay.
+
+Correcting and deleting need signal. Cancelling with no signal works only for a workout the server
+has not heard of; any other would come back.
