@@ -8,6 +8,7 @@ import { Card } from '@/components/ledger/card'
 import { CancelWorkout } from '@/components/session/cancel-workout'
 import { ExerciseSheet } from '@/components/session/exercise-sheet'
 import { FinishSheet } from '@/components/session/finish-sheet'
+import { LiftNote } from '@/components/session/lift-note'
 import { LoadGuide } from '@/components/session/load-guide'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
 import { SetEntry } from '@/components/session/set-entry'
@@ -281,6 +282,14 @@ export function SessionScreen({
                   onPick={(exerciseId) => swap(slot.slotId, exerciseId)}
                 />
               </div>
+
+              <LiftNote
+                key={slot.exerciseId}
+                exerciseId={slot.exerciseId}
+                name={slot.name}
+                userId={userId}
+                saved={slot.note}
+              />
 
               {slot.progression ? (
                 <p

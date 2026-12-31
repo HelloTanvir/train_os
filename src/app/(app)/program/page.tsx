@@ -10,6 +10,7 @@ import { WeekView } from '@/components/program/week-view'
 import { WhyThisPlan } from '@/components/program/why-this-plan'
 import { requireUser } from '@/lib/auth/guards'
 import { listBlocks } from '@/lib/db/block-review'
+import { getAvoidedIds } from '@/lib/db/lift-preferences'
 import { getActiveProgram, getMuscleBudgets, getProgrammableCatalogue } from '@/lib/db/programs'
 import { formatDate } from '@/lib/format'
 import { nextScheduledSession, scheduleFor, trainingWeek } from '@/lib/program/schedule'
@@ -23,7 +24,11 @@ export default async function ProgramPage() {
   const program = await getActiveProgram(user.id)
 
   if (!program) {
-    const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
+    const [catalogue, budgets, excludedExerciseIds] = await Promise.all([
+      getProgrammableCatalogue(),
+      getMuscleBudgets(),
+      getAvoidedIds(user.id),
+    ])
 
     return (
       <>
@@ -37,7 +42,11 @@ export default async function ProgramPage() {
             Five questions. The answers already picked suit most people, so change only what is
             wrong.
           </p>
-          <ConstraintsForm catalogue={catalogue} budgets={budgets} initial={DEFAULT_CONSTRAINTS} />
+          <ConstraintsForm
+            catalogue={catalogue}
+            budgets={budgets}
+            initial={{ ...DEFAULT_CONSTRAINTS, excludedExerciseIds }}
+          />
         </div>
       </>
     )

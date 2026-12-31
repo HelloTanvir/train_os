@@ -48,7 +48,7 @@ export function AuthScreen({ mode, notice }: AuthScreenProps) {
   const message = state.error ?? googleState.error ?? notice ?? null
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[420px] flex-col justify-center px-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[420px] flex-col justify-center px-6">
       <p className="text-signal mt-13 mb-auto text-[11px] font-extrabold tracking-[0.3em] uppercase">
         Ledger
       </p>
@@ -112,12 +112,21 @@ export function AuthScreen({ mode, notice }: AuthScreenProps) {
         </Button>
       </form>
 
+      {!isSignUp && (
+        <details className="text-dim mt-5 text-center text-[12.5px] leading-[1.55]">
+          <summary className="cursor-pointer py-1.5">Forgot your password?</summary>
+          Whoever runs this Ledger can set a new one. On your own computer, that is{' '}
+          <code className="text-bone font-mono text-[11.5px]">deploy/ledger.sh password</code> in
+          the folder Ledger is installed from. Your workouts stay.
+        </details>
+      )}
+
       <p className="text-dim mt-auto py-6 text-center text-[12.5px]">
         {copy.swapPrompt}{' '}
         <Link href={copy.swapHref} className="text-signal font-bold">
           {copy.swapAction}
         </Link>
       </p>
-    </div>
+    </main>
   )
 }

@@ -92,6 +92,23 @@ model PainfulLift {
   @@index([exerciseId])
 }
 
+/// What one user has told Ledger about one lift. It is about the person and not a plan, so it
+/// outlives every program and starting over.
+model LiftPreference {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  /// Never to be chosen for a plan or a swap. A lift that hurts is `PainfulLift`, which expires.
+  isAvoided Boolean @default(false)
+  /// Seat height, grip, whatever the user wants to see beside the lift.
+  note      String?
+
+  @@id([userId, exerciseId])
+  @@index([exerciseId])
+}
+
 model BodyMetric {
   id     String @id @default(uuid())
   userId String

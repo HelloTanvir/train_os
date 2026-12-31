@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ConstraintsForm } from '@/components/program/constraints-form'
 import { requireUser } from '@/lib/auth/guards'
 import { getBlockToReplace } from '@/lib/db/carried-sets'
+import { getAvoidedIds } from '@/lib/db/lift-preferences'
 import { getActiveProgram, getMuscleBudgets, getProgrammableCatalogue } from '@/lib/db/programs'
 import { DEFAULT_CONSTRAINTS } from '@/lib/program/defaults'
 
@@ -14,10 +15,11 @@ export const metadata: Metadata = { title: 'Rebuild · Ledger' }
  */
 export default async function RebuildPage() {
   const user = await requireUser()
-  const [program, catalogue, budgets] = await Promise.all([
+  const [program, catalogue, budgets, excludedExerciseIds] = await Promise.all([
     getActiveProgram(user.id),
     getProgrammableCatalogue(),
     getMuscleBudgets(),
+    getAvoidedIds(user.id),
   ])
 
   const replacing = program && {
@@ -43,7 +45,7 @@ export default async function RebuildPage() {
         <ConstraintsForm
           catalogue={catalogue}
           budgets={budgets}
-          initial={program?.constraints ?? DEFAULT_CONSTRAINTS}
+          initial={program?.constraints ?? { ...DEFAULT_CONSTRAINTS, excludedExerciseIds }}
           {...(replacing && { replacing })}
         />
       </div>

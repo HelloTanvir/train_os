@@ -5,6 +5,7 @@ import { SessionScreen } from '@/components/session/session-screen'
 import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
 import { CATALOGUE_SELECT } from '@/lib/db/programs'
+import { getAvoidedIds } from '@/lib/db/lift-preferences'
 import { getVolumeAdjustments } from '@/lib/db/sessions'
 import type { JointPainPlan, LiftSwap } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
@@ -98,9 +99,10 @@ export default async function SessionPage({
   const { dayIndex, program } = session.programDay
   const rootProgramId = program.rootProgramId ?? program.id
   const position = { dayIndex, weekIndex: session.weekIndex }
-  const [adjustments, jointPainSwap, logged] = await Promise.all([
+  const [adjustments, jointPainSwap, excludedExerciseIds, logged] = await Promise.all([
     getVolumeAdjustments(user.id, rootProgramId, position),
     findJointPainSwap(user.id, { rootProgramId, ...position, exerciseIds }),
+    getAvoidedIds(user.id),
     db().setLog.findMany({
       where: { sessionId: session.id },
       orderBy: { setNumber: 'asc' },
@@ -116,7 +118,10 @@ export default async function SessionPage({
     }),
   ])
   const week = effectiveDay(session.programDay, session.weekIndex, adjustments)
-  const constraints = constraintsSchema.parse(program.generatedFromConfig)
+  const constraints = {
+    ...constraintsSchema.parse(program.generatedFromConfig),
+    excludedExerciseIds,
+  }
   const slots = await getSessionSlots(user, {
     slots: week.slots,
     weekIndex: session.weekIndex,

@@ -98,6 +98,8 @@ export interface ExerciseDetail {
   equipment: Equipment
   movementPattern: MovementPattern | null
   isUnilateral: boolean
+  /** Whether a plan can hold it at all. */
+  isProgrammable: boolean
   guide: { depth: GuideDepth; content: ExerciseGuideContent } | null
   media: ExerciseMediaView[]
 }
@@ -114,6 +116,7 @@ export async function findExerciseDetail(slug: string): Promise<ExerciseDetail |
       equipment: true,
       movementPattern: true,
       isUnilateral: true,
+      isProgrammable: true,
       guide: { select: { depth: true, steps: true, cues: true, commonMistakes: true } },
       media: {
         orderBy: { order: 'asc' },

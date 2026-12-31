@@ -19,6 +19,7 @@ import {
   setCurrentWeek,
   type ProgramPayload,
 } from '@/lib/db/programs-write'
+import { getAvoidedIds } from '@/lib/db/lift-preferences'
 import { getProgramProgress } from '@/lib/db/sessions'
 import type { Split } from '@/lib/validation/domain'
 import type { ProgramReport } from '@/lib/validation/program-report'
@@ -104,10 +105,11 @@ export async function generateProgramAction(
     return { error: parsed.error.issues[0]?.message ?? 'Those constraints do not add up.' }
   }
 
-  const [active, catalogue, budgets] = await Promise.all([
+  const [active, catalogue, budgets, avoidedIds] = await Promise.all([
     getActiveProgram(user.id),
     getProgrammableCatalogue(),
     getMuscleBudgets(),
+    getAvoidedIds(user.id),
   ])
   if (catalogue.length === 0) {
     return { error: 'The exercise library is empty. An admin needs to publish something first.' }
@@ -117,6 +119,12 @@ export async function generateProgramAction(
     refreshProgramViews()
     return {
       error: 'Your block has changed since this page opened. Go back to Program to see it.',
+    }
+  }
+
+  if (parsed.data.excludedExerciseIds.join() !== avoidedIds.join()) {
+    return {
+      error: 'The lifts you never want have changed. Reload this page to see the new plan.',
     }
   }
 

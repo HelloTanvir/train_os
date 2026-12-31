@@ -47,6 +47,9 @@ export const sessionStartSchema = z.object({
 
 export type SessionStartInput = z.infer<typeof sessionStartSchema>
 
+/** Seat height, grip: what to see beside a lift. Empty takes the note away. */
+export const liftNoteSchema = z.string().trim().max(300)
+
 /** §7.9's four taps. Each is 0, 1 or 2 and the database enforces it too. */
 export const sessionFeedbackSchema = z
   .object({
