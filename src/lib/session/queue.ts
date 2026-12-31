@@ -1,4 +1,4 @@
-import { del, get, set } from 'idb-keyval'
+import { del, get, set, update } from 'idb-keyval'
 import { setLogInputSchema, type SetLogInput } from '@/lib/validation/session'
 import { z } from 'zod'
 
@@ -16,6 +16,7 @@ import { z } from 'zod'
  */
 const queueKey = (sessionId: string) => `ledger:queue:${sessionId}`
 const draftKey = (sessionId: string) => `ledger:draft:${sessionId}`
+const extrasKey = (sessionId: string) => `ledger:extras:${sessionId}`
 
 /**
  * Every mutation of the queue is a read, a change and a write, and IndexedDB round trips take
@@ -179,6 +180,8 @@ export const sessionDraftSchema = z.object({
       slotId: z.string(),
       /** The lift picked for today. Missing when none was, and in drafts from before swaps. */
       exerciseId: z.string().optional(),
+      /** Sets the user asked for on top of the plan. */
+      extraSets: z.number().int().optional(),
       sets: z.array(
         z.object({
           clientId: z.string(),
@@ -219,11 +222,28 @@ export async function writeDraft(draft: SessionDraft): Promise<void> {
   }
 }
 
+/** Lifts added to a session on this phone, by id, whether or not any of their sets are logged. */
+export async function readExtraLifts(sessionId: string): Promise<string[]> {
+  return (await readRaw(extrasKey(sessionId), z.array(z.string())).catch(() => null)) ?? []
+}
+
+export async function addExtraLift(sessionId: string, exerciseId: string): Promise<void> {
+  await update<string[]>(extrasKey(sessionId), (ids) => [
+    ...new Set([...(ids ?? []), exerciseId]),
+  ]).catch(() => undefined)
+}
+
+export async function removeExtraLift(sessionId: string, exerciseId: string): Promise<void> {
+  await update<string[]>(extrasKey(sessionId), (ids) =>
+    (ids ?? []).filter((id) => id !== exerciseId),
+  ).catch(() => undefined)
+}
+
 export async function clearSession(sessionId: string): Promise<void> {
   unstored.delete(sessionId)
   unstoredDrafts.delete(sessionId)
   try {
-    await Promise.all([del(queueKey(sessionId)), del(draftKey(sessionId))])
+    await Promise.all([queueKey, draftKey, extrasKey].map((key) => del(key(sessionId))))
   } catch {
     // Nothing to do about it, and nothing depends on it having worked.
   }

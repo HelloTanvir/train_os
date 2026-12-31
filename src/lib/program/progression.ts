@@ -128,7 +128,14 @@ export interface ProgressionInput {
  * increase most: a set that reaches the top of the range with reps to spare is a weight that is
  * too light, and the first set of four always has more in reserve than the last.
  */
-export function progressExercise(input: ProgressionInput): ProgressionVerdict {
+export function progressExercise(performed: ProgressionInput): ProgressionVerdict {
+  // Sets added on top of the prescription are a bonus. A tired or lighter one at the end must not
+  // hold back a load the asked-for sets have earned.
+  const { sets, prescribedSets } = performed
+  const input = {
+    ...performed,
+    sets: prescribedSets > 0 ? sets.slice(0, prescribedSets) : sets,
+  }
   const settled = settledSets(input)
   if (!settled) return judge(input)
 

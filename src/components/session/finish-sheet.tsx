@@ -85,6 +85,7 @@ export function FinishSheet({
   summary,
   muscles,
   slots,
+  extraLifts,
   jointPainPlans,
   weekIndex,
   totalWeeks,
@@ -99,6 +100,8 @@ export function FinishSheet({
   summary: string
   muscles: BudgetedMuscle[]
   slots: readonly FinishedSlot[]
+  /** Lifts done on top of the plan. */
+  extraLifts: readonly SessionLift[]
   /** What pain in each joint would do to them. Null when the block has no later session. */
   jointPainPlans: Record<JointAnswer, JointPainPlan<LiftSwapSummary>> | null
   weekIndex: number
@@ -113,10 +116,14 @@ export function FinishSheet({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
-  // The planned lifts, because one may be the reason for a swap, and whatever was done instead.
-  const standIns = slots.flatMap(({ alternatives, performedIds }) =>
-    alternatives.filter((lift) => performedIds.includes(lift.exerciseId)),
-  )
+  // The planned lifts, because one may be the reason for a swap, and whatever was done instead
+  // or on top.
+  const standIns = [
+    ...slots.flatMap(({ alternatives, performedIds }) =>
+      alternatives.filter((lift) => performedIds.includes(lift.exerciseId)),
+    ),
+    ...extraLifts,
+  ]
   const lifts = [...slots.map((slot) => slot.planned), ...standIns]
 
   const hurts = answers.jointPain === 2

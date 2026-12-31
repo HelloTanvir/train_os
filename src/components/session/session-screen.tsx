@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
+import { AddLiftSheet } from '@/components/session/add-lift-sheet'
 import { CancelWorkout } from '@/components/session/cancel-workout'
 import { ExerciseSheet } from '@/components/session/exercise-sheet'
 import { FinishSheet } from '@/components/session/finish-sheet'
@@ -14,6 +15,8 @@ import { RestTimer, type RestState } from '@/components/session/rest-timer'
 import { SetEntry } from '@/components/session/set-entry'
 import { SwapSheet } from '@/components/session/swap-sheet'
 import { useOfflineCopy } from '@/lib/offline/use-offline-copy'
+import { isExtraSlot, type LiftOption } from '@/lib/session/extra-lifts'
+import { useExtraLifts } from '@/lib/session/use-extra-lifts'
 import type { SessionSlotView } from '@/lib/session/session-slots'
 import {
   isFindingLoad,
@@ -48,7 +51,8 @@ export function SessionScreen({
   dayName,
   weekIndex,
   experience,
-  slots,
+  plannedSlots,
+  liftOptions,
   muscles,
   jointPainPlans,
   unit,
@@ -60,12 +64,20 @@ export function SessionScreen({
   weekIndex: number
   totalWeeks: number
   experience: Experience
-  slots: SessionSlotView[]
+  /** The day's slots, then any lift already added to it. */
+  plannedSlots: SessionSlotView[]
+  liftOptions: LiftOption[]
   muscles: BudgetedMuscle[]
   jointPainPlans: Record<JointAnswer, JointPainPlan<LiftSwapSummary>> | null
   unit: Unit
 }) {
   const router = useRouter()
+  const { slots, ready, addLift, removeLift } = useExtraLifts(
+    sessionId,
+    weekIndex,
+    plannedSlots,
+    liftOptions,
+  )
   const {
     log,
     knownClientIds,
@@ -75,9 +87,10 @@ export function SessionScreen({
     completeSet,
     undoSet,
     swapLift,
+    addSet,
     drain,
     stats,
-  } = useSessionLog(sessionId, slots)
+  } = useSessionLog(sessionId, slots, ready)
   // Sent first: until the server has the session, it can only show the plan for it.
   const beforeCopyRefresh = useCallback(async () => {
     await drain()
@@ -261,6 +274,9 @@ export function SessionScreen({
                   Take turns with {partner.slot.name}.
                 </p>
               )}
+              {isExtraSlot(slot.slotId) && (
+                <p className="text-dim mt-1 text-[11.5px] leading-[1.45]">Added for today</p>
+              )}
               {swapped && (
                 <p className="text-dim mt-1 text-[11.5px] leading-[1.45]">
                   Today only, instead of {planned.name}
@@ -269,18 +285,20 @@ export function SessionScreen({
 
               <div className="my-3 flex gap-2">
                 <ExerciseSheet guide={slot.guide} />
-                <SwapSheet
-                  current={slot}
-                  options={[planned, ...planned.alternatives].filter(
-                    (lift) =>
-                      lift.exerciseId === slot.exerciseId ||
-                      lift.exerciseId === planned.exerciseId ||
-                      !inUse.has(lift.exerciseId),
-                  )}
-                  plannedId={planned.exerciseId}
-                  unit={unit}
-                  onPick={(exerciseId) => swap(slot.slotId, exerciseId)}
-                />
+                {!isExtraSlot(slot.slotId) && (
+                  <SwapSheet
+                    current={slot}
+                    options={[planned, ...planned.alternatives].filter(
+                      (lift) =>
+                        lift.exerciseId === slot.exerciseId ||
+                        lift.exerciseId === planned.exerciseId ||
+                        !inUse.has(lift.exerciseId),
+                    )}
+                    plannedId={planned.exerciseId}
+                    unit={unit}
+                    onPick={(exerciseId) => swap(slot.slotId, exerciseId)}
+                  />
+                )}
               </div>
 
               <LiftNote
@@ -328,10 +346,38 @@ export function SessionScreen({
                   undoSet(slot.slotId, at)
                 }}
               />
+              {isExtraSlot(slot.slotId) && !sets.some((set) => set.done) && (
+                <Button
+                  variant="ghost"
+                  className="mt-2.5"
+                  onClick={() => {
+                    setOpenedId(null)
+                    removeLift(slot.exerciseId)
+                  }}
+                >
+                  Remove this lift
+                </Button>
+              )}
+              {index === -1 && (
+                <Button
+                  variant="ghost"
+                  className="mt-2.5"
+                  onClick={() => {
+                    setOpenedId(slot.slotId)
+                    addSet(slot.slotId)
+                  }}
+                >
+                  Add a set
+                </Button>
+              )}
             </Card>
           )
         })}
 
+        <AddLiftSheet
+          options={liftOptions.filter((option) => !inUse.has(option.id))}
+          onAdd={(option) => setOpenedId(addLift(option))}
+        />
         <Button
           variant={stats.completed === stats.totalSets ? 'primary' : 'ghost'}
           onClick={() => setFinishing(true)}
@@ -353,13 +399,18 @@ export function SessionScreen({
         dayName={dayName}
         summary={`${stats.completed} of ${stats.totalSets} sets · ${Math.round(stats.volume).toLocaleString()} ${unit.toLowerCase()} lifted`}
         muscles={muscles}
-        slots={today.map(({ planned, sets }) => ({
-          planned,
-          alternatives: planned.alternatives,
-          performedIds: sets
-            .filter((set) => set.done)
-            .map((set) => set.exerciseId ?? planned.exerciseId),
-        }))}
+        slots={today
+          .filter(({ slot }) => !isExtraSlot(slot.slotId))
+          .map(({ planned, sets }) => ({
+            planned,
+            alternatives: planned.alternatives,
+            performedIds: sets
+              .filter((set) => set.done)
+              .map((set) => set.exerciseId ?? planned.exerciseId),
+          }))}
+        extraLifts={today
+          .filter(({ slot, sets }) => isExtraSlot(slot.slotId) && sets.some((set) => set.done))
+          .map(({ slot }) => slot)}
         jointPainPlans={jointPainPlans}
         weekIndex={weekIndex}
         totalWeeks={totalWeeks}

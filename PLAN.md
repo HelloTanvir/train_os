@@ -992,3 +992,20 @@ nothing left that fits their equipment, the sets come off and the plan says so.
 **Changing the password asks for the current one and signs out other devices.** A forgotten one is
 still set with `deploy/ledger.sh password`, and the sign-in page now says so: a self-hosted Ledger
 sends no mail, so a reset link would never arrive.
+
+### 2026-12-31 — More than the plan asks for: extra sets and extra lifts
+
+**An extra set** goes on the planned slot, with the next set number. Progression judges only the sets
+that were asked for, in order. Otherwise a tired or lighter set at the end would hold back weight the
+asked-for ones had earned, and doing more would slow the user down. A set on top cannot make up for
+one that fell short either.
+
+**An extra lift** has no slot: `SetLog.programSlotId` is null, which the schema always allowed for.
+The plan stays as it was generated, and the lift is not offered again next week. It counts for volume,
+records and its own history like any other, and is judged as if three sets had been asked for.
+
+- The list of lifts comes with the session page, so one can be added with no signal. Its history and
+  guide are fetched when there is some.
+- The server learns of an added lift from its sets. Until one is logged only the phone knows, in
+  `ledger:extras:<session>`. One added by mistake can be removed until then.
+- Lifts that hurt lately and ones the user never wants are not in the list.

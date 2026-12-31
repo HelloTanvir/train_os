@@ -19,6 +19,7 @@ import {
 import { correctSet, deleteWorkout } from '@/lib/db/past-workouts'
 import { replacedLifts } from '@/lib/program/adjust'
 import { autoregulate } from '@/lib/program/autoregulation'
+import { DEFAULT_CONSTRAINTS } from '@/lib/program/defaults'
 import { isWeekStarted, scheduleFor, trainingWeek } from '@/lib/program/schedule'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { BUDGETED_MUSCLES } from '@/lib/validation/domain'
@@ -33,6 +34,7 @@ import {
   type SetLogInput,
 } from '@/lib/validation/session'
 import { findJointPainSwap, swapPainfulLifts } from './joint-pain-swap'
+import { getExtraSlot, type SessionSlotView } from './session-slots'
 
 export interface SessionActionResult {
   error: string | null
@@ -109,6 +111,21 @@ export async function deleteSetAction(
     if (error instanceof WorkoutGoneError) return GONE
     throw error
   }
+}
+
+/** A lift added to a workout, with its history. Null when it is no lift of ours. */
+export async function getExtraLiftAction(
+  exerciseId: string,
+  weekIndex: number,
+): Promise<SessionSlotView | null> {
+  const user = await requireUser()
+  const program = await getActiveProgram(user.id)
+  return getExtraSlot(
+    user,
+    z.string().min(1).parse(exerciseId),
+    z.int().min(1).parse(weekIndex),
+    program?.constraints ?? DEFAULT_CONSTRAINTS,
+  )
 }
 
 /** Drops an open workout. One the server never heard of counts as dropped. */
