@@ -10,7 +10,6 @@ import type { JointPainPlan, LiftSwap } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import { constraintsSchema } from '@/lib/program/constraints'
 import { effectiveDay } from '@/lib/program/effective'
-import { weekPrescription } from '@/lib/program/progression'
 import { findJointPainSwap } from '@/lib/session/joint-pain-swap'
 import { getSessionSlots } from '@/lib/session/session-slots'
 import {
@@ -144,7 +143,6 @@ export default async function SessionPage({
       dayName={session.programDay.name}
       weekIndex={session.weekIndex}
       totalWeeks={session.programDay.program.weeks}
-      rirLabel={weekPrescription(session.weekIndex, constraints.experience).label}
       experience={constraints.experience}
       slots={slots}
       muscles={muscles}

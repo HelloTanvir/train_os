@@ -137,7 +137,7 @@ export async function generateProgramAction(
   await saveProgram(user.id, payloadFrom(parsed.data, generated, 1))
 
   refreshProgramViews()
-  redirect('/program')
+  redirect('/today')
 }
 
 /**
@@ -209,7 +209,7 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
       notes: [
         {
           kind: 'REDISTRIBUTED',
-          text: `${rotated} accessory ${rotated === 1 ? 'lift' : 'lifts'} swapped. The anchors and their progression are untouched.`,
+          text: `${rotated} smaller ${rotated === 1 ? 'lift' : 'lifts'} swapped. The main lifts and their progress are untouched.`,
         },
         ...painNotes(painfulIds, after, catalogue),
         ...(trimmed.length > 0
@@ -240,12 +240,12 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
 export async function startDeloadAction(): Promise<ActionResult> {
   const user = await requireUser()
   const program = await getActiveProgram(user.id)
-  if (!program) return { error: 'There is no active block to deload.' }
+  if (!program) return { error: 'There is no active plan to change.' }
 
   const deloadWeek = program.weeks
   const progress = await getProgramProgress(user.id, program.rootProgramId)
   const week = trainingWeek(scheduleFor(program, progress))
-  if (week === deloadWeek) return { error: 'You are already on the deload week.' }
+  if (week === deloadWeek) return { error: 'You are already on the easy week.' }
 
   await setCurrentWeek(user.id, program.id, deloadWeek)
   refreshProgramViews()

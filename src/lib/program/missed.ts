@@ -52,9 +52,8 @@ export function adviseOnMissedSessions(input: {
   if (consecutiveMissed >= 3 && !isWeekStarted) {
     return {
       kind: 'RESTART_WEEK',
-      title: `${consecutiveMissed} sessions missed in a row`,
-      explanation:
-        'Your next session opens a new week, so there is nothing to tidy up. Start it from the first day and keep the order intact.',
+      title: `${consecutiveMissed} workouts missed in a row`,
+      explanation: 'Your next workout is the first of a new week. Just start it.',
       choices: ['SHIFT'],
       defaultChoice: 'SHIFT',
     }
@@ -63,9 +62,9 @@ export function adviseOnMissedSessions(input: {
   if (consecutiveMissed >= 3) {
     return {
       kind: 'RESTART_WEEK',
-      title: `${consecutiveMissed} sessions missed in a row`,
+      title: `${consecutiveMissed} workouts missed in a row`,
       explanation:
-        'Enough that the week no longer hangs together. Restarting it puts the days back in order rather than leaving you with three sessions crammed into two days.',
+        'You can carry on with the workout below, or leave the rest of this week and start the next one fresh. Do not squeeze the missed ones in.',
       choices: ['RESTART', 'SHIFT'],
       defaultChoice: 'RESTART',
     }
@@ -76,10 +75,10 @@ export function adviseOnMissedSessions(input: {
       kind: 'SINGLE',
       title:
         consecutiveMissed === 1
-          ? 'You missed a session'
-          : `You missed ${consecutiveMissed} sessions`,
+          ? 'You missed a workout'
+          : `You missed ${consecutiveMissed} workouts`,
       explanation:
-        'Nothing measurable is lost — strength holds well past a week. The cheapest fix is to shift the week forward and keep the order intact.',
+        'Nothing measurable is lost. Strength holds well past a week, so just carry on with the workout below.',
       choices: ['SHIFT', 'DROP', 'DO_TODAY'],
       defaultChoice: 'SHIFT',
     }

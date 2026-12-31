@@ -1,3 +1,4 @@
+import { humanise } from '@/lib/format'
 import { BUDGETED_MUSCLES, type BudgetedMuscle, type Split } from '@/lib/validation/domain'
 import {
   DEFAULT_MUSCLE_BUDGETS,
@@ -250,7 +251,7 @@ function priorityNotes(
     if (to > from) return `${name}: ${round(from)} to ${round(to)} weekly sets.`
     return to >= (targets.get(muscle)?.weeklySets ?? 0) - SHORTFALL_TOLERANCE_SETS
       ? `${name}: still ${round(to)} weekly sets, which is already priority volume.`
-      : `${name}: still ${round(to)} weekly sets, because no accessory lift for it has room for more.`
+      : `${name}: still ${round(to)} weekly sets, because no smaller lift for it has room for more.`
   })
   if (taken > 0) {
     changes.push(
@@ -278,7 +279,7 @@ function experienceNotes(constraints: Constraints, extraSets: number): EngineNot
         kind: 'EXPERIENCE',
         text:
           extraSets > 0
-            ? `${extraSets} extra accessory set${extraSets === 1 ? '' : 's'} a week for your experience, where the time and the daily limits allow.`
+            ? `${extraSets} extra smaller-lift set${extraSets === 1 ? '' : 's'} a week for your experience, where the time and the daily limits allow.`
             : `Your experience allows for more sets, but none fit inside ${constraints.sessionMinutes} minutes.`,
       },
     ]
@@ -305,7 +306,7 @@ export function painNotes(
 export function shortfallNotes(ledger: VolumeLedger): EngineNote[] {
   return ledger.shortfalls.map((shortfall) => ({
     kind: 'SHORTFALL',
-    text: `${readable(shortfall.muscle)} is ${round(shortfall.missingSets)} sets under target. ${shortfall.explanation} ${shortfall.options[0] ?? ''}`.trim(),
+    text: `${humanise(shortfall.muscle)} is ${round(shortfall.missingSets)} sets under target. ${shortfall.explanation} ${shortfall.options[0] ?? ''}`.trim(),
   }))
 }
 

@@ -70,7 +70,7 @@ function Change({ change }: { change: BlockChange }) {
     case 'EARLY_DELOAD':
       return (
         <>
-          <Title>Went straight to the deload</Title>
+          <Title>Went straight to the easy week</Title>
           <Reason>
             You asked for it, so {change.missed} session{change.missed === 1 ? '' : 's'} before it{' '}
             {change.missed === 1 ? 'was' : 'were'} left out.

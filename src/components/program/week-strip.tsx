@@ -1,5 +1,8 @@
-import { blockWeeks } from '@/lib/program/progression'
+import { blockWeeks, type WeekPrescription } from '@/lib/program/progression'
 import type { Experience } from '@/lib/validation/domain'
+
+const effort = ({ rirLow, rirHigh }: WeekPrescription) =>
+  rirLow === rirHigh ? rirHigh : `${rirLow}-${rirHigh}`
 
 /**
  * The block at a glance: effort climbing week by week, then the deload.
@@ -38,7 +41,7 @@ export function WeekStrip({
                     : 'bg-raise text-dim border-transparent'
             }`}
           >
-            {week.isDeload ? 'DL' : week.label.replace(' RIR', '')}
+            {week.isDeload ? 'Easy' : effort(week)}
           </span>
         )
       })}

@@ -93,7 +93,7 @@ describe.skipIf(!hasDatabase).sequential('the training week', () => {
 
     expect(await startDeloadAction()).toEqual({ error: null })
     await expectWeekShown(6)
-    expect((await startDeloadAction()).error).toMatch(/already on the deload/)
+    expect((await startDeloadAction()).error).toMatch(/already on the easy week/)
 
     await train(6)
     expect(await nextSession()).toBeNull()
@@ -104,7 +104,7 @@ describe.skipIf(!hasDatabase).sequential('the training week', () => {
   it('refuses a deload to someone who reached that week by training', async () => {
     for (const week of [1, 2, 3, 4, 5]) await train(week)
     await expectWeekShown(6)
-    expect((await startDeloadAction()).error).toMatch(/already on the deload/)
+    expect((await startDeloadAction()).error).toMatch(/already on the easy week/)
   })
 
   it('keeps its place through a mid-block swap, and leaves the old plan frozen', async () => {

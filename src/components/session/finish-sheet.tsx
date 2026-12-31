@@ -18,7 +18,7 @@ import {
   type SessionFeedbackScores,
 } from '@/lib/program/autoregulation'
 import { replacedLifts, swapsFor, type JointPainPlan } from '@/lib/program/adjust'
-import { weekPrescription } from '@/lib/program/progression'
+import { effortText, weekPrescription } from '@/lib/program/progression'
 import { forgetPage, isKept } from '@/lib/offline/copies'
 import { hasUnstoredEntries } from '@/lib/session/queue'
 import { sendFinish, type FinishOutcome } from '@/lib/session/send'
@@ -46,14 +46,22 @@ interface FinishedSlot {
 type Answers = Partial<SessionFeedbackScores>
 
 const QUESTIONS = [
-  { key: 'pump', prompt: 'Pump in the worked muscles', options: ['Low', 'Moderate', 'Insane'] },
+  {
+    key: 'pump',
+    prompt: 'How pumped did the muscles feel?',
+    options: ['Not much', 'Good', 'Very'],
+  },
   {
     key: 'soreness',
-    prompt: 'Soreness coming in',
-    options: ['Never got sore', 'Healed a while back', 'Still sore today'],
+    prompt: 'Were they still sore from last time?',
+    options: ['Never got sore', 'Healed in time', 'Still sore'],
   },
-  { key: 'jointPain', prompt: 'Joint pain', options: ['None', 'A little', 'Real pain'] },
-  { key: 'workload', prompt: 'Effort', options: ['Easy', 'Pretty good', 'Too much'] },
+  { key: 'jointPain', prompt: 'Any joint pain?', options: ['None', 'A little', 'Real pain'] },
+  {
+    key: 'workload',
+    prompt: 'How hard was it overall?',
+    options: ['Easy', 'About right', 'Too much'],
+  },
 ] as const satisfies readonly {
   key: keyof SessionFeedbackScores
   prompt: string
@@ -61,7 +69,7 @@ const QUESTIONS = [
 }[]
 
 /**
- * Four taps, then the consequence, then the commit. Real joint pain asks two more: where, and which lift.
+ * Four taps and the consequence, then the commit. Real joint pain asks two more: where, and which lift.
  *
  * The verdict is shown before it is applied because the adjustment is the app doing
  * something to next week on the user's behalf — and the same pure function computes what is
@@ -74,6 +82,7 @@ export function FinishSheet({
   sessionId,
   userId,
   dayName,
+  summary,
   muscles,
   slots,
   jointPainPlans,
@@ -86,6 +95,8 @@ export function FinishSheet({
   sessionId: string
   userId: string
   dayName: string
+  /** How much was done, so leaving sets out is a choice and not a surprise. */
+  summary: string
   muscles: BudgetedMuscle[]
   slots: readonly FinishedSlot[]
   /** What pain in each joint would do to them. Null when the block has no later session. */
@@ -99,7 +110,6 @@ export function FinishSheet({
   const [where, setWhere] = useState<JointAnswer>()
   /** Empty when the user is not sure which lift it was. */
   const [hurtIds, setHurtIds] = useState<string[]>()
-  const [showVerdict, setShowVerdict] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
@@ -138,7 +148,6 @@ export function FinishSheet({
 
   const answer = (key: keyof SessionFeedbackScores, value: number) => {
     setAnswers((current) => ({ ...current, [key]: value }))
-    setShowVerdict(false)
   }
 
   const toggleLift = (id: string) => {
@@ -147,15 +156,10 @@ export function FinishSheet({
       const rest = current.filter((entry) => entry !== id)
       return rest.length > 0 ? rest : undefined
     })
-    setShowVerdict(false)
   }
 
   const submit = () => {
     if (!complete) return
-    if (!showVerdict) {
-      setShowVerdict(true)
-      return
-    }
 
     startTransition(async () => {
       setError(null)
@@ -200,7 +204,7 @@ export function FinishSheet({
         <SheetHeader>
           <SheetTitle className="text-lg font-extrabold">How did that go?</SheetTitle>
           <SheetDescription className="text-dim text-xs leading-[1.55]">
-            Four taps. This decides next week&rsquo;s set count for the muscles you just trained.
+            {summary}. Four taps, and Ledger sets up your next {dayName}.
           </SheetDescription>
         </SheetHeader>
 
@@ -225,7 +229,6 @@ export function FinishSheet({
                   selected={where}
                   onSelect={(value) => {
                     setWhere(value)
-                    setShowVerdict(false)
                   }}
                   className="grid-cols-4"
                 />
@@ -246,7 +249,6 @@ export function FinishSheet({
                   onSelect={(value) => {
                     if (value !== NOT_SURE) return toggleLift(value)
                     setHurtIds([])
-                    setShowVerdict(false)
                   }}
                   className="grid-cols-2"
                 />
@@ -254,14 +256,12 @@ export function FinishSheet({
             </Fragment>
           ))}
 
-          {/* Announced, and focused, because it is the app telling the user what it is about
-              to do to next week on their behalf. */}
-          {showVerdict && verdict && (
+          {/* Announced, because it is the app telling the user what it is about to do to next week
+              on their behalf. */}
+          {verdict && (
             <div
               role="status"
               aria-live="polite"
-              tabIndex={-1}
-              ref={(node) => node?.focus()}
               className="border-signal mb-3 rounded-[9px] border bg-[color-mix(in_srgb,var(--signal)_6%,transparent)] p-3.5"
             >
               <h3 className="text-signal mb-1.5 text-[11.5px] font-extrabold tracking-[0.08em] uppercase">
@@ -280,8 +280,8 @@ export function FinishSheet({
               <p className="text-dim mt-1.5 text-[11px] leading-[1.5]">
                 Based on: {verdict.reasons.join(', ') || 'a clean session'}.
                 {nextWeek
-                  ? ` Week ${weekIndex + 1} also moves you to ${nextWeek.label}.`
-                  : ' That is the last session of the block — the next one rebuilds around fresh accessories.'}
+                  ? ` In week ${weekIndex + 1}, ${effortText(nextWeek).toLowerCase()}.`
+                  : ' That is the last session of the block — the next one brings in some new lifts.'}
               </p>
             </div>
           )}
@@ -291,7 +291,7 @@ export function FinishSheet({
           </p>
 
           <Button onClick={submit} disabled={!complete || pending}>
-            {pending ? 'Saving' : showVerdict ? 'Apply to next week' : 'See the adjustment'}
+            {pending ? 'Saving' : 'Save workout'}
           </Button>
         </div>
       </SheetContent>

@@ -82,8 +82,8 @@ describe('buildInsights', () => {
 
   it('counts down to the deload and says why loads stay', () => {
     const deload = build().find((insight) => insight.id === 'deload-ahead')
-    expect(deload?.title).toBe('Deload lands in 3 weeks')
-    expect(deload?.detail).toContain('loads stay exactly where they are')
+    expect(deload?.title).toBe('Easy week in 3 weeks')
+    expect(deload?.detail).toContain('weights stay exactly where they are')
   })
 
   it('says nothing about the deload during the deload', () => {

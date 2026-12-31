@@ -36,14 +36,14 @@ export function buildInsights(input: InsightInput): Insight[] {
         id: `drift-${exercise.exerciseId}`,
         tone: 'warn',
         title: `${exercise.name} has stalled`,
-        detail: `Same estimated max across ${trend.points.length} sessions while your reps in reserve fell by ${trend.effortIncrease.toFixed(1)}. Effort is climbing with nothing to show for it — swap the variation at the next block boundary.`,
+        detail: `Same estimated max across ${trend.points.length} sessions while the reps you had left fell by ${trend.effortIncrease.toFixed(1)}. Effort is climbing with nothing to show for it — swap it for a similar lift when the next block starts.`,
       })
     } else if (trend.verdict === 'FALLING') {
       insights.push({
         id: `falling-${exercise.exerciseId}`,
         tone: 'warn',
         title: `${exercise.name} is going backwards`,
-        detail: `Estimated max down ${Math.abs(Math.round(trend.change * 100))}% over the last ${trend.points.length} sessions. That is usually accumulated fatigue rather than lost strength; the deload is what fixes it.`,
+        detail: `Estimated max down ${Math.abs(Math.round(trend.change * 100))}% over the last ${trend.points.length} sessions. That is usually accumulated fatigue rather than lost strength; the easy week is what fixes it.`,
       })
     }
   }
@@ -62,9 +62,10 @@ export function buildInsights(input: InsightInput): Insight[] {
     insights.push({
       id: 'deload-ahead',
       tone: 'neutral',
-      title: weeksToDeload === 1 ? 'Deload is next week' : `Deload lands in ${weeksToDeload} weeks`,
+      title:
+        weeksToDeload === 1 ? 'Next week is an easy one' : `Easy week in ${weeksToDeload} weeks`,
       detail:
-        'Volume halves for a week and loads stay exactly where they are. Keeping the weight on the bar is what makes the reset work rather than costing you the block.',
+        'Half the sets for a week, and weights stay exactly where they are. Keeping the weight on the bar is what makes the reset work rather than costing you the block.',
     })
   }
 

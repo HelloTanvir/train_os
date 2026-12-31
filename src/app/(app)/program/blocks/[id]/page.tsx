@@ -84,8 +84,8 @@ export default async function BlockReviewPage({ params }: { params: Promise<{ id
               )}
               <li>
                 {sets
-                  ? `How hard it felt. From your effort answers so far, accessories would start with ${sets} against the standard plan, where they fit your time.`
-                  : `How hard it felt. Your effort answers can change a muscle's accessory sets once it has ${MIN_WORKOUTS_TO_LEARN} finished workouts. So far they change nothing.`}
+                  ? `How hard it felt. From your effort answers so far, smaller lifts would start with ${sets} against the standard plan, where they fit your time.`
+                  : `How hard it felt. Your effort answers can change a muscle's smaller-lift sets once it has ${MIN_WORKOUTS_TO_LEARN} finished workouts. So far they change nothing.`}
               </li>
             </ul>
           </Card>
@@ -159,7 +159,10 @@ function NextBlock({
     ...(change.added.length > 0
       ? [['Main lifts new', joinNames(change.added)] as [string, string]]
       : []),
-    ['Accessories', `${total - repeated} of ${total} are new. Ledger rotates them between blocks.`],
+    [
+      'Smaller lifts',
+      `${total - repeated} of ${total} are new. Ledger rotates them between blocks.`,
+    ],
     ...(change.leftOut.length > 0
       ? [['Left out because they hurt', joinNames(change.leftOut)] as [string, string]]
       : []),
