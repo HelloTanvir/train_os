@@ -64,6 +64,7 @@ function progress(sets: PerformedSet[], overrides: Partial<ProgressionInput> = {
     sets,
     prescribedSets: sets.length,
     painLastTime: null,
+    daysAway: 0,
     repRangeLow: 5,
     repRangeHigh: 8,
     week: weekPrescription(2, 'INTERMEDIATE'),
@@ -251,6 +252,50 @@ describe('after a session that came down to its weight', () => {
     const verdict = progress([set(42.5, 4, 0), set(37.5, 6, 2)], { painLastTime: 'NAMED' })
 
     expect(verdict).toMatchObject({ action: 'HOLD', nextWeight: 37.5, nextRepTarget: 6 })
+  })
+})
+
+describe('after a long break', () => {
+  const filled = [set(100, 8, 2), set(100, 8, 2), set(100, 8, 2)]
+
+  it('starts below what was lifted, whatever that session had earned', () => {
+    expect(progress(filled, { daysAway: 21 })).toMatchObject({
+      action: 'LOWER_LOAD',
+      nextWeight: 90,
+      nextRepTarget: 5,
+    })
+    expect(progress(filled, { daysAway: 40 }).nextWeight).toBe(85)
+    expect(progress(filled, { daysAway: 90 }).nextWeight).toBe(80)
+  })
+
+  it('changes nothing for two weeks or less', () => {
+    expect(progress(filled, { daysAway: 14 })).toEqual(progress(filled))
+  })
+
+  it('starts below the weight a missed session had already come down to', () => {
+    expect(progress([set(100, 3, 0)], { daysAway: 21 }).nextWeight).toBe(80)
+  })
+
+  it('goes by the weight the session settled on', () => {
+    const verdict = progress([set(40, 8, 6), set(60, 6, 2), set(60, 6, 2)], { daysAway: 21 })
+    expect(verdict.nextWeight).toBe(55)
+  })
+
+  it('keeps a light weight when a step down would take off far more, and does not claim otherwise', () => {
+    const verdict = progress([set(10, 8, 2)], { equipment: 'DUMBBELL', daysAway: 21 })
+    expect(verdict).toMatchObject({ action: 'HOLD', nextWeight: 10, nextRepTarget: 5 })
+    expect(verdict.reason).not.toContain('lighter')
+  })
+
+  it('eases the reps of an unloaded lift', () => {
+    const verdict = progress([set(0, 8, 0)], { equipment: 'BODYWEIGHT', daysAway: 21 })
+    expect(verdict).toMatchObject({ action: 'HOLD', nextWeight: 0, nextRepTarget: 5 })
+  })
+
+  it('still says that a lift hurt', () => {
+    const verdict = progress(filled, { daysAway: 21, painLastTime: 'NAMED' })
+    expect(verdict.nextWeight).toBe(90)
+    expect(verdict.reason).toContain('This lift hurt last time')
   })
 })
 

@@ -15,9 +15,8 @@ import type { MissedSessionAdvice } from '@/lib/program/missed'
  * because that buys a worse week than the one that was missed.
  *
  * Every button does what it says. "Skip to next week" drops the days still outstanding in
- * this week rather than pretending to rewind it, and the rebuild says how much lighter to
- * start rather than implying the app will do it — Ledger prescribes from logged history, and
- * it has no history of a five-week layoff to prescribe from.
+ * this week rather than pretending to rewind it, and the lighter weights after a long break are
+ * already in the workout below, so a new plan is offered and not required.
  */
 export function MissedBanner({
   advice,
@@ -69,19 +68,16 @@ export function MissedBanner({
           </Button>
         )}
         {advice.choices.includes('REBUILD') && (
-          <Button size="sm" onClick={() => router.push('/program/rebuild')} disabled={pending}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => router.push('/program/rebuild')}
+            disabled={pending}
+          >
             Build a new plan
           </Button>
         )}
       </div>
-
-      {advice.kind === 'REBUILD' && advice.loadReductionPercent !== undefined && (
-        <p className="text-faint mt-2 text-[11px] leading-[1.5]">
-          Start the first session of each lift around {advice.loadReductionPercent}% below where you
-          left off. Ledger prefills from your history, so type over it the first time and it will
-          follow from there.
-        </p>
-      )}
 
       <p className="text-warn mt-2 text-[11.5px] empty:hidden" role="status" aria-live="polite">
         {error}

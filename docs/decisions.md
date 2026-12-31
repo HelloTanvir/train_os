@@ -498,6 +498,24 @@ with `nextStartingLoad`, and stays with the lighter weight for the rest of the w
 - Pull-ups and dips with added weight are left alone. Their estimate needs body weight, which counts
   only in the strength line.
 
+### 2027-01-01 — A lift comes back lighter after a break
+
+After two weeks away the banner promised lighter lifts, and nothing made them lighter. Building the
+new plan it offered still opened every lift at the old weight, and the banner stayed.
+
+**`progressExercise` now takes the cut, per lift, the first time it is done again.** 10% for 15 to 28
+days away, 15% up to 56, 20% after that, rounded to the nearest step the equipment has. These are the
+figures the banner already used; they are a product choice, not a measured result.
+
+- The cut is taken from the weight last lifted, not from an increase that session had earned.
+- Days away are the longest gap between workouts since the lift was last done. A lift that only
+  rotated out while the user kept training is not cut.
+- It happens whether or not a new plan is built, so the banner no longer has to ask for one.
+- "Built since the break" reads the date of the block's first program. A swap inside a block writes a
+  new program, and its date would hide the offer.
+- A workout page saved on the phone before the break still shows the old weights if it is opened with
+  no signal.
+
 ## Joint pain
 
 ### 2026-12-24 — Joint-pain swaps step down one level

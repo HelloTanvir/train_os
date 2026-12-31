@@ -238,6 +238,7 @@ export async function getNextLoads(
       verdict: progressExercise({
         sets: last.sets,
         prescribedSets: last.prescribedSets,
+        daysAway: last.daysAway,
         painLastTime: last.pain,
         repRangeLow: slot.repRangeLow,
         repRangeHigh: slot.repRangeHigh,

@@ -191,6 +191,19 @@ export async function getActiveProgram(userId: string): Promise<StoredProgram | 
 }
 
 /**
+ * When the user built this block. A swap in the middle of one writes a new program with a date of
+ * its own, so that is read from the first version.
+ */
+export async function getBlockBuiltAt(program: StoredProgram): Promise<Date> {
+  if (program.rootProgramId === program.id) return program.createdAt
+  const root = await db().program.findUniqueOrThrow({
+    where: { id: program.rootProgramId },
+    select: { createdAt: true },
+  })
+  return root.createdAt
+}
+
+/**
  * The active block as the next one needs to see it. The rebuild preview and the save both read
  * it from here, so they rotate away from the same thing.
  *
