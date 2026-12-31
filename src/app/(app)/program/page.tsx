@@ -5,19 +5,18 @@ import { AppHeader } from '@/components/app/app-header'
 import { Card, CardLabel } from '@/components/ledger/card'
 import { ChangeProgramSheet } from '@/components/program/change-sheet'
 import { ConstraintsForm } from '@/components/program/constraints-form'
-import { VolumeBars } from '@/components/program/volume-bars'
 import { WeekStrip } from '@/components/program/week-strip'
 import { WeekView } from '@/components/program/week-view'
+import { WhyThisPlan } from '@/components/program/why-this-plan'
 import { requireUser } from '@/lib/auth/guards'
 import { listBlocks } from '@/lib/db/block-review'
 import { getActiveProgram, getMuscleBudgets, getProgrammableCatalogue } from '@/lib/db/programs'
 import { formatDate } from '@/lib/format'
-import { weekPrescription } from '@/lib/program/progression'
 import { nextScheduledSession, scheduleFor, trainingWeek } from '@/lib/program/schedule'
 import { getProgramProgress } from '@/lib/db/sessions'
 import { DEFAULT_CONSTRAINTS } from '@/lib/program/defaults'
 
-export const metadata: Metadata = { title: 'Program · Ledger' }
+export const metadata: Metadata = { title: 'Plan · Ledger' }
 
 export default async function ProgramPage() {
   const user = await requireUser()
@@ -29,14 +28,14 @@ export default async function ProgramPage() {
     return (
       <>
         <AppHeader
-          eyebrow="No block yet"
-          title="Build your program"
+          eyebrow="No plan yet"
+          title="Build your plan"
           action={<AccountSheet {...user} />}
         />
         <div className="mt-4">
           <p className="text-dim mb-4 text-[12.5px] leading-[1.55]">
-            Five answers and Ledger builds the block. Everything below updates as you change them,
-            so you can see the trade before you commit to it.
+            Five questions. The answers already picked suit most people, so change only what is
+            wrong.
           </p>
           <ConstraintsForm catalogue={catalogue} budgets={budgets} initial={DEFAULT_CONSTRAINTS} />
         </div>
@@ -55,13 +54,12 @@ export default async function ProgramPage() {
   const schedule = scheduleFor(program, progress)
   const next = nextScheduledSession(schedule)
   const currentWeek = trainingWeek(schedule)
-  const week = weekPrescription(currentWeek, program.constraints.experience)
 
   return (
     <>
       <AppHeader
-        eyebrow={`Week ${currentWeek} of ${program.weeks} · ${week.label}`}
-        title="Program"
+        eyebrow={`Week ${currentWeek} of ${program.weeks}`}
+        title="Plan"
         action={
           <>
             <ChangeProgramSheet currentWeek={currentWeek} totalWeeks={program.weeks} />
@@ -72,23 +70,6 @@ export default async function ProgramPage() {
 
       <div className="mt-4">
         <Card>
-          <CardLabel>{program.name}</CardLabel>
-          <WeekStrip currentWeek={currentWeek} experience={program.constraints.experience} />
-          <p className="text-faint text-[11px] leading-[1.5]">
-            Load stays, effort climbs. Week {program.weeks} halves the volume, then the next block
-            rotates accessories.
-          </p>
-        </Card>
-
-        {report && (
-          <Card>
-            <CardLabel>Split chosen for you</CardLabel>
-            <p className="mt-1.5 mb-1.5 text-lg font-extrabold">{report.splitName}</p>
-            <p className="text-dim text-[12.5px] leading-[1.55]">{report.splitRationale}</p>
-          </Card>
-        )}
-
-        <Card>
           <WeekView
             days={program.days}
             restDays={7 - program.days.length}
@@ -98,26 +79,20 @@ export default async function ProgramPage() {
         </Card>
 
         {report && (
-          <>
-            <Card>
-              <VolumeBars ledger={report.ledger} />
-            </Card>
-
-            <Card>
-              <CardLabel>Engine notes</CardLabel>
-              <ul className="mt-1.5 space-y-2">
-                {report.notes.map((note) => (
-                  <li key={note.text} className="text-dim text-[12.5px] leading-[1.55]">
-                    {note.text}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </>
+          <WhyThisPlan report={report}>
+            <section>
+              <CardLabel>Reps to leave in the tank, week by week</CardLabel>
+              <WeekStrip currentWeek={currentWeek} experience={program.constraints.experience} />
+              <p className="text-dim text-[12.5px] leading-[1.55]">
+                Each week you push a little closer to your limit. Week {program.weeks} is easy, with
+                half the sets, and then the next block brings in some new lifts.
+              </p>
+            </section>
+          </WhyThisPlan>
         )}
 
         <Card>
-          <CardLabel>What changed, block by block</CardLabel>
+          <CardLabel>How each block went</CardLabel>
           <ul className="mt-1">
             {blocks.map((block) => (
               <li key={block.rootProgramId} className="border-line border-b last:border-b-0">

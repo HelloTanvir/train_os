@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
 import { ExerciseSheet } from '@/components/session/exercise-sheet'
 import { FinishSheet } from '@/components/session/finish-sheet'
 import { LoadGuide } from '@/components/session/load-guide'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
-import { SetGrid } from '@/components/session/set-grid'
+import { SetEntry } from '@/components/session/set-entry'
 import { SwapSheet } from '@/components/session/swap-sheet'
 import { useOfflineCopy } from '@/lib/offline/use-offline-copy'
 import type { SessionSlotView } from '@/lib/session/session-slots'
@@ -21,6 +22,7 @@ import {
   type LoggedSet,
   type SlotInput,
 } from '@/lib/session/use-session-log'
+import { nextSlot, restAfter } from '@/lib/session/next-set'
 import { prepareRestSound } from '@/lib/session/rest-alert'
 import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
@@ -43,7 +45,6 @@ export function SessionScreen({
   userId,
   dayName,
   weekIndex,
-  rirLabel,
   experience,
   slots,
   muscles,
@@ -56,7 +57,6 @@ export function SessionScreen({
   dayName: string
   weekIndex: number
   totalWeeks: number
-  rirLabel: string
   experience: Experience
   slots: SessionSlotView[]
   muscles: BudgetedMuscle[]
@@ -131,20 +131,55 @@ export function SessionScreen({
   const [restId, setRestId] = useState(0)
   const [finishing, setFinishing] = useState(false)
 
-  const startRest = (slot: SessionSlotView) => {
-    const paired = slot.supersetGroup !== null
-    prepareRestSound()
-    setRestId((current) => current + 1)
-    setRest({
-      seconds: paired ? SUPERSET_TRANSITION_SECONDS : slot.restSeconds,
-      label: paired ? 'Short rest — switch to the paired lift' : `Rest — ${slot.name}`,
-    })
-  }
+  // The lift open for logging. Null follows the workout: the first one with a set left.
+  const [openedId, setOpenedId] = useState<string | null>(null)
+  const openCard = useRef<HTMLDivElement>(null)
+  const reduceMotion = useReducedMotion()
 
   const today = slots.map((planned) => {
     const slotLog = log.find((entry) => entry.slotId === planned.slotId)
     return { planned, slot: slotToday(planned, slotLog), sets: slotLog?.sets ?? [] }
   })
+  const progress = today.map(({ slot, sets }) => ({ ...slot, sets }))
+  const openId = openedId ?? nextSlot(progress)?.slotId
+
+  // The lift that opens can be off screen, and the one that closed took the focus with it.
+  useEffect(() => {
+    if (!openedId) return
+    openCard.current?.focus({ preventScroll: true })
+    openCard.current?.scrollIntoView({
+      block: 'start',
+      behavior: reduceMotion ? 'auto' : 'smooth',
+    })
+  }, [openedId, reduceMotion])
+
+  /** After a set: opens whatever comes next, and rests for as long as that needs. */
+  const moveOn = (slotId: string, index: number) => {
+    const after = progress.map((slot) =>
+      slot.slotId === slotId
+        ? {
+            ...slot,
+            sets: slot.sets.map((set, at) => (at === index ? { ...set, done: true } : set)),
+          }
+        : slot,
+    )
+    const done = after.find((slot) => slot.slotId === slotId)
+    const next = nextSlot(after, slotId)
+    setOpenedId(next?.slotId ?? null)
+    if (!done || !next) {
+      setRest(null)
+      return
+    }
+
+    prepareRestSound()
+    setRestId((current) => current + 1)
+    const seconds = restAfter(after, done, next, SUPERSET_TRANSITION_SECONDS)
+    setRest({
+      seconds,
+      label: next === done ? `Rest, then ${next.name} again` : `Rest, then ${next.name}`,
+    })
+  }
+
   const inUse = new Set(today.map(({ slot }) => slot.exerciseId))
 
   const swap = (slotId: string, exerciseId: string) => {
@@ -156,14 +191,21 @@ export function SessionScreen({
 
   return (
     <>
-      <div className="border-line bg-ink sticky top-0 z-10 -mx-5 flex items-start justify-between gap-2.5 border-b px-5 pt-4 pb-2.5">
-        <div>
-          <p className="text-dim text-[10px] font-semibold tracking-[0.16em] uppercase">
-            In session · target {rirLabel}
-          </p>
-          <h1 className="mt-0.5 text-2xl font-extrabold tracking-[-0.02em]">{dayName}</h1>
+      <div className="border-line bg-ink sticky top-0 z-10 -mx-5 border-b px-5 pt-4 pb-2.5">
+        <div className="flex items-start justify-between gap-2.5">
+          <div>
+            <p className="text-dim text-[11px] font-semibold">
+              {stats.completed} of {stats.totalSets} sets done
+            </p>
+            <h1 className="mt-0.5 text-2xl font-extrabold tracking-[-0.02em]">{dayName}</h1>
+          </div>
+          <SyncBadge state={syncState} />
         </div>
-        <SyncBadge state={syncState} />
+        <div
+          aria-hidden
+          className="bg-signal absolute bottom-[-2px] left-0 h-[3px]"
+          style={{ width: `${(stats.completed / Math.max(stats.totalSets, 1)) * 100}%` }}
+        />
       </div>
 
       <div className="mt-4 pb-24">
@@ -173,12 +215,51 @@ export function SessionScreen({
             finish it. Both are kept.
           </p>
         )}
-        {today.map(({ planned, slot, sets }) => {
+        {today.map(({ planned, slot, sets }, position) => {
+          const paired = slot.supersetGroup !== null
+          if (slot.slotId !== openId) {
+            return (
+              <LiftRow
+                key={slot.slotId}
+                {...{ slot, sets }}
+                onOpen={() => setOpenedId(slot.slotId)}
+              />
+            )
+          }
+
           const swapped = slot.exerciseId !== planned.exerciseId
+          const partner = today.find(
+            (other, at) =>
+              paired && at !== position && other.slot.supersetGroup === slot.supersetGroup,
+          )
+          const index = sets.findIndex((set) => !set.done)
 
           return (
-            <Card key={slot.slotId} className={slot.supersetGroup ? 'border-l-ok border-l-2' : ''}>
-              <div className="mb-1 flex items-baseline justify-between gap-2.5">
+            <Card
+              key={slot.slotId}
+              ref={openCard}
+              tabIndex={-1}
+              aria-label={slot.name}
+              role="group"
+              className="border-signal outline-none"
+            >
+              <h2 className="text-[19px] leading-tight font-extrabold">{slot.name}</h2>
+              <p className="text-dim mt-1 text-[12.5px] leading-[1.45]">
+                {slot.targetSets} sets of {slot.repRangeLow}-{slot.repRangeHigh} reps. Stop with{' '}
+                {slot.targetRir} {slot.targetRir === 1 ? 'rep' : 'reps'} left.
+              </p>
+              {partner && (
+                <p className="text-ok mt-1 text-[11.5px] leading-[1.45]">
+                  Take turns with {partner.slot.name}.
+                </p>
+              )}
+              {swapped && (
+                <p className="text-dim mt-1 text-[11.5px] leading-[1.45]">
+                  Today only, instead of {planned.name}
+                </p>
+              )}
+
+              <div className="my-3 flex gap-2">
                 <ExerciseSheet guide={slot.guide} />
                 <SwapSheet
                   current={slot}
@@ -192,34 +273,21 @@ export function SessionScreen({
                   unit={unit}
                   onPick={(exerciseId) => swap(slot.slotId, exerciseId)}
                 />
-                <span className="text-dim font-mono text-[10.5px] whitespace-nowrap">
-                  {slot.targetSets}×{slot.repRangeLow}-{slot.repRangeHigh}
-                </span>
               </div>
-
-              {swapped && (
-                <p className="text-dim mb-1 text-[11px] leading-[1.45]">
-                  Today only, instead of {planned.name}
-                </p>
-              )}
 
               {slot.progression ? (
                 <p
-                  className={`mb-2 text-[11px] leading-[1.45] ${slot.progression.action === 'HOLD' ? 'text-dim' : 'text-signal'}`}
+                  className={`mb-2 text-[11.5px] leading-[1.45] ${slot.progression.action === 'HOLD' ? 'text-dim' : 'text-signal'}`}
                 >
                   {slot.progression.reason}
                 </p>
-              ) : isFindingLoad(slot) ? (
-                <StartingNote slot={slot} sets={sets} />
               ) : (
-                slot.firstCue && (
-                  <p className="text-faint mb-2 text-[11px] leading-[1.45]">{slot.firstCue}</p>
-                )
+                isFindingLoad(slot) && <StartingNote slot={slot} sets={sets} />
               )}
 
               <LoadGuide slot={slot} sets={sets} exerciseName={slot.name} ramp={slot.warmup} />
 
-              <SetGrid
+              <SetEntry
                 slot={slot}
                 liftNames={
                   new Map(
@@ -229,41 +297,30 @@ export function SessionScreen({
                 sets={sets}
                 exerciseName={slot.name}
                 unit={unit}
-                onChange={(index, patch) => update(slot.slotId, index, patch)}
-                onComplete={(index) => {
-                  const result = completeSet(slot.slotId, index)
+                refusal={refusals[`${slot.slotId}:${index}`]}
+                onChange={(at, patch) => update(slot.slotId, at, patch)}
+                onComplete={(at) => {
+                  const result = completeSet(slot.slotId, at)
                   setRefusals((current) => ({
                     ...current,
-                    [`${slot.slotId}:${index}`]: result.ok ? '' : result.reason,
+                    [`${slot.slotId}:${at}`]: result.ok ? '' : result.reason,
                   }))
-                  if (result.ok) startRest(slot)
+                  if (result.ok) moveOn(slot.slotId, at)
                 }}
-                refusals={refusals}
-                onUndo={(index) => undoSet(slot.slotId, index)}
+                onUndo={(at) => {
+                  setOpenedId(slot.slotId)
+                  undoSet(slot.slotId, at)
+                }}
               />
             </Card>
           )
         })}
 
-        <Card className="flex justify-between">
-          <div>
-            <p className="text-dim text-[9.5px] font-semibold tracking-[0.14em] uppercase">Sets</p>
-            <b className="font-mono text-lg tabular-nums">
-              {stats.completed}/{stats.totalSets}
-            </b>
-          </div>
-          <div className="text-right">
-            <p className="text-dim text-[9.5px] font-semibold tracking-[0.14em] uppercase">
-              Volume
-            </p>
-            <b className="font-mono text-lg tabular-nums">
-              {Math.round(stats.volume).toLocaleString()} {unit.toLowerCase()}
-            </b>
-          </div>
-        </Card>
-
-        <Button variant="ghost" onClick={() => setFinishing(true)}>
-          Finish &amp; rate the session
+        <Button
+          variant={stats.completed === stats.totalSets ? 'primary' : 'ghost'}
+          onClick={() => setFinishing(true)}
+        >
+          Finish workout
         </Button>
       </div>
 
@@ -275,6 +332,7 @@ export function SessionScreen({
         sessionId={sessionId}
         userId={userId}
         dayName={dayName}
+        summary={`${stats.completed} of ${stats.totalSets} sets · ${Math.round(stats.volume).toLocaleString()} ${unit.toLowerCase()} lifted`}
         muscles={muscles}
         slots={today.map(({ planned, sets }) => ({
           planned,
@@ -289,6 +347,42 @@ export function SessionScreen({
         experience={experience}
       />
     </>
+  )
+}
+
+/** A lift that is not open: its name, what it asks for and how far along it is. */
+function LiftRow({
+  slot,
+  sets,
+  onOpen,
+}: {
+  slot: SessionSlotView
+  sets: readonly LoggedSet[]
+  onOpen: () => void
+}) {
+  const done = sets.filter((set) => set.done).length
+  const finished = done === sets.length
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`bg-surface border-line mb-2 flex min-h-14 w-full items-center justify-between gap-3 rounded-[10px] border px-4 py-2.5 text-left ${
+        slot.supersetGroup ? 'border-l-ok border-l-2' : ''
+      }`}
+    >
+      <span className={`text-[14.5px] font-semibold ${finished ? 'text-dim' : ''}`}>
+        {slot.name}
+        <span className="text-dim block text-[11.5px] font-normal">
+          {slot.targetSets} × {slot.repRangeLow}-{slot.repRangeHigh}
+        </span>
+      </span>
+      <span
+        className={`flex-none font-mono text-[12.5px] ${finished ? 'text-signal' : 'text-dim'}`}
+      >
+        {finished ? '✓ done' : `${done} of ${sets.length}`}
+      </span>
+    </button>
   )
 }
 
@@ -310,7 +404,7 @@ function StartingNote({ slot, sets }: { slot: SlotInput; sets: readonly LoggedSe
 
   return (
     <p
-      className={`mb-2 text-[11px] leading-[1.45] ${change ? 'text-signal' : 'text-dim'}`}
+      className={`mb-2 text-[11.5px] leading-[1.45] ${change ? 'text-signal' : 'text-dim'}`}
       role="status"
     >
       {change ??

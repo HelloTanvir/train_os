@@ -5,9 +5,8 @@ import { usePathname } from 'next/navigation'
 
 const TABS = [
   { href: '/today', label: 'Today' },
-  { href: '/program', label: 'Program' },
-  { href: '/insights', label: 'Insights' },
-  { href: '/library', label: 'Library' },
+  { href: '/program', label: 'Plan' },
+  { href: '/insights', label: 'Progress' },
 ] as const
 
 /** A live session is still the Today tab as far as the nav is concerned. */
@@ -26,7 +25,7 @@ export function AppNav() {
   return (
     <nav
       aria-label="Sections"
-      className="border-line bg-ink grid flex-none grid-cols-4 border-t pb-[env(safe-area-inset-bottom)]"
+      className="border-line bg-ink grid flex-none grid-cols-3 border-t pb-[env(safe-area-inset-bottom)]"
     >
       {TABS.map((tab) => {
         const current = tab.href === active
@@ -35,7 +34,7 @@ export function AppNav() {
             key={tab.href}
             href={tab.href}
             aria-current={current ? 'page' : undefined}
-            className={`-mt-px border-t-2 py-3.5 text-center text-[10px] font-semibold tracking-[0.1em] uppercase ${
+            className={`-mt-px border-t-2 py-3.5 text-center text-[13px] font-semibold ${
               current ? 'border-signal text-bone' : 'text-faint border-transparent'
             }`}
           >

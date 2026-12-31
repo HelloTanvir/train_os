@@ -4,7 +4,6 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ledger/button'
 import { restartWeekAction, skipDayAction } from '@/lib/session/actions'
-import { useStart } from '@/lib/session/use-start'
 import { useWaiting } from '@/lib/session/use-waiting'
 import type { MissedSessionAdvice } from '@/lib/program/missed'
 
@@ -15,7 +14,7 @@ import type { MissedSessionAdvice } from '@/lib/program/missed'
  * so plainly instead of scolding — and none of the options is "double up to catch up",
  * because that buys a worse week than the one that was missed.
  *
- * Every button does what it says. "Start next week clean" drops the days still outstanding in
+ * Every button does what it says. "Skip to next week" drops the days still outstanding in
  * this week rather than pretending to rewind it, and the rebuild says how much lighter to
  * start rather than implying the app will do it — Ledger prescribes from logged history, and
  * it has no history of a five-week layoff to prescribe from.
@@ -33,15 +32,12 @@ export function MissedBanner({
 }) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
-  const [changing, startTransition] = useTransition()
-  const starting = useStart(userId)
+  const [pending, startTransition] = useTransition()
   const waiting = useWaiting(userId)
-  const pending = changing || starting.pending
 
   // With a workout waiting on this phone, the advice was given before it.
-  if (advice.kind === 'NONE' || (waiting?.length && !starting.pending)) return null
+  if (advice.kind === 'NONE' || waiting?.length) return null
 
-  const shift = () => router.refresh()
   const drop = () =>
     startTransition(async () => {
       await skipDayAction(programDayId, weekIndex)
@@ -55,44 +51,26 @@ export function MissedBanner({
     })
 
   return (
-    <div className="border-warn mb-3 rounded-[10px] border bg-[color-mix(in_srgb,var(--warn)_7%,transparent)] p-3.5">
+    <div
+      className={`mb-3 rounded-[10px] border bg-[color-mix(in_srgb,var(--warn)_7%,transparent)] p-3.5 ${advice.kind === 'SINGLE' ? 'border-line' : 'border-warn'}`}
+    >
       <h2 className="mb-1.5 text-[13px] font-bold">{advice.title}</h2>
       <p className="text-dim my-2 text-[11px] leading-[1.5]">{advice.explanation}</p>
 
-      <div className="grid grid-cols-3 gap-1.5">
-        {advice.choices.includes('SHIFT') && (
-          <Button size="sm" onClick={shift} disabled={pending}>
-            Shift week
-          </Button>
-        )}
+      <div className="grid gap-1.5 empty:hidden">
         {advice.choices.includes('DROP') && (
           <Button size="sm" variant="ghost" onClick={drop} disabled={pending}>
-            Drop it
-          </Button>
-        )}
-        {advice.choices.includes('DO_TODAY') && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => starting.start(programDayId, weekIndex)}
-            disabled={pending}
-          >
-            Do it today
+            Skip this workout
           </Button>
         )}
         {advice.choices.includes('RESTART') && (
-          <Button size="sm" onClick={restart} disabled={pending} className="col-span-3">
-            Start next week clean
+          <Button size="sm" onClick={restart} disabled={pending}>
+            Skip to next week
           </Button>
         )}
         {advice.choices.includes('REBUILD') && (
-          <Button
-            size="sm"
-            onClick={() => router.push('/program/rebuild')}
-            disabled={pending}
-            className="col-span-3"
-          >
-            Rebuild the block
+          <Button size="sm" onClick={() => router.push('/program/rebuild')} disabled={pending}>
+            Build a new plan
           </Button>
         )}
       </div>
@@ -105,8 +83,8 @@ export function MissedBanner({
         </p>
       )}
 
-      <p className="text-warn mt-2 min-h-[14px] text-[11px]" role="status" aria-live="polite">
-        {error ?? starting.error}
+      <p className="text-warn mt-2 text-[11.5px] empty:hidden" role="status" aria-live="polite">
+        {error}
       </p>
     </div>
   )

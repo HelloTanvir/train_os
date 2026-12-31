@@ -28,7 +28,6 @@ import type { LiftInput, SlotInput } from './use-session-log'
 export interface LiftView extends LiftInput {
   name: string
   joints: JointLoads
-  firstCue: string | null
   warmup: WarmupRamp
   guide: {
     name: string
@@ -170,7 +169,6 @@ export async function getSessionSlots(
       cues: lift.guide?.cues ?? [],
       commonMistakes: lift.guide?.commonMistakes ?? [],
     })
-    const [cue] = content.cues
     const [cover] = lift.media
 
     return [
@@ -189,8 +187,6 @@ export async function getSessionSlots(
           nextRepTarget: verdict.nextRepTarget,
           reason: verdict.reason,
         },
-        // One cue is shown above the grid. The rest live in the guide.
-        firstCue: cue ? `${cue.label}. ${cue.text}` : null,
         warmup:
           warmupRamps(slots.with(index, { ...slot, exercise: { ...slot.exercise, ...lift } }))[
             index

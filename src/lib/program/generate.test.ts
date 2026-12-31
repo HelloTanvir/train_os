@@ -144,7 +144,7 @@ it('does not claim a priority gained sets when it did not', () => {
     'Biceps: still 19 weekly sets, which is already priority volume.',
   )
   expect(text({ daysPerWeek: 3, priorityMuscles: ['BICEPS'] })).toBe(
-    'Biceps: still 5 weekly sets, because no accessory lift for it has room for more.',
+    'Biceps: still 5 weekly sets, because no smaller lift for it has room for more.',
   )
 })
 

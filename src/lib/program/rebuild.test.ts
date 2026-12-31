@@ -51,7 +51,7 @@ function submit(
   return generateProgramAction({ error: null }, form)
 }
 
-const BUILT = 'redirected to /program'
+const BUILT = 'redirected to /today'
 
 function slugs(program: { days: StoredProgram['days'] }, isAnchor: boolean): string[] {
   return program.days.flatMap((day) =>

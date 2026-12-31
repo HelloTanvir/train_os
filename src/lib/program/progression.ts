@@ -47,6 +47,12 @@ export function blockWeeks(experience: Experience): readonly WeekPrescription[] 
   )
 }
 
+/** The week's effort in words, as an instruction for every set. */
+export function effortText({ rirLow, rirHigh }: WeekPrescription): string {
+  const reps = rirLow === rirHigh ? `${rirHigh}` : `${rirLow}-${rirHigh}`
+  return `Stop each set with ${reps} ${rirHigh === 1 ? 'rep' : 'reps'} left`
+}
+
 function clampWeek(weekIndex: number): number {
   return Math.min(Math.max(weekIndex, 1), BLOCK_WEEKS)
 }
@@ -164,7 +170,7 @@ function judge(input: ProgressionInput): ProgressionVerdict {
     return {
       action: 'HOLD',
       nextRepTarget: repRangeLow,
-      reason: 'Deload week. Same weight, fewer sets, and stop well short of failure.',
+      reason: 'Easy week. Same weight, fewer sets, and stop well short of your limit.',
     }
   }
 

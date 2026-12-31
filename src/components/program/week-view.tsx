@@ -17,12 +17,6 @@ export interface ViewDay {
   slots: ViewSlot[]
 }
 
-const ROLE_LABEL: Record<SlotRole, string> = {
-  ANCHOR: 'Anchor · compound',
-  SECONDARY: 'Secondary',
-  ISOLATION: 'Isolation',
-}
-
 /**
  * The week, one collapsible day at a time.
  *
@@ -43,7 +37,7 @@ export function WeekView({
 }) {
   return (
     <div>
-      <CardLabel>The week</CardLabel>
+      <CardLabel>Your week. Tap a day to see its lifts</CardLabel>
 
       {days.map((day) => {
         const sets = day.slots.reduce((total, slot) => total + slot.targetSets, 0)
@@ -57,9 +51,9 @@ export function WeekView({
               <span>
                 <span className={`block text-sm font-semibold ${isToday ? 'text-signal' : ''}`}>
                   {day.name}
-                  {isToday ? ' · today' : ''}
+                  {isToday ? ' · next' : ''}
                 </span>
-                <span className="text-faint mt-0.5 block text-[10px]">{muscles.join(' · ')}</span>
+                <span className="text-dim mt-0.5 block text-[11px]">{muscles.join(' · ')}</span>
               </span>
               <span className="text-dim flex-none font-mono text-[10.5px]">
                 {sets} sets{minutes ? ` · ${minutes}m` : ''}
@@ -75,12 +69,10 @@ export function WeekView({
                   }`}
                 >
                   <div>
-                    <div className="text-[12.5px]">{slot.exercise.name}</div>
-                    <div className="text-faint mt-0.5 text-[8.5px] tracking-[0.09em] uppercase">
-                      {ROLE_LABEL[slot.role]}
-                      {slot.exercise.movementPattern
-                        ? ` · ${humanise(slot.exercise.movementPattern).toLowerCase()}`
-                        : ''}
+                    <div className="text-[13.5px]">{slot.exercise.name}</div>
+                    <div className="text-dim mt-0.5 text-[11px]">
+                      {slot.role === 'ANCHOR' ? 'Main lift · ' : ''}
+                      {humanise(slot.exercise.primaryMuscle)}
                       {slot.supersetGroup ? ' · paired' : ''}
                     </div>
                   </div>
@@ -94,11 +86,11 @@ export function WeekView({
         )
       })}
 
-      {Array.from({ length: restDays }, (_, index) => (
-        <div key={`rest-${index}`} className="border-line border-b py-3 last:border-b-0">
-          <span className="text-faint text-sm">Rest</span>
-        </div>
-      ))}
+      {restDays > 0 && (
+        <p className="text-dim pt-3 text-[12.5px]">
+          {restDays} rest {restDays === 1 ? 'day' : 'days'}, wherever they suit you.
+        </p>
+      )}
     </div>
   )
 }

@@ -40,10 +40,10 @@ export function SwapSheet({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
-        aria-label={`Swap ${current.name} for today`}
-        className={cn(button({ variant: 'quiet', size: 'chip' }), 'w-auto flex-none')}
+        aria-label={`Swap for today: ${current.name}`}
+        className={cn(button({ variant: 'quiet', size: 'chip' }), 'min-h-11 text-[12.5px]')}
       >
-        Swap
+        Swap for today
       </SheetTrigger>
 
       <SheetContent
@@ -53,7 +53,7 @@ export function SwapSheet({
         <SheetHeader>
           <SheetTitle className="text-lg font-extrabold">Swap for today</SheetTitle>
           <SheetDescription className="text-dim text-xs leading-[1.55]">
-            Same muscle, same movement. Your plan stays as it is, and sets you have ticked stay
+            Same muscle, same movement. Your plan stays as it is, and sets you have done stay
             logged.
           </SheetDescription>
         </SheetHeader>

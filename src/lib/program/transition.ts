@@ -41,23 +41,23 @@ export function blockTransitionOptions(input: {
   const options: BlockTransitionOption[] = [
     {
       kind: 'FINISH_BLOCK',
-      title: 'Finish the block, then rebuild',
+      title: 'Keep going',
       consequence: nearlyDone
-        ? `${weeksLeft} week${weeksLeft === 1 ? '' : 's'} left. Progression data stays comparable and the next block picks fresh accessories on its own.`
+        ? `${weeksLeft} week${weeksLeft === 1 ? '' : 's'} left. The next block brings in new smaller lifts on its own.`
         : `${weeksLeft} weeks left, which is a long time to wait if the plan is not working for you.`,
       isRecommended: recommended === 'FINISH_BLOCK',
     },
     {
       kind: 'SWAP_ACCESSORIES',
-      title: 'Swap accessories now, keep the anchors',
+      title: 'Change the smaller lifts',
       consequence:
-        'Isolation work changes today, the tracked compounds stay. Use this when you are bored, not when you are stalled.',
+        'The main lifts stay, so your progress on them carries on. For when you are bored of the rest.',
       isRecommended: recommended === 'SWAP_ACCESSORIES',
     },
     {
       kind: 'DELOAD_THEN_REBUILD',
-      title: 'Deload this week, start fresh after',
-      consequence: `Costs you ${input.currentWeek} week${input.currentWeek === 1 ? '' : 's'} of accumulated progression on the current lifts.`,
+      title: 'Take the easy week now',
+      consequence: `Costs you ${input.currentWeek} week${input.currentWeek === 1 ? '' : 's'} of build-up on the current lifts, and the block ends after it.`,
       // Never the recommendation. It throws away progression to buy a fresh start the
       // block's own deload was going to provide anyway; it is here because someone who
       // genuinely wants it should be able to choose it knowingly.
@@ -65,9 +65,9 @@ export function blockTransitionOptions(input: {
     },
     {
       kind: 'EMERGENCY_REBUILD',
-      title: 'Emergency change — injury or equipment',
+      title: 'Build a new plan',
       consequence:
-        'Rebuilds around what you can do right now. Anchors your equipment still allows stay, everything else is chosen again.',
+        'For an injury, different equipment or different days. Main lifts you can still do stay.',
       isRecommended: recommended === 'EMERGENCY_REBUILD',
     },
   ]

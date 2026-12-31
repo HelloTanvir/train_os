@@ -212,7 +212,7 @@ export const SPLIT_BY_DAYS: Record<3 | 4 | 5 | 6, SplitDefinition> = {
     name: 'Upper / Lower ×2',
     days: ['upperA', 'lowerA', 'upperB', 'lowerB'],
     rationale:
-      'Every muscle twice a week with room for two anchor lifts a session. The most reliable four-day structure there is.',
+      'Every muscle twice a week with room for two main lifts a workout. The most reliable four-day structure there is.',
   },
   5: {
     split: 'UPPER_LOWER_PPL_5',

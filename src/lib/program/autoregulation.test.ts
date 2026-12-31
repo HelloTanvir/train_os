@@ -81,9 +81,9 @@ describe('describeVerdict', () => {
     expect(text).toBe('Adding 1 set to chest and triceps next Push A.')
   })
 
-  it('says the load stays flat when cutting', () => {
+  it('says the weights stay the same when cutting', () => {
     const text = describeVerdict(feedback({ workload: 2 }), ['QUADS'], 'Legs A', [], null, false)
-    expect(text).toBe('Cutting 1 set from quads next Legs A, load stays flat.')
+    expect(text).toBe('Cutting 1 set from quads next Legs A, and the weights stay the same.')
   })
 
   describe('joint pain', () => {
@@ -104,7 +104,7 @@ describe('describeVerdict', () => {
           },
         ]),
       ).toBe(
-        'Volume holds next Upper A. Barbell row is swapped for Chest-supported row. Joint pain is a stop sign.',
+        'Same number of sets next Upper A. Barbell row is swapped for Chest-supported row. Joint pain is a stop sign.',
       )
     })
 
@@ -113,7 +113,7 @@ describe('describeVerdict', () => {
         { exerciseId: 'a', from: 'Back extension', to: null, outcome: 'NOTHING_GENTLER' },
       ])
       expect(text).toBe(
-        'Volume holds next Upper A. Back extension stays, because your equipment has no gentler lift for the same muscle at these reps. Joint pain is a stop sign, so skip it if it still hurts.',
+        'Same number of sets next Upper A. Back extension stays, because your equipment has no gentler lift for the same muscle at these reps. Joint pain is a stop sign, so skip it if it still hurts.',
       )
     })
 
@@ -140,7 +140,7 @@ describe('describeVerdict', () => {
         'SHOULDER',
       )
       expect(text).toBe(
-        'Volume holds next Upper A. Barbell bench press is swapped for Flat dumbbell press, which should ask less of your shoulder. Barbell row stays, because it asks little of your shoulder. Joint pain is a stop sign.',
+        'Same number of sets next Upper A. Barbell bench press is swapped for Flat dumbbell press, which should ask less of your shoulder. Barbell row stays, because it asks little of your shoulder. Joint pain is a stop sign.',
       )
     })
 
@@ -181,27 +181,27 @@ describe('describeVerdict', () => {
         { exerciseId: 'a', from: 'Weighted dip', to: null, outcome: 'TODAY_ONLY' },
       ])
       expect(text).toBe(
-        'Volume holds next Upper A. Weighted dip was only for today. New plans avoid it for 26 weeks. Joint pain is a stop sign.',
+        'Same number of sets next Upper A. Weighted dip was only for today. New plans avoid it for 26 weeks. Joint pain is a stop sign.',
       )
     })
 
     it('still holds volume when every main lift was replaced for the day', () => {
       expect(pain([])).toBe(
-        'Volume holds next Upper A. Joint pain is a stop sign, so leave out whatever hurt until it settles.',
+        'Same number of sets next Upper A. Joint pain is a stop sign, so leave out whatever hurt until it settles.',
       )
     })
 
     it('promises nothing when the block has no later session', () => {
       const text = pain(null)
       expect(text).not.toContain('swapped')
-      expect(text).not.toContain('Volume holds')
+      expect(text).not.toContain('Same number of sets')
       expect(text).toContain('stop sign')
     })
   })
 
   it('still offers something useful when volume is unchanged', () => {
     expect(describeVerdict(feedback(), ['CHEST'], 'Push A', [], null, false)).toContain(
-      'add load or a rep',
+      'Add weight or a rep',
     )
   })
 })

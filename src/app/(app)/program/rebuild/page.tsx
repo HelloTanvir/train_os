@@ -29,16 +29,16 @@ export default async function RebuildPage() {
     <>
       <div className="border-line bg-ink sticky top-0 z-10 -mx-5 border-b px-5 pt-4 pb-2.5">
         <Link href="/program" className="text-dim text-xs">
-          ← Program
+          ← Plan
         </Link>
-        <h1 className="mt-1 text-xl font-extrabold tracking-[-0.02em]">Rebuild the block</h1>
+        <h1 className="mt-1 text-xl font-extrabold tracking-[-0.02em]">Build a new plan</h1>
       </div>
 
       <div className="mt-4">
         <p className="text-dim mb-4 text-[12.5px] leading-[1.55]">
-          This archives the current block and starts a new one. Your anchors stay wherever your
-          answers still allow them, and the accessories rotate, with their sets adjusted by how hard
-          your workouts felt. Everything you have logged stays where it is.
+          This replaces your current plan. Main lifts stay where your answers still allow them, the
+          smaller ones change, and their sets follow how hard your workouts felt. Everything you
+          have logged is kept.
         </p>
         <ConstraintsForm
           catalogue={catalogue}

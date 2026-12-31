@@ -23,9 +23,9 @@ export function E1rmChart({ series, unit }: { series: ChartSeries[]; unit: Unit 
   if (!selected || selected.points.length < 2) {
     return (
       <div>
-        <CardLabel>Estimated max</CardLabel>
+        <CardLabel>Your strength</CardLabel>
         <p className="text-dim mt-1.5 text-[12.5px] leading-[1.55]">
-          Two sessions on the same lift and the trend appears here.
+          Do the same lift in two workouts and its line appears here.
         </p>
       </div>
     )
@@ -120,8 +120,7 @@ export function E1rmChart({ series, unit }: { series: ChartSeries[]; unit: Unit 
       </div>
 
       <p className="text-faint mt-2 text-[11px] leading-[1.5]">
-        Estimated from your best working set, adjusted for the reps you left in reserve. Not a
-        tested max.
+        The most you could probably lift once, worked out from your best set. Not a tested max.
       </p>
     </div>
   )

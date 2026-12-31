@@ -4,8 +4,8 @@ import { useActionState, useMemo, useState } from 'react'
 import { Button } from '@/components/ledger/button'
 import { Card, CardLabel } from '@/components/ledger/card'
 import { PillField, SegmentedField } from '@/components/program/choice-controls'
-import { VolumeBars } from '@/components/program/volume-bars'
 import { WeekView } from '@/components/program/week-view'
+import { WhyThisPlan } from '@/components/program/why-this-plan'
 import { EXPERIENCE_LABEL } from '@/lib/program/experience'
 import { carriedKey } from '@/lib/program/carry'
 import type { MuscleBudget } from '@/lib/program/budget'
@@ -97,25 +97,25 @@ export function ConstraintsForm({
       ))}
 
       <Card>
-        <CardLabel>What the plan is built around</CardLabel>
+        <CardLabel>Your training</CardLabel>
         <div className="mt-3">
           <SegmentedField
-            legend="Days you can train"
+            legend="Days a week"
             name="daysPerWeek"
             options={DAYS}
             value={daysPerWeek}
             onChange={setDaysPerWeek}
           />
           <SegmentedField
-            legend="Session length"
+            legend="Time for each workout"
             name="sessionMinutes"
             options={LENGTHS}
             value={sessionMinutes}
             onChange={setSessionMinutes}
-            format={(minutes) => `${minutes}m`}
+            format={(minutes) => `${minutes} min`}
           />
           <SegmentedField
-            legend="How long you have lifted consistently"
+            legend="How long you have lifted regularly"
             name="experience"
             options={experienceSchema.options}
             value={experience}
@@ -123,7 +123,7 @@ export function ConstraintsForm({
             format={(level) => EXPERIENCE_LABEL[level]}
           />
           <PillField
-            legend="Equipment you actually have"
+            legend="Equipment you have"
             name="availableEquipment"
             options={PROGRAMMABLE_EQUIPMENT}
             selected={equipment}
@@ -131,7 +131,7 @@ export function ConstraintsForm({
             format={humanise}
           />
           <PillField
-            legend={`Priority muscles — ${MAX_PRIORITIES} at most`}
+            legend={`Muscles to focus on, up to ${MAX_PRIORITIES} (optional)`}
             name="priorityMuscles"
             options={BUDGETED_MUSCLES}
             selected={priorities}
@@ -144,11 +144,13 @@ export function ConstraintsForm({
         </div>
       </Card>
 
-      <Card>
-        <CardLabel>Split chosen for you</CardLabel>
-        <p className="mt-1.5 mb-1.5 text-lg font-extrabold">{preview.splitName}</p>
-        <p className="text-dim text-[12.5px] leading-[1.55]">{preview.splitRationale}</p>
-      </Card>
+      <p className="text-warn mb-2 text-[11.5px] empty:hidden" role="status" aria-live="polite">
+        {state.error}
+      </p>
+
+      <Button type="submit" disabled={pending} className="mb-3">
+        {pending ? 'Building your plan' : 'Build this plan'}
+      </Button>
 
       <Card>
         <WeekView
@@ -158,28 +160,7 @@ export function ConstraintsForm({
         />
       </Card>
 
-      <Card>
-        <VolumeBars ledger={preview.ledger} />
-      </Card>
-
-      <Card>
-        <CardLabel>Engine notes</CardLabel>
-        <ul className="mt-1.5 space-y-2">
-          {preview.notes.map((note) => (
-            <li key={note.text} className="text-dim text-[12.5px] leading-[1.55]">
-              {note.text}
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      <p className="text-warn mb-2 min-h-[16px] text-[11.5px]" role="status" aria-live="polite">
-        {state.error}
-      </p>
-
-      <Button type="submit" disabled={pending}>
-        {pending ? 'Building the block' : 'Build this block'}
-      </Button>
+      <WhyThisPlan report={preview} />
     </form>
   )
 }

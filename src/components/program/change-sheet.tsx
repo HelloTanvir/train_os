@@ -73,10 +73,9 @@ export function ChangeProgramSheet({
         className="bg-ink border-line max-h-[88%] overflow-y-auto rounded-t-2xl"
       >
         <SheetHeader>
-          <SheetTitle className="text-lg font-extrabold">Change the program</SheetTitle>
+          <SheetTitle className="text-lg font-extrabold">Change the plan</SheetTitle>
           <SheetDescription className="text-dim text-xs leading-[1.55]">
-            You are {currentWeek} of {totalWeeks} weeks into this block. How you change matters more
-            than what you change to.
+            You are {currentWeek} of {totalWeeks} weeks into this block.
           </SheetDescription>
         </SheetHeader>
 
