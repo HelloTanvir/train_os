@@ -7,8 +7,8 @@ ENV NEXT_TELEMETRY_DISABLED=1 NPM_CONFIG_UPDATE_NOTIFIER=false
 WORKDIR /app
 
 # `npm ci` generates the Prisma client, whose config needs DIRECT_URL set. Nothing connects to it.
-COPY package.json package-lock.json prisma.config.ts ./
-COPY prisma ./prisma
+COPY --chown=node package.json package-lock.json prisma.config.ts ./
+COPY --chown=node prisma ./prisma
 RUN DIRECT_URL=postgresql://unused npm ci
 
 # Next.js writes these into the browser bundle, so changing one means building again.
@@ -19,7 +19,8 @@ ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
     NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY \
     NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 
-COPY . .
+# Owned by the user below, because `update` pulls code as files only their owner can read.
+COPY --chown=node . .
 RUN npm run build && chown -R node .next
 
 ENV NODE_ENV=production
