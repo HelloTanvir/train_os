@@ -135,3 +135,32 @@ describe('choosing an anchor', () => {
     expect(anchor([offTarget])).toBe('b-press')
   })
 })
+
+describe('a lift too hard for a new lifter', () => {
+  const pullUp = row('weighted-pull-up', { isStretchBiased: true })
+  const easier = row('z-pulldown')
+  const beginner = { experience: 'BEGINNER' } as const
+
+  it('gives way to an easier one, ahead of the stretch rule', () => {
+    expect(pick([pullUp, easier], beginner)).toBe('z-pulldown')
+    expect(pick([pullUp, easier], beginner, [], 'ANCHOR')).toBe('z-pulldown')
+  })
+
+  it('gives way even when the easier one is already in the week', () => {
+    expect(pick([pullUp, easier], beginner, [easier.id])).toBe('z-pulldown')
+  })
+
+  it('is still chosen when nothing else covers the movement', () => {
+    expect(pick([pullUp], beginner)).toBe('weighted-pull-up')
+  })
+
+  it('comes before a lift that hurt', () => {
+    expect(pick([pullUp, easier], { ...beginner, painfulIds: new Set([easier.id]) })).toBe(
+      'weighted-pull-up',
+    )
+  })
+
+  it.each(['INTERMEDIATE', 'ADVANCED'] as const)('is an ordinary lift for %s', (experience) => {
+    expect(pick([pullUp, easier], { experience })).toBe('weighted-pull-up')
+  })
+})

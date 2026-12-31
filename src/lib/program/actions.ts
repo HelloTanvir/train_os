@@ -173,6 +173,7 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
       excludedIds: new Set(program.constraints.excludedExerciseIds),
       preferLowFatigue: program.constraints.sessionMinutes <= 45,
       painfulIds: new Set(painfulIds),
+      experience: program.constraints.experience,
     },
     program.constraints.sessionMinutes,
   )

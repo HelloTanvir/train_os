@@ -1,5 +1,12 @@
-import type { BudgetedMuscle, Equipment, MovementPattern, SlotRole } from '@/lib/validation/domain'
+import type {
+  BudgetedMuscle,
+  Equipment,
+  Experience,
+  MovementPattern,
+  SlotRole,
+} from '@/lib/validation/domain'
 import type { CatalogueExercise } from './catalogue'
+import { isTooHard } from './experience'
 import { PATTERN_MUSCLES, ROLE_PRESCRIPTION } from './patterns'
 import { fitsAnchorReps, repRangeGap } from './rep-range'
 
@@ -19,6 +26,8 @@ export interface SelectionOptions {
   previousIds?: ReadonlySet<string>
   /** Lifts that hurt. Used only when the pattern has nothing else at all. */
   painfulIds?: ReadonlySet<string>
+  /** A new lifter gets a lift that is too hard only when the pattern has nothing else. */
+  experience?: Experience
 }
 
 export function newSelectionState(): SelectionState {
@@ -87,14 +96,17 @@ export function selectForPattern(
   // Ahead of every rule below, including the stretch guarantee: pain overrides, never competes.
   const painless = preferring(eligible, (exercise) => !options.painfulIds?.has(exercise.id))
 
+  // Next, because a lift the user cannot do trains nothing. An easier lift twice in a week beats it.
+  const suitable = preferring(painless, (exercise) => !isTooHard(exercise, options.experience))
+
   const targetMuscle = PATTERN_MUSCLES[pattern].primary
   const candidates =
     role === 'ANCHOR'
       ? preferring(
-          preferring(painless, fitsAnchorReps),
+          preferring(suitable, fitsAnchorReps),
           (exercise) => exercise.primaryMuscle === targetMuscle,
         )
-      : painless
+      : suitable
   const available = preferring(candidates, (exercise) => !state.used.has(exercise.id))
 
   const stretchWanted = !state.stretchCovered.has(targetMuscle)

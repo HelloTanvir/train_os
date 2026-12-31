@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BUDGETED_MUSCLES, experienceSchema } from '@/lib/validation/domain'
+import { db } from '@/lib/db/client'
 import { fullCatalogue } from '@test/fixtures/catalogue'
 import { DEFAULT_MUSCLE_BUDGETS, weeklyTargets } from './budget'
 import {
@@ -10,6 +11,7 @@ import {
 } from './compose'
 import type { Constraints } from './constraints'
 import { DEFAULT_CONSTRAINTS } from './defaults'
+import { isTooHard } from './experience'
 import { generateProgram } from './generate'
 import { blockWeeks, weekPrescription } from './progression'
 import { estimateSessionSeconds } from './time'
@@ -144,4 +146,58 @@ describe('an experienced lifter', () => {
 
 it('says nothing about experience for the standard plan', () => {
   expect(experienceNote(generate({}))).toBeUndefined()
+})
+
+describe('lifts too hard for a new lifter', () => {
+  const hardLifts = (program: ReturnType<typeof generate>) =>
+    program.days
+      .flatMap((day) => day.slots.map((slot) => slot.exercise))
+      .filter((lift) => isTooHard(lift, 'BEGINNER'))
+
+  it.skipIf(!process.env.DATABASE_URL)('are all in the library', async () => {
+    const lifts = await db().exercise.findMany({ select: { slug: true } })
+    expect(lifts.filter((lift) => isTooHard(lift, 'BEGINNER'))).toHaveLength(11)
+  })
+
+  it.each(WEEKS)('stay out of a full gym plan, $daysPerWeek x $sessionMinutes', (week) => {
+    const beginner = generate({ ...week, experience: 'BEGINNER' })
+    expect(hardLifts(beginner)).toEqual([])
+    expect(beginner.uncovered).toEqual([])
+    expect(hardLifts(generate(week)).length).toBeGreaterThan(0)
+  })
+
+  it('cost the abs no work, and add none past target', () => {
+    const { ledger } = generate({ experience: 'BEGINNER' })
+    expect(ledger.shortfalls).toEqual([])
+    const abs = ledger.rows.find((row) => row.muscle === 'ABS')!
+    expect(abs.total).toBe(abs.target)
+  })
+
+  it('fill a movement the equipment has nothing else for', () => {
+    const home = { availableEquipment: ['DUMBBELL', 'BODYWEIGHT'] } as const
+    const beginner = generate({ ...home, experience: 'BEGINNER' } as never)
+    expect(hardLifts(beginner).map((lift) => lift.movementPattern)).toContain('VERTICAL_PULL')
+    expect(beginner.uncovered).toEqual(generate(home as never).uncovered)
+  })
+
+  it('leave at the next plan, even as a main lift, and stay for everyone else', () => {
+    const catalogue = fullCatalogue()
+    const pullUp = catalogue.find((lift) => lift.slug === 'weighted-pull-up')!
+    const previous = { anchorIds: [pullUp.id], accessoryIds: [], painfulIds: [] }
+    const rebuild = (experience: Constraints['experience'], from = catalogue) =>
+      lifts(
+        generateProgram({
+          constraints: { ...DEFAULT_CONSTRAINTS, daysPerWeek: 6, experience },
+          catalogue: from,
+          previous,
+        }).days,
+      ).flat()
+
+    expect(rebuild('INTERMEDIATE')).toContain('weighted-pull-up')
+    expect(rebuild('BEGINNER')).not.toContain('weighted-pull-up')
+    const noOther = catalogue.filter(
+      (lift) => lift.movementPattern !== 'VERTICAL_PULL' || lift === pullUp,
+    )
+    expect(rebuild('BEGINNER', noOther)).toContain('weighted-pull-up')
+  })
 })

@@ -1,6 +1,7 @@
 import {
   JOINT_LOAD_FIELD,
   type BudgetedMuscle,
+  type Experience,
   type Joint,
   type JointLoads,
   type SlotRole,
@@ -11,6 +12,7 @@ import {
   MAX_SETS_PER_SLOT,
   MIN_SETS_PER_SLOT,
 } from './compose'
+import { isTooHard } from './experience'
 import { overlapsRepRange, repRangeGap } from './rep-range'
 
 /**
@@ -225,17 +227,31 @@ export interface JointPainPlan<Swap = LiftSwap> {
  *
  * The finish sheet shows this and the server applies it, so the sheet cannot promise a swap
  * the server then finds it has no lift for.
+ *
+ * A new lifter gets a lift that is too hard only when nothing else spares the joint as well as it
+ * does, or nothing else is gentler at all.
  */
 export function planJointPainSwaps(
   slots: readonly (SwappableSlot & { role: SlotRole })[],
   catalogue: readonly SwapCandidate[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
   joint: Joint | null,
+  experience?: Experience,
 ): JointPainPlan {
+  const gentlerLift = (slot: SwappableSlot, isNamed: boolean) => {
+    const choose = (from: readonly SwapCandidate[]) =>
+      chooseGentlerLift(slot, from, availableEquipment, joint, isNamed)
+    const suitable = choose(
+      catalogue.filter((lift) => lift.id === slot.exercise.id || !isTooHard(lift, experience)),
+    )
+    if (suitable.outcome === 'SPARES_JOINT') return suitable
+    const any = choose(catalogue)
+    return any.outcome === 'SPARES_JOINT' || !suitable.to ? any : suitable
+  }
   const plan = (chosen: typeof slots, isNamed: boolean): LiftSwap[] =>
     chosen.map((slot) => ({
       from: slot.exercise,
-      ...chooseGentlerLift(slot, catalogue, availableEquipment, joint, isNamed),
+      ...gentlerLift(slot, isNamed),
     }))
 
   return {

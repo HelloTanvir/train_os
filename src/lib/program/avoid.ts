@@ -1,13 +1,15 @@
+import type { Experience } from '@/lib/validation/domain'
 import { alternativesFor } from './adjust'
 import type { CatalogueExercise } from './catalogue'
 import type { ComposedDay, ComposedSlot } from './compose'
+import { isTooHard } from './experience'
 import { pairSupersets } from './supersets'
 
 /**
  * A plan without one lift, because the user never wants it.
  *
  * Each slot takes the closest lift for the same muscle and movement, one new to the plan where
- * there is one. With nothing left that their equipment can do, the slot comes off: a lift someone
+ * there is one, and one too hard for the user only when nothing else fits. With nothing left that their equipment can do, the slot comes off: a lift someone
  * will not do is no training either way. A day's only slot stays, since an empty day cannot be
  * trained or finished.
  */
@@ -17,8 +19,10 @@ export function withoutLift(
   /** Lifts that may be chosen, so without ones that hurt or are unwanted. */
   candidates: readonly CatalogueExercise[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
+  experience?: Experience,
 ): { days: ComposedDay[]; replacement: CatalogueExercise | null; removed: boolean } {
   const inPlan = new Set(days.flatMap((day) => day.slots.map((slot) => slot.exercise.id)))
+  const suitable = candidates.filter((lift) => !isTooHard(lift, experience))
   let replacement: CatalogueExercise | null = null
   let removed = false
 
@@ -30,7 +34,8 @@ export function withoutLift(
     const { id } = replacement ?? {}
     return (
       from(candidates.filter((lift) => lift.id === id)) ??
-      from(candidates.filter((lift) => !inPlan.has(lift.id))) ??
+      from(suitable.filter((lift) => !inPlan.has(lift.id))) ??
+      from(suitable.filter((lift) => !inDay.has(lift.id))) ??
       from(candidates.filter((lift) => !inDay.has(lift.id)))
     )
   }

@@ -8,6 +8,7 @@ import {
 } from '@/lib/db/lift-preferences'
 import { getActiveProgram, getPreviousBlock, getProgrammableCatalogue } from '@/lib/db/programs'
 import { deleteAllTraining } from '@/lib/db/sessions-write'
+import { fullCatalogue } from '@test/fixtures/catalogue'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { withoutLift } from './avoid'
 import type { ComposedDay } from './compose'
@@ -110,5 +111,38 @@ describe.skipIf(!hasDatabase).sequential('a lift the user never wants', () => {
       removed: false,
       days: [{ slots: [{ exercise: { id: exercise.id } }] }],
     })
+  })
+})
+
+describe('a stand-in for a new lifter', () => {
+  const library = fullCatalogue()
+  const lift = (slug: string) => library.find((entry) => entry.slug === slug)!
+  const unwanted = lift('lat-pulldown')
+  const day: ComposedDay = {
+    key: 'UPPER_A',
+    name: 'Upper A',
+    dayIndex: 0,
+    slots: [
+      {
+        order: 0,
+        exercise: unwanted,
+        role: 'SECONDARY',
+        targetSets: 3,
+        repRangeLow: 8,
+        repRangeHigh: 12,
+        restSeconds: 120,
+        supersetGroup: null,
+      },
+    ],
+  }
+  const standIn = (candidates: typeof library) =>
+    withoutLift([day], unwanted.id, candidates, new Set(['BODYWEIGHT', 'CABLE']), 'BEGINNER')
+      .replacement?.slug
+
+  it('is an easier lift where there is one, and a hard one where there is not', () => {
+    const hard = lift('weighted-pull-up')
+    const easier = { ...hard, id: 'z', slug: 'z-pulldown' }
+    expect(standIn([hard, easier])).toBe('z-pulldown')
+    expect(standIn([hard])).toBe('weighted-pull-up')
   })
 })

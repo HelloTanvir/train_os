@@ -54,6 +54,7 @@ async function dropFromPlan(
     lift.id,
     catalogue.filter(({ id }) => !unwanted.has(id)),
     new Set(program.constraints.availableEquipment),
+    program.constraints.experience,
   )
   if (!replacement && !removed) {
     return 'It stays in your current plan, because nothing else fits there.'
