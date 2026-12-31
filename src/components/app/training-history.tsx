@@ -15,6 +15,7 @@ import {
   findLiftChoicesAction,
   importHistoryAction,
 } from '@/lib/history/actions'
+import { downloadHistory } from '@/lib/history/download'
 import { parseHevy, type HevyHistory } from '@/lib/history/hevy'
 import { IMPORT_BATCH_SIZE } from '@/lib/validation/history'
 
@@ -80,13 +81,6 @@ export function TrainingHistory({ imported }: { imported: ImportSummary | null }
     setMessage('Imported history removed.')
   }
 
-  const download = () => {
-    const { timeZone } = Intl.DateTimeFormat().resolvedOptions()
-    const link = document.createElement('a')
-    link.href = `/settings/export?${new URLSearchParams({ timeZone })}`
-    link.click()
-  }
-
   return (
     <>
       {/* The server's clock can put a late workout on another day than the phone's. */}
@@ -117,7 +111,7 @@ export function TrainingHistory({ imported }: { imported: ImportSummary | null }
         <Button onClick={() => document.getElementById(fileId)?.click()} disabled={busy}>
           Import from Hevy
         </Button>
-        <Button variant="ghost" onClick={download}>
+        <Button variant="ghost" onClick={downloadHistory}>
           Export everything
         </Button>
         {imported && !removing && (

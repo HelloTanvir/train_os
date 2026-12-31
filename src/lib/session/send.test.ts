@@ -2,10 +2,11 @@ import 'fake-indexeddb/auto'
 import { get, set } from 'idb-keyval'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/lib/db/client'
-import { startSession } from '@/lib/db/sessions-write'
+import { cancelSession, deleteAllTraining, startSession } from '@/lib/db/sessions-write'
 import type { SetLogInput } from '@/lib/validation/session'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import * as actions from './actions'
+import { cancelWorkout } from './cancel'
 import { enqueueSet, readQueue } from './queue'
 import { sendFinish, sendSets, sendStart } from './send'
 import {
@@ -38,6 +39,7 @@ vi.mock('./actions', async (importOriginal) => {
     startSessionAction: vi.fn(overTheNetwork(real.startSessionAction)),
     syncSetsAction: vi.fn(overTheNetwork(real.syncSetsAction)),
     finishSessionAction: vi.fn(overTheNetwork(real.finishSessionAction)),
+    cancelSessionAction: vi.fn(overTheNetwork(real.cancelSessionAction)),
   }
 })
 
@@ -312,14 +314,63 @@ describe.skipIf(!hasDatabase).sequential('starting a workout with no signal', ()
     expect(await nextSessionId('someone-else', day, 1)).not.toBe(sessionId)
   })
 
+  it('lets go of a workout cancelled on another device', async () => {
+    await startOnPhone()
+    await sendSets(sessionId)
+    await cancelSession(caller.id, sessionId)
+    await keepWaiting({ sessionId, userId: caller.id, finish })
+    await enqueueSet(sessionId, {
+      clientId: crypto.randomUUID(),
+      exerciseId: days[0]!.slots[0]!.exerciseId,
+      programSlotId: days[0]!.slots[0]!.id,
+      setNumber: 2,
+      weight: 100,
+      reps: 5,
+      rir: 2,
+      isWarmup: false,
+      completedAt: new Date(),
+    })
+
+    expect(await sendSets(sessionId)).toBe('gone')
+    expect(await sendFinish(sessionId, finish)).toMatchObject({ status: 'refused' })
+    expect(await readWaiting(caller.id)).toEqual([])
+    expect(await sessions()).toMatchObject([{ status: 'ABANDONED', setLogs: [], feedback: null }])
+  })
+
+  it('lets go of a workout whose plan was deleted before it could be sent', async () => {
+    await startOnPhone()
+    await keepWaiting({ sessionId, userId: caller.id, finish })
+    await deleteAllTraining(caller.id)
+    expect(await sendFinish(sessionId, finish)).toMatchObject({ status: 'refused' })
+    expect(await readWaiting(caller.id)).toEqual([])
+    expect(await sessions()).toEqual([])
+  })
+
+  it('cancels from the phone, whether or not the server has heard of the workout', async () => {
+    await startOnPhone()
+    network.mode = 'offline'
+    expect(await cancelWorkout(sessionId)).toEqual({ status: 'dropped here' })
+    expect(await readQueue(sessionId)).toEqual([])
+    // The page saved on the phone is under this id, and is what starts it again with no signal.
+    expect(await nextSessionId(caller.id, days[0]!.id, 1)).toBe(sessionId)
+
+    network.mode = 'online'
+    await startOnPhone()
+    await sendSets(sessionId)
+    network.mode = 'offline'
+    expect(await cancelWorkout(sessionId)).toMatchObject({ status: 'failed' })
+    network.mode = 'online'
+    expect(await cancelWorkout(sessionId)).toEqual({ status: 'cancelled' })
+    expect(await sessions()).toMatchObject([{ status: 'ABANDONED', setLogs: [] }])
+    expect(await nextSessionId(caller.id, days[0]!.id, 1)).not.toBe(sessionId)
+  })
+
   it('refuses a day or a session that belongs to someone else', async () => {
     await startOnPhone()
     await sendSets(sessionId)
     const planned = { programDayId: days[0]!.id, weekIndex: 1, startedAt }
     caller.id = (await createTestUser('offline-start-stranger')).id
-    await expect(actions.startSessionAction({ sessionId, ...planned })).rejects.toThrow(
-      /does not belong to you/,
-    )
+    expect(await actions.startSessionAction({ sessionId, ...planned })).toEqual({ sessionId: null })
 
     const programId = await giveUserAProgram(caller.id)
     const own = await db().programDay.findFirstOrThrow({ where: { programId } })

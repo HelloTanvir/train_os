@@ -86,6 +86,16 @@ export default async function InsightsPage() {
       />
 
       <div className="mt-4">
+        <Link
+          href="/insights/workouts"
+          className="bg-surface border-line mb-2.5 flex min-h-12 items-center justify-between rounded-[10px] border px-4 text-[14px] font-semibold"
+        >
+          Past workouts
+          <span className="text-dim" aria-hidden>
+            →
+          </span>
+        </Link>
+
         <Card>
           <CardLabel>What to know</CardLabel>
           <div className="mt-1">

@@ -4,7 +4,13 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { isKept } from '@/lib/offline/copies'
 import { sendStart, type StartOutcome } from './send'
-import { forgetWaiting, keepWaiting, nextSessionId, sessionPath } from './waiting'
+import {
+  forgetNextSession,
+  forgetWaiting,
+  keepWaiting,
+  nextSessionId,
+  sessionPath,
+} from './waiting'
 
 /** A gym's signal often hangs rather than failing. The same wait as public/sw.js gives a page. */
 const PATIENCE_MS = 4000
@@ -37,6 +43,13 @@ export function useStart(userId: string) {
       if (outcome.status === 'blocked') {
         await forgetWaiting(sessionId, 'start')
         router.push(sessionPath(outcome.openSessionId))
+        return
+      }
+
+      if (outcome.status === 'gone') {
+        await forgetNextSession()
+        setError('Your plan changed on another device. This is the latest.')
+        router.refresh()
         return
       }
 

@@ -1,4 +1,4 @@
-import { get, update } from 'idb-keyval'
+import { del, get, update } from 'idb-keyval'
 import { z } from 'zod'
 import { sessionFeedbackSchema } from '@/lib/validation/session'
 
@@ -122,6 +122,11 @@ export async function nextSessionId(
     return { sessionId, userId, programDayId, weekIndex }
   }).catch(() => undefined)
   return sessionId
+}
+
+/** So the next start gets a new id. The last one belongs to a workout that was cancelled. */
+export async function forgetNextSession(): Promise<void> {
+  await del(NEXT).catch(() => undefined)
 }
 
 /** Where a session opens. The day and week let the server show it before it has been started. */

@@ -15,7 +15,7 @@ import { loadIncrement, roundToIncrement } from '@/lib/training/load'
 import type { Unit } from '@/lib/validation/domain'
 
 /** Past five, "how many more" is a guess, and the answer is the same: too light. */
-const REPS_LEFT = [0, 1, 2, 3, 4, 5] as const
+export const REPS_LEFT = [0, 1, 2, 3, 4, 5] as const
 
 /**
  * Logging one lift: the sets done so far, and the one to do now.
@@ -215,7 +215,7 @@ function NextSet({
 const STEP = 'text-bone flex h-13 w-11 flex-none items-center justify-center'
 
 /** A number with a button on each side, big enough to hit without looking twice. */
-function Stepper({
+export function Stepper({
   caption,
   label,
   value,
@@ -227,7 +227,7 @@ function Stepper({
   caption: string
   label: string
   value: string
-  suggested: number | undefined
+  suggested?: number | undefined
   inputMode: 'decimal' | 'numeric'
   onChange: (value: string) => void
   onStep: (direction: 1 | -1) => void

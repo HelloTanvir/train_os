@@ -6,9 +6,10 @@ import { sendSets } from './send'
 
 /**
  * `unstored` is `offline` with nothing on the phone to fall back on: closing the page loses it.
+ * `gone` means it was cancelled or deleted on another device.
  * `blocked` means a different workout is open elsewhere, so this one stays here until it is done.
  */
-export type SyncState = 'synced' | 'pending' | 'offline' | 'unstored' | 'blocked'
+export type SyncState = 'synced' | 'pending' | 'offline' | 'unstored' | 'blocked' | 'gone'
 
 /** How long to wait before retrying a send that failed. */
 export const RETRY_MS = 8000
