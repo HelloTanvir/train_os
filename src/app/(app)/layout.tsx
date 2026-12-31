@@ -24,7 +24,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         >
           Skip to content
         </a>
-        <main id="main" className="flex-1 overflow-y-auto overscroll-contain px-5 pb-8">
+        {/* The scroll padding is the sticky header's height. Opening a screen scrolls its first
+            part to the top, which without it is underneath the header. */}
+        <main
+          id="main"
+          className="flex-1 scroll-pt-24 overflow-y-auto overscroll-contain px-5 pb-8"
+        >
           {children}
         </main>
         <AppNav />

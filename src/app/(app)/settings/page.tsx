@@ -32,7 +32,7 @@ export default async function SettingsPage() {
         </div>
       </Card>
 
-      <Card id="painful-lifts" className="mt-4 scroll-mt-24">
+      <Card id="painful-lifts" className="mt-4">
         <CardLabel>Lifts that hurt</CardLabel>
         <PainfulLifts lifts={painfulLifts} />
       </Card>
