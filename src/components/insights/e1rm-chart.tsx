@@ -2,13 +2,8 @@
 
 import { useState } from 'react'
 import { CardLabel } from '@/components/ledger/card'
-import type { TrendPoint } from '@/lib/insights/trends'
-
-export interface ChartSeries {
-  exerciseId: string
-  name: string
-  points: { date: string; e1rm: number }[]
-}
+import type { ChartSeries } from '@/lib/insights/chart-series'
+import type { Unit } from '@/lib/validation/domain'
 
 const WIDTH = 340
 const HEIGHT = 140
@@ -21,7 +16,7 @@ const PADDING = 8
  * points; a library would ship tens of kilobytes to a phone in a gym to draw a line this
  * component draws in fifteen.
  */
-export function E1rmChart({ series }: { series: ChartSeries[] }) {
+export function E1rmChart({ series, unit }: { series: ChartSeries[]; unit: Unit }) {
   const [selectedId, setSelectedId] = useState(series[0]?.exerciseId ?? '')
   const selected = series.find((entry) => entry.exerciseId === selectedId) ?? series[0]
 
@@ -78,7 +73,7 @@ export function E1rmChart({ series }: { series: ChartSeries[] }) {
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         width="100%"
         role="img"
-        aria-label={`${selected.name}: estimated max from ${Math.round(first)} to ${Math.round(last)} kilograms across ${values.length} sessions`}
+        aria-label={`${selected.name}: estimated max from ${Math.round(first)} to ${Math.round(last)} ${unit.toLowerCase()} across ${values.length} sessions`}
       >
         <path
           d={`${line} L ${coordinates[coordinates.length - 1]?.[0]?.toFixed(1)} ${HEIGHT} L ${coordinates[0]?.[0]?.toFixed(1)} ${HEIGHT} Z`}
@@ -109,7 +104,9 @@ export function E1rmChart({ series }: { series: ChartSeries[] }) {
       <div className="mt-3 flex gap-6">
         <div>
           <CardLabel>Now</CardLabel>
-          <b className="block font-mono text-lg tabular-nums">{Math.round(last)} kg</b>
+          <b className="block font-mono text-lg tabular-nums">
+            {Math.round(last)} {unit.toLowerCase()}
+          </b>
         </div>
         <div>
           <CardLabel>Change</CardLabel>
@@ -117,7 +114,7 @@ export function E1rmChart({ series }: { series: ChartSeries[] }) {
             className={`block font-mono text-lg tabular-nums ${delta >= 0 ? 'text-signal' : 'text-warn'}`}
           >
             {delta >= 0 ? '+' : ''}
-            {delta} kg
+            {delta} {unit.toLowerCase()}
           </b>
         </div>
       </div>
@@ -128,19 +125,4 @@ export function E1rmChart({ series }: { series: ChartSeries[] }) {
       </p>
     </div>
   )
-}
-
-export function toSeries(
-  exercises: { exerciseId: string; name: string; points: TrendPoint[] }[],
-): ChartSeries[] {
-  return exercises
-    .filter((exercise) => exercise.points.length >= 2)
-    .map((exercise) => ({
-      exerciseId: exercise.exerciseId,
-      name: exercise.name,
-      points: exercise.points.map((point) => ({
-        date: point.date.toISOString(),
-        e1rm: point.topSetE1rm,
-      })),
-    }))
 }
