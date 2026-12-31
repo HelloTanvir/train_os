@@ -1,11 +1,5 @@
-/* eslint-disable @next/next/no-img-element --
- * Imported demonstration photos are served from a public-domain CDN. Routing them through
- * next/image would mean a remote-pattern entry per host and the optimiser fetching and
- * re-encoding seventeen hundred stock photographs, for no benefit over a lazily loaded
- * <img> with fixed aspect ratio. Media an admin uploads goes through Supabase Storage,
- * which already serves the right size.
- */
 import { CardLabel } from '@/components/ledger/card'
+import { Demonstration } from '@/components/library/demonstration'
 import type { ExerciseDetail } from '@/lib/db/exercises'
 import { humanise } from '@/lib/format'
 
@@ -23,12 +17,7 @@ export function ExerciseDetailBody({ exercise }: { exercise: ExerciseDetail }) {
   return (
     <div>
       {cover ? (
-        <img
-          src={cover.url}
-          alt={`${exercise.name} demonstration`}
-          loading="lazy"
-          className="border-line bg-raise mb-3 aspect-[16/10] w-full rounded-lg border object-cover"
-        />
+        <Demonstration media={cover} alt={`${exercise.name} demonstration`} className="mb-3" />
       ) : (
         <div className="border-line bg-raise text-faint mb-3 flex aspect-[16/10] items-center justify-center rounded-lg border text-xs">
           No demonstration yet
@@ -104,12 +93,10 @@ export function ExerciseDetailBody({ exercise }: { exercise: ExerciseDetail }) {
           <CardLabel className="mt-5 mb-2">More angles</CardLabel>
           <div className="grid grid-cols-2 gap-2">
             {exercise.media.slice(1).map((item) => (
-              <img
+              <Demonstration
                 key={item.id}
-                src={item.url}
-                alt={item.angle ? `${exercise.name}, ${item.angle}` : `${exercise.name}`}
-                loading="lazy"
-                className="border-line bg-raise aspect-[16/10] w-full rounded-lg border object-cover"
+                media={item}
+                alt={item.angle ? `${exercise.name}, ${item.angle}` : exercise.name}
               />
             ))}
           </div>

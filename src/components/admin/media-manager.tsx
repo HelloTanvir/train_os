@@ -1,12 +1,13 @@
 'use client'
 
-/* eslint-disable @next/next/no-img-element -- see components/library/exercise-detail.tsx */
+/* eslint-disable @next/next/no-img-element -- see components/library/demonstration.tsx */
 
 import { useActionState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ledger/button'
 import { Card, CardLabel } from '@/components/ledger/card'
 import { FieldLabel, TextInput } from '@/components/ledger/field'
+import { isDrawing } from '@/lib/demonstrations/path'
 import { deleteMediaAction, uploadMediaAction, type AdminResult } from '@/lib/admin/actions'
 
 const INITIAL: AdminResult = { error: null }
@@ -29,7 +30,10 @@ export function MediaManager({
   const [state, formAction, pending] = useActionState(uploadMediaAction, INITIAL)
   const [removing, startRemoving] = useTransition()
 
-  const nextSlot = media.length > 0 ? Math.max(...media.map((item) => item.order)) + 1 : 0
+  // The first upload takes the place of Ledger's own drawing, which only stands in for one.
+  const nextSlot = media.every((item) => isDrawing(item.url))
+    ? 0
+    : Math.max(...media.map((item) => item.order)) + 1
 
   return (
     <Card>

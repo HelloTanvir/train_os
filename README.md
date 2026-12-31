@@ -76,6 +76,7 @@ src/
     training/     e1RM, load increments, volume maths
     insights/     trend detection
     history/      reading and writing Hevy's file, matching its lifts to ours
+    demonstrations/  the moving drawings of the hand-written exercises
     db/           Prisma client and queries
     auth/         Supabase clients, session helpers, role guards
     validation/   Zod schemas shared by client and server

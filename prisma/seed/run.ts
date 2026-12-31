@@ -1,5 +1,6 @@
 import { DEFAULT_MUSCLE_BUDGETS } from '@/lib/program/budget'
-import { BUDGETED_MUSCLES } from '@/lib/validation/domain'
+import { demonstrationUrl } from '@/lib/demonstrations'
+import { BUDGETED_MUSCLES, type MediaKind } from '@/lib/validation/domain'
 import { scriptDb } from '../../scripts/db'
 import { jointLoadsFor } from './content/joint-load'
 import { loadCoreExercises } from './content/load'
@@ -126,6 +127,9 @@ export async function seedCore(
       })
     }
 
+    const drawing = demonstrationUrl(exercise.slug)
+    if (drawing && mayWriteRelation(previous, 'media')) await seedMedia(row.id, [drawing], 'LOOP')
+
     written += 1
   }
 
@@ -182,7 +186,7 @@ export async function seedImported(
     }
 
     if (mayWriteRelation(previous, 'media')) {
-      await seedMedia(row.id, exercise.imageUrls)
+      await seedMedia(row.id, exercise.imageUrls, 'IMAGE')
     }
 
     written += 1
@@ -191,12 +195,16 @@ export async function seedImported(
   return written
 }
 
-async function seedMedia(exerciseId: string, imageUrls: readonly string[]): Promise<void> {
-  for (const [order, url] of imageUrls.entries()) {
+async function seedMedia(
+  exerciseId: string,
+  urls: readonly string[],
+  kind: MediaKind,
+): Promise<void> {
+  for (const [order, url] of urls.entries()) {
     await scriptDb.exerciseMedia.upsert({
       where: { exerciseId_order: { exerciseId, order } },
-      create: { exerciseId, order, storagePath: url, kind: 'IMAGE', angle: null },
-      update: { storagePath: url, kind: 'IMAGE' },
+      create: { exerciseId, order, storagePath: url, kind, angle: null },
+      update: { storagePath: url, kind },
     })
   }
 }

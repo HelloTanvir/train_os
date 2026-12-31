@@ -1,5 +1,6 @@
 import 'server-only'
 import { db } from '@/lib/db/client'
+import { MEDIA_SELECT, mediaView, type ExerciseMediaView } from '@/lib/db/exercises'
 import { getImportedPerformance } from '@/lib/db/history'
 import {
   getNamedPainfulLifts,
@@ -28,7 +29,12 @@ export interface LiftView extends LiftInput {
   name: string
   joints: JointLoads
   warmup: WarmupRamp
-  guide: { name: string; summary: string; content: ExerciseGuideContent }
+  guide: {
+    name: string
+    summary: string
+    demonstration: ExerciseMediaView | null
+    content: ExerciseGuideContent
+  }
   /** §7.8's verdict on last session, and what it means for today's numbers. */
   progression: {
     action: ProgressionAction
@@ -68,6 +74,7 @@ const LIFT_SELECT = {
   equipment: true,
   ...JOINT_LOAD_SELECT,
   guide: { select: { steps: true, cues: true, commonMistakes: true } },
+  media: { orderBy: { order: 'asc' }, take: 1, select: MEDIA_SELECT },
 } as const
 
 /**
@@ -162,6 +169,7 @@ export async function getSessionSlots(
       cues: lift.guide?.cues ?? [],
       commonMistakes: lift.guide?.commonMistakes ?? [],
     })
+    const [cover] = lift.media
 
     return [
       {
@@ -190,6 +198,7 @@ export async function getSessionSlots(
           summary: [lift.movementPattern, lift.primaryMuscle]
             .flatMap((label) => (label ? [humanise(label)] : []))
             .join(' · '),
+          demonstration: cover ? mediaView(cover) : null,
           content,
         },
       },

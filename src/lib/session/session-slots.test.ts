@@ -69,6 +69,14 @@ describe.skipIf(!hasDatabase).sequential('the lifts offered for one day', () => 
 
   afterAll(deleteTestUsers)
 
+  it('brings a demonstration for the planned lift and for the hand-written ones offered', async () => {
+    const [slot] = await firstDay()
+    expect(slot?.guide.demonstration?.url).toMatch(/^\/demonstrations\/dumbbell-bench-press\.svg/)
+    expect(slot?.alternatives[0]?.guide.demonstration?.url).toMatch(
+      /^\/demonstrations\/barbell-bench-press\.svg/,
+    )
+  })
+
   it('offers every lift of the default day something it does not already have', async () => {
     const slots = await firstDay()
     const planned = new Set(slots.map((slot) => slot.exerciseId))

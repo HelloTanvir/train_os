@@ -139,6 +139,28 @@ describe.skipIf(!hasDatabase).sequential('the seed', () => {
     await scriptDb.exercise.update({ where: { slug }, data: { kneeLoad: 2, editedFields: [] } })
   }, 180_000)
 
+  it('never puts its own drawing back over a clip an admin uploaded', async () => {
+    const { id } = await scriptDb.exercise.findUniqueOrThrow({ where: { slug: 'leg-press' } })
+    const slot = { exerciseId_order: { exerciseId: id, order: 0 } }
+    const drawn = await scriptDb.exerciseMedia.findUniqueOrThrow({ where: slot })
+    expect(drawn.storagePath).toMatch(/^\/demonstrations\/leg-press\.svg\?v=/)
+
+    const upload = 'https://storage.test/exercise-media/leg-press/0.mp4'
+    await scriptDb.exerciseMedia.update({ where: slot, data: { storagePath: upload } })
+    await scriptDb.exercise.update({ where: { id }, data: { editedFields: ['media'] } })
+    await runSeed()
+    expect((await scriptDb.exerciseMedia.findUniqueOrThrow({ where: slot })).storagePath).toBe(
+      upload,
+    )
+
+    // Handed back to the seed, the drawing returns.
+    await scriptDb.exercise.update({ where: { id }, data: { editedFields: [] } })
+    await runSeed()
+    expect((await scriptDb.exerciseMedia.findUniqueOrThrow({ where: slot })).storagePath).toBe(
+      drawn.storagePath,
+    )
+  }, 180_000)
+
   it('refuses a joint load outside 1 to 3', async () => {
     for (const kneeLoad of [0, 4]) {
       await expect(
