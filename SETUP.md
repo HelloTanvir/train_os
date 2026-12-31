@@ -333,6 +333,10 @@ replaces Parts 1 to 9: no Supabase account, public address, domain or mail serve
 - [Tailscale](https://tailscale.com) on that machine and on your phone, signed in to the same
   account. In its admin console, turn on MagicDNS and HTTPS certificates.
 
+On a Mac, install Tailscale's Standalone version, and turn on **Start Docker Desktop when you sign
+in** so Ledger comes back after a restart. While the Mac sleeps, phones cannot reach it: a phone that
+has opened Ledger before can still log a workout, and sends it later.
+
 Ledger needs a real HTTPS address, because browsers refuse the service worker behind offline
 opening without one. Tailscale provides it without opening the machine to the internet.
 
@@ -382,8 +386,12 @@ Sign-ups are closed and no mail is sent, so `password` is also how you recover a
 Schedule one every night with `crontab -e`, using the full path to your checkout:
 
 ```
+PATH=/usr/local/bin:/usr/bin:/bin
 0 3 * * * /home/you/train_os/deploy/ledger.sh backup >> /home/you/ledger/backup.log 2>&1
 ```
+
+The `PATH` line is what lets cron find `docker` on a Mac. A machine that is asleep at that hour skips
+the backup, so pick a time when it is awake.
 
 The newest 14 are kept in `~/ledger/backups`. **They are on the same disk as the database, so copy
 that folder somewhere else as well**, with whatever you already use. Each one holds your secrets,
