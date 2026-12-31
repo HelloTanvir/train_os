@@ -122,7 +122,10 @@ export interface SuggestedSet {
   /** Undefined when only the lifter can say: the first set of a loaded lift with no history. */
   weight: number | undefined
   reps: number | undefined
-  /** How the set before suited a lift with no history. Null when there is nothing to say. */
+  /**
+   * How the set before suited a lift that is finding its weight: one with no history, or one that
+   * was too heavy today. Null when there is nothing to say.
+   */
   fit: StartingLoadFit | null
 }
 
@@ -132,7 +135,33 @@ export function isFindingLoad(slot: SlotInput): boolean {
 }
 
 /**
- * What an empty row stands for: today's prescription, else what was done last time, else what
+ * The next set of a lift with a history, once a set of it today came in under the range. Null
+ * before that, which leaves the plan's own numbers.
+ *
+ * It follows the set just done from then on, or the set after the lighter one would go straight
+ * back to the weight that was too much. It only ever comes down: adding weight waits for a whole
+ * session at one load.
+ */
+function afterMiss(slot: SlotInput, doneToday: readonly LoggedSet[]): SuggestedSet | null {
+  const performed = doneToday.map(asWorkingSet)
+  const last = performed.at(-1)
+  if (!last || !hasStartingLoad(slot.equipment)) return null
+  if (performed.every((set) => set.reps >= slot.repRangeLow)) return null
+
+  const { weight, fit } = nextStartingLoad(last, slot)
+  return fit === 'TOO_HEAVY'
+    ? { weight, reps: slot.repRangeLow, fit }
+    : { weight: last.weight, reps: Math.max(last.reps, slot.repRangeLow), fit: 'FITS' }
+}
+
+const asWorkingSet = ({ weight, reps, rir }: LoggedSet): WorkingSet => ({
+  weight: Number(weight),
+  reps: Number(reps),
+  rir: Number(rir),
+})
+
+/**
+ * What an empty row stands for: what a missed set today says, else today's prescription, else what was done last time, else what
  * the set before it says.
  *
  * Today can ask for more sets than last session logged, and a set past the end of that list
@@ -145,16 +174,19 @@ export function suggestedSet(
   sets: readonly LoggedSet[],
   index: number,
 ): SuggestedSet {
+  const doneToday = sets.slice(0, index).filter((set) => set.done && !isOtherLift(slot, set))
   const last = previousSet(slot, sets, index) ?? slot.previous.at(-1)
   if (last) {
-    return {
-      weight: slot.suggestedWeight ?? last.weight,
-      reps: slot.suggestedReps ?? last.reps,
-      fit: null,
-    }
+    return (
+      afterMiss(slot, doneToday) ?? {
+        weight: slot.suggestedWeight ?? last.weight,
+        reps: slot.suggestedReps ?? last.reps,
+        fit: null,
+      }
+    )
   }
 
-  const before = sets.slice(0, index).findLast((set) => set.done && !isOtherLift(slot, set))
+  const before = doneToday.at(-1)
   if (!before) {
     return {
       weight: isFindingLoad(slot) ? slot.suggestedWeight : 0,
@@ -163,11 +195,7 @@ export function suggestedSet(
     }
   }
 
-  const performed = {
-    weight: Number(before.weight),
-    reps: Number(before.reps),
-    rir: Number(before.rir),
-  }
+  const performed = asWorkingSet(before)
   const { weight, fit } = nextStartingLoad(performed, slot)
   return {
     weight,

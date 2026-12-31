@@ -10,7 +10,13 @@ import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixture
 import { deleteSetAction, syncSetsAction } from './actions'
 import { extraSlotId } from './extra-lifts'
 import { clearSession, readQueue } from './queue'
-import { slotToday, suggestedSet, useSessionLog, type SlotInput } from './use-session-log'
+import {
+  slotToday,
+  suggestedSet,
+  useSessionLog,
+  type LoggedSet,
+  type SlotInput,
+} from './use-session-log'
 
 const hasDatabase = Boolean(process.env.DATABASE_URL)
 
@@ -178,6 +184,86 @@ const stuck = (screen: Screen) =>
     expect(await readQueue(sessionId)).not.toEqual([])
     expect(screen.syncState()).toBe('offline')
   })
+
+describe('the next set of a lift with a history', () => {
+  const slot: SlotInput = {
+    slotId: 'slot',
+    exerciseId: 'press',
+    targetSets: 4,
+    repRangeLow: 5,
+    repRangeHigh: 8,
+    targetRir: 2,
+    equipment: 'DUMBBELL',
+    unit: 'KG',
+    previous: [{ setNumber: 1, weight: 40, reps: 8, rir: 2 }],
+    suggestedWeight: 42.5,
+    suggestedReps: 5,
+    personalBest: null,
+    alternatives: [],
+    logged: [],
+  }
+  /** What is offered after these sets, each `[weight, reps, reps left]`. */
+  const after = (done: [number, number, number][], overrides: Partial<SlotInput> = {}) => {
+    const sets = done.map(([weight, reps, rir], index): LoggedSet => ({
+      clientId: String(index),
+      exerciseId: 'press',
+      setNumber: index + 1,
+      weight: String(weight),
+      reps: String(reps),
+      rir: String(rir),
+      done: true,
+      isPersonalRecord: false,
+    }))
+    return suggestedSet({ ...slot, ...overrides }, sets, sets.length)
+  }
+
+  it('keeps to the plan while the sets reach the range', () => {
+    expect(after([])).toEqual({ weight: 42.5, reps: 5, fit: null })
+    expect(after([[42.5, 5, 0]])).toEqual({ weight: 42.5, reps: 5, fit: null })
+  })
+
+  it('comes down after a set under the range, further when nothing was left', () => {
+    expect(after([[42.5, 4, 2]])).toEqual({ weight: 40, reps: 5, fit: 'TOO_HEAVY' })
+    expect(after([[42.5, 4, 0]])).toEqual({ weight: 37.5, reps: 5, fit: 'TOO_HEAVY' })
+  })
+
+  it('stays at the lighter weight once it fits, and never climbs past it', () => {
+    expect(
+      after([
+        [42.5, 4, 2],
+        [40, 6, 2],
+      ]),
+    ).toEqual({ weight: 40, reps: 6, fit: 'FITS' })
+    expect(
+      after([
+        [42.5, 4, 2],
+        [40, 12, 5],
+      ]).weight,
+    ).toBe(40)
+  })
+
+  it('comes down again when the lighter weight is missed too', () => {
+    expect(
+      after([
+        [42.5, 3, 2],
+        [40, 3, 2],
+      ]).weight,
+    ).toBe(37.5)
+  })
+
+  it('changes nothing for a set stopped early, or a lift with no weight to size', () => {
+    expect(after([[42.5, 4, 5]])).toEqual({ weight: 42.5, reps: 5, fit: 'FITS' })
+    expect(after([[10, 4, 0]], { equipment: 'BODYWEIGHT', suggestedWeight: 10 })).toEqual({
+      weight: 10,
+      reps: 5,
+      fit: null,
+    })
+  })
+
+  it('starts from the plan again for a lift swapped to after a miss', () => {
+    expect(after([[42.5, 3, 0]], { exerciseId: 'other' }).weight).toBe(42.5)
+  })
+})
 
 describe.skipIf(!hasDatabase).sequential('logging a set', () => {
   let screen: Screen

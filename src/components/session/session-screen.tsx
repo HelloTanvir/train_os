@@ -309,14 +309,16 @@ export function SessionScreen({
                 saved={slot.note}
               />
 
-              {slot.progression ? (
+              {slot.progression && !(index >= 0 && suggestedSet(slot, sets, index).fit) ? (
                 <p
                   className={`mb-2 text-[11.5px] leading-[1.45] ${slot.progression.action === 'HOLD' ? 'text-dim' : 'text-signal'}`}
                 >
                   {slot.progression.reason}
                 </p>
               ) : (
-                isFindingLoad(slot) && <StartingNote slot={slot} sets={sets} />
+                (slot.progression || isFindingLoad(slot)) && (
+                  <StartingNote slot={slot} sets={sets} />
+                )
               )}
 
               <LoadGuide slot={slot} sets={sets} exerciseName={slot.name} ramp={slot.warmup} />
@@ -456,7 +458,7 @@ function LiftRow({
   )
 }
 
-/** What to lift on a new lift, and why the weight just moved. */
+/** What to lift while a lift is finding its weight, and why that just moved. */
 function StartingNote({ slot, sets }: { slot: SlotInput; sets: readonly LoggedSet[] }) {
   const { repRangeLow, repRangeHigh, targetRir, unit } = slot
   const next = sets.findIndex((set) => !set.done)
