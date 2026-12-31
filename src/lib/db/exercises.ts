@@ -2,7 +2,13 @@ import 'server-only'
 import type { Prisma } from '@/generated/prisma/client'
 import { exerciseGuideContentSchema, type ExerciseGuideContent } from '@/lib/validation/guide'
 import { LIBRARY_PAGE_SIZE, type LibrarySearch } from '@/lib/validation/library'
-import type { Equipment, GuideDepth, MovementPattern, Muscle } from '@/lib/validation/domain'
+import type {
+  Equipment,
+  GuideDepth,
+  MediaKind,
+  MovementPattern,
+  Muscle,
+} from '@/lib/validation/domain'
 import { db } from './client'
 
 export interface LibraryRow {
@@ -67,6 +73,22 @@ export async function listLibrary(search: LibrarySearch): Promise<LibraryPage> {
   }
 }
 
+export interface ExerciseMediaView {
+  id: string
+  url: string
+  kind: MediaKind
+  angle: string | null
+}
+
+export const MEDIA_SELECT = { id: true, storagePath: true, kind: true, angle: true } as const
+
+export function mediaView({
+  storagePath,
+  ...media
+}: Omit<ExerciseMediaView, 'url'> & { storagePath: string }): ExerciseMediaView {
+  return { ...media, url: storagePath }
+}
+
 export interface ExerciseDetail {
   id: string
   slug: string
@@ -77,7 +99,7 @@ export interface ExerciseDetail {
   movementPattern: MovementPattern | null
   isUnilateral: boolean
   guide: { depth: GuideDepth; content: ExerciseGuideContent } | null
-  media: { id: string; url: string; kind: string; angle: string | null }[]
+  media: ExerciseMediaView[]
 }
 
 export async function findExerciseDetail(slug: string): Promise<ExerciseDetail | null> {
@@ -95,7 +117,7 @@ export async function findExerciseDetail(slug: string): Promise<ExerciseDetail |
       guide: { select: { depth: true, steps: true, cues: true, commonMistakes: true } },
       media: {
         orderBy: { order: 'asc' },
-        select: { id: true, storagePath: true, kind: true, angle: true },
+        select: MEDIA_SELECT,
       },
     },
   })
@@ -115,11 +137,6 @@ export async function findExerciseDetail(slug: string): Promise<ExerciseDetail |
           }),
         }
       : null,
-    media: media.map((item) => ({
-      id: item.id,
-      url: item.storagePath,
-      kind: item.kind,
-      angle: item.angle,
-    })),
+    media: media.map(mediaView),
   }
 }

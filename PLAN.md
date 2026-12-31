@@ -890,3 +890,21 @@ Worked out when read, from the feedback and the session's own lifts, so nothing 
 
 Lifts from other days are not held, even ones that load the same joint: they were not in the session
 that hurt. A swapped-in lift is not held either; if it has history, it can go up from that.
+
+### 2026-12-31 — Ledger draws its own exercise demonstrations
+
+The 51 hand-written exercises had no picture, and they are the ones plans use most. Each is now a
+looping SVG worked out from a short description of the pose in `src/lib/demonstrations`: where the
+joints are at a point in the rep, with knees and elbows solved from fixed limb lengths. Tests hold
+every drawing to those lengths, to smooth movement, and to showing the exercise's primary muscle.
+
+The build serves them at `/demonstrations/<slug>.svg` and the seed attaches them as ordinary media,
+so an upload replaces one and re-seeding never puts it back. There is no migration. An existing
+database needs `npm run db:seed`. The address carries a hash of the drawing, because phones keep
+copies: a drawing named by a saved session is saved with it and shows with no signal.
+
+An SVG in an `<img>` did not follow the viewer's reduced-motion setting when tried in Chromium, so
+the page asks for `#still`, which stops the same file at the hard end of the rep.
+
+Accepted for now: the figures are simplified and were drawn from the written steps, not checked by a
+coach. Imported photos and uploads are not saved for offline use; with no signal they are left out.

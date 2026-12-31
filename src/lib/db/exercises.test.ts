@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LIBRARY_PAGE_SIZE, parseLibrarySearch } from '@/lib/validation/library'
+import { demonstrationUrl } from '@/lib/demonstrations'
 import { findExerciseDetail, listLibrary } from './exercises'
 
 const hasDatabase = Boolean(process.env.DATABASE_URL)
@@ -86,6 +87,13 @@ describe.skipIf(!hasDatabase)('findExerciseDetail', () => {
     const exercise = await findExerciseDetail('barbell-full-squat')
     expect(exercise?.media.length).toBeGreaterThan(0)
     expect(exercise?.media[0]?.url).toMatch(/^https:\/\//)
+  })
+
+  it('shows Ledger’s own drawing of a hand-written lift', async () => {
+    const exercise = await findExerciseDetail('conventional-deadlift')
+    expect(exercise?.media).toMatchObject([
+      { kind: 'LOOP', url: demonstrationUrl('conventional-deadlift') },
+    ])
   })
 
   it('is null for something that does not exist', async () => {

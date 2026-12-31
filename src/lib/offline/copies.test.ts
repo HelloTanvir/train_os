@@ -70,6 +70,23 @@ describe('keeping pages on the phone', () => {
     expect(await saved?.text()).toContain('<html data-offline-copy="" lang="en">')
   })
 
+  it('saves the exercise drawings a session names, and replaces one that was corrected', async () => {
+    const drawing = (version: string) => `/demonstrations/leg-press.svg?v=${version}`
+    const showing = (version: string) => ({
+      body: `<html lang="en">{\\"url\\":\\"${drawing(version)}\\"}`,
+    })
+    server[drawing('aa11')] = {}
+    server[drawing('bb22')] = {}
+
+    server[SESSION] = showing('aa11')
+    await keepPages([SESSION])
+    expect(kept('ledger-assets')).toEqual([drawing('aa11')])
+
+    server[SESSION] = showing('bb22')
+    await keepPages([SESSION])
+    expect(kept('ledger-assets')).toEqual([drawing('bb22')])
+  })
+
   it('drops a finished session and the scripts only it needed', async () => {
     await keepPages([TODAY, SESSION])
     await keepPages([TODAY])

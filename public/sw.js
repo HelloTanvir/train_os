@@ -19,6 +19,7 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') event.respondWith(openPage(request, url))
   else if (url.pathname.startsWith('/_next/static/')) event.respondWith(openAsset(request))
+  else if (url.pathname.startsWith('/demonstrations/')) event.respondWith(openDrawing(request))
 })
 
 /** Sent by the server when rest ends and Ledger is not on screen: src/lib/session/rest-push.ts. */
@@ -51,6 +52,11 @@ const kept = (path) => caches.match(path, { ignoreSearch: true, ignoreVary: true
 
 async function openAsset(request) {
   return (await kept(request.url)) ?? fetch(request)
+}
+
+/** The version in a drawing's address counts, so a corrected one is never hidden by the old copy. */
+async function openDrawing(request) {
+  return (await caches.match(request.url, { ignoreVary: true })) ?? fetch(request)
 }
 
 async function openPage(request, url) {

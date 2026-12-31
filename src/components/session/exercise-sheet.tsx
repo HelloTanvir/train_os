@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Demonstration } from '@/components/library/demonstration'
 import {
   Sheet,
   SheetContent,
@@ -21,6 +22,7 @@ import type { LiftView } from '@/lib/session/session-slots'
  */
 export function ExerciseSheet({ guide }: { guide: LiftView['guide'] }) {
   const [open, setOpen] = useState(false)
+  const { demonstration } = guide
   const { steps, cues, commonMistakes } = guide.content
 
   return (
@@ -39,6 +41,10 @@ export function ExerciseSheet({ guide }: { guide: LiftView['guide'] }) {
         </SheetHeader>
 
         <div className="px-4 pb-8">
+          {demonstration && (
+            <Demonstration media={demonstration} alt={`${guide.name} demonstration`} />
+          )}
+
           {steps.length > 0 && (
             <>
               <h3 className="text-dim mt-3 mb-2 text-[9.5px] font-semibold tracking-[0.14em] uppercase">

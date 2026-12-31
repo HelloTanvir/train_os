@@ -103,12 +103,18 @@ async function prune(cache: Cache, wanted: ReadonlySet<string>): Promise<void> {
 }
 
 /**
- * Scripts, styles and fonts named anywhere in a page. Next lists some as tags and the rest inside
- * its own data, where the `/_next/` in front may be missing.
+ * Scripts, styles, fonts and exercise drawings named anywhere in a page. Next lists some as tags
+ * and the rest inside its own data, where the `/_next/` in front may be missing.
  */
 function assetPaths(html: string): string[] {
   const names = html.matchAll(/\bstatic\/[\w./~-]+\.(?:js|css|woff2)\b/g)
-  return [...new Set([...names].map(([name]) => `/_next/${name}`))]
+  const drawings = html.matchAll(/\/demonstrations\/[\w-]+\.svg\?v=\w+/g)
+  return [
+    ...new Set([
+      ...[...names].map(([name]) => `/_next/${name}`),
+      ...[...drawings].map(([path]) => path),
+    ]),
+  ]
 }
 
 /** Whether what is on screen is a saved copy the server has not refreshed yet. */
