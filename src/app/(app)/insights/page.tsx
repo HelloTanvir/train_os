@@ -13,7 +13,7 @@ import { toSeries } from '@/lib/insights/chart-series'
 import { buildInsights, type InsightTone } from '@/lib/insights/insights'
 import { scheduleFor, trainingWeek } from '@/lib/program/schedule'
 
-export const metadata: Metadata = { title: 'Insights · Ledger' }
+export const metadata: Metadata = { title: 'Progress · Ledger' }
 
 const DAYS_IN_WEEK = 7
 
@@ -26,20 +26,19 @@ export default async function InsightsPage() {
       <>
         <AppHeader
           eyebrow="Nothing logged yet"
-          title="Insights"
+          title="Progress"
           action={<AccountSheet {...user} />}
         />
         <Card className="mt-4">
           <CardLabel>Nothing to read yet</CardLabel>
           <p className="text-dim mt-1.5 mb-3.5 text-[12.5px] leading-[1.55]">
-            Build a block and log a few sessions. Trends need three sessions on a lift before they
-            mean anything, and saying so is more useful than drawing a line through two points.
+            Build a plan and do a few workouts. Your strength on each main lift shows up here.
           </p>
           <Link
             href="/program"
             className="bg-signal text-signal-ink inline-flex w-full items-center justify-center rounded-lg px-4 py-3.5 text-[13px] font-extrabold tracking-[0.09em] uppercase"
           >
-            Build my program
+            Build my plan
           </Link>
         </Card>
       </>
@@ -82,13 +81,13 @@ export default async function InsightsPage() {
     <>
       <AppHeader
         eyebrow={`Week ${currentWeek} of ${program.weeks}`}
-        title="Insights"
+        title="Progress"
         action={<AccountSheet {...user} />}
       />
 
       <div className="mt-4">
         <Card>
-          <CardLabel>What changed</CardLabel>
+          <CardLabel>What to know</CardLabel>
           <div className="mt-1">
             {insights.map((insight) => (
               <div
@@ -97,7 +96,7 @@ export default async function InsightsPage() {
               >
                 <span className={`mt-1.5 size-1.5 flex-none rounded-full ${dot(insight.tone)}`} />
                 <div>
-                  <h3 className="mb-0.5 text-[12.5px] font-semibold">{insight.title}</h3>
+                  <h2 className="mb-0.5 text-[12.5px] font-semibold">{insight.title}</h2>
                   <p className="text-dim text-[11px] leading-[1.5]">{insight.detail}</p>
                 </div>
               </div>
@@ -110,10 +109,9 @@ export default async function InsightsPage() {
         </Card>
 
         <Card>
-          <CardLabel>Planned against actual, last seven days</CardLabel>
+          <CardLabel>Sets per muscle, last seven days</CardLabel>
           <p className="text-faint mt-1.5 text-[11px] leading-[1.5]">
-            Counted the same way on both sides — a set is one for the muscle it trains and a half
-            for the ones it assists.
+            A lift counts as one set for its main muscle and half a set for the ones that help.
           </p>
           <div className="mt-3">
             {(program.report?.ledger.rows ?? []).map((row) => {

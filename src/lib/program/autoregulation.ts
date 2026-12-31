@@ -120,9 +120,9 @@ export function describeVerdict(
   }
   if (verdict.setDelta < 0) {
     const cut = Math.abs(verdict.setDelta)
-    return `Cutting ${cut} set${cut > 1 ? 's' : ''} from ${list} next ${dayName}, load stays flat.`
+    return `Cutting ${cut} set${cut > 1 ? 's' : ''} from ${list} next ${dayName}, and the weights stay the same.`
   }
-  return 'Volume unchanged. Same sets — add load or a rep where you can.'
+  return 'Same sets next time. Add weight or a rep where you can.'
 }
 
 /** `LOWER_BACK` as it reads mid-sentence. */
@@ -151,7 +151,7 @@ function describeJointPain(
   const uninvolved = keptAs('NOT_INVOLVED')
   const stuck = keptAs('NOTHING_GENTLER')
 
-  const sentences = [`Volume holds next ${dayName}.`]
+  const sentences = [`Same number of sets next ${dayName}.`]
 
   if (swaps.length === 0) {
     sentences.push('Joint pain is a stop sign, so leave out whatever hurt until it settles.')

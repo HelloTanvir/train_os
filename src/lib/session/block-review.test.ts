@@ -93,7 +93,7 @@ describe.skipIf(!hasDatabase).sequential('reviewing a block that was changed on 
     expect(pain!.reason).toContain('You reported knee pain')
     expect(pain!.swaps).toHaveLength(1)
     expect(pain!.swaps[0]!.from).toBe(plan.days[1]!.slots[0]!.exercise.name)
-    expect(rotation!.reason).toContain('swapped. The anchors')
+    expect(rotation!.reason).toContain('swapped. The main lifts')
     expect(rotation!.swaps.length).toBeGreaterThan(1)
     expect(changes.at(-1)).toMatchObject({ change: 1, reason: 'session felt easy' })
   })

@@ -890,3 +890,40 @@ Worked out when read, from the feedback and the session's own lifts, so nothing 
 
 Lifts from other days are not held, even ones that load the same joint: they were not in the session
 that hurt. A swapped-in lift is not held either; if it has history, it can go up from that.
+
+### 2026-12-31 — One thing at a time
+
+Tanvir tried Ledger on a phone and found it hard to use, with too many things scattered. A signed-in
+walk through a week of workouts agreed: Start was below the fold, a workout was twenty rows of small
+fields over three screens, and the plan came with its whole reasoning in front of it.
+
+**The workout opens one lift, and one set of it.** The numbers to attempt are on screen, so following
+them is one tap on one large button. `nextSlot` decides what opens after that: a pair takes turns, a
+lift is finished before the next one starts, and one passed over because the rack was busy comes back
+at the end. Any lift can still be opened by tapping it.
+
+Consequences worth knowing:
+
+- A done set is changed by tapping it, which takes it back off the server and opens it again. The old
+  grid let a ticked set be typed over, and that edit was never sent.
+- `restAfter` gives a pair its short change-over and then the full rest. Both halves used to get the
+  short one, although the time estimate and `supersets.ts` always described a full rest per round.
+- The first coaching cue is no longer above the sets. It is in the guide, one tap away.
+
+**The adjustment shows by itself after the last answer,** so finishing is four taps and Save instead of
+two buttons in a row. It is still shown before it is applied.
+
+**Three tabs: Today, Plan, Progress.** The library is reference, so it moved to the account menu, and
+lifts on Today link to their guide. The routes did not change. The plan's reasoning is all still there,
+under "Why this plan". Building a plan now ends on Today, where it is used.
+
+**Today says "Done for today"** once a workout is finished, instead of offering the next one as if it
+were due. The phone decides what today is, because the server does not know its time zone and Today is
+also opened from a saved copy.
+
+**Plain words on screen:** main and smaller lifts, reps left, easy week. The code keeps anchor,
+accessory, RIR and deload, which are precise and used throughout. Plans saved before this keep the
+sentences they were saved with.
+
+Shifting a missed week needed no button, since carrying on is what already happens, so the banner lost
+the two that did nothing new.

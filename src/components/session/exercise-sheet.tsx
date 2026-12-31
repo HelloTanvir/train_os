@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { button } from '@/components/ledger/button'
 import {
   Sheet,
   SheetContent,
@@ -10,6 +11,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 import type { LiftView } from '@/lib/session/session-slots'
+import { cn } from '@/lib/utils'
 
 /**
  * The exercise guide, over the session rather than instead of it.
@@ -25,8 +27,11 @@ export function ExerciseSheet({ guide }: { guide: LiftView['guide'] }) {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger className="flex-1 text-left text-[14.5px] font-semibold">
-        {guide.name}
+      <SheetTrigger
+        aria-label={`How to do ${guide.name}`}
+        className={cn(button({ variant: 'quiet', size: 'chip' }), 'min-h-11 text-[12.5px]')}
+      >
+        How to do it
       </SheetTrigger>
 
       <SheetContent

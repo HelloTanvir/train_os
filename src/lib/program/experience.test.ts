@@ -131,7 +131,7 @@ describe('an experienced lifter', () => {
     const extra = setCount(advanced.days) - setCount(standard.days)
 
     expect(extra).toBeGreaterThanOrEqual(10)
-    expect(experienceNote(advanced)).toContain(`${extra} extra accessory sets`)
+    expect(experienceNote(advanced)).toContain(`${extra} extra smaller-lift sets`)
   })
 
   it('keeps the usual targets, so extra room is not reported as a shortfall', () => {
