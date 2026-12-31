@@ -226,6 +226,34 @@ describe('after a session that worked up to its weight', () => {
   })
 })
 
+/** What a session leaves behind when the first weight was too heavy and the lifter came down. */
+describe('after a session that came down to its weight', () => {
+  it('opens on the weight that fitted, not the one that did not', () => {
+    const verdict = progress([set(42.5, 4, 0), set(37.5, 6, 2), set(37.5, 6, 2)])
+
+    expect(verdict).toMatchObject({ action: 'ADD_REPS', nextWeight: 37.5, nextRepTarget: 7 })
+  })
+
+  it('waits for a whole session at that weight before going up again', () => {
+    const verdict = progress([set(42.5, 4, 0), set(37.5, 8, 2), set(37.5, 8, 2)])
+
+    expect(verdict).toMatchObject({ action: 'HOLD', nextWeight: 37.5 })
+  })
+
+  it('stays at the heavier weight when only a tired last set missed it', () => {
+    const verdict = progress([set(42.5, 6, 1), set(42.5, 4, 0), set(37.5, 6, 2)])
+
+    expect(verdict.action).toBe('HOLD')
+    expect(verdict.nextWeight).toBeUndefined()
+  })
+
+  it('never raises it for a lift that hurt', () => {
+    const verdict = progress([set(42.5, 4, 0), set(37.5, 6, 2)], { painLastTime: 'NAMED' })
+
+    expect(verdict).toMatchObject({ action: 'HOLD', nextWeight: 37.5, nextRepTarget: 6 })
+  })
+})
+
 describe('what overrides the reps', () => {
   it.each([
     ['earned an increase', [set(100, 8, 0)]],

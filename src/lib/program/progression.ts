@@ -143,21 +143,26 @@ export function progressExercise(performed: ProgressionInput): ProgressionVerdic
 }
 
 /**
- * The sets at the weight a session ended on, when the lifter raised it on the way there.
+ * The sets at the weight a session ended on, when the lifter moved there to find one that fits.
  *
- * That is what finding the weight of a new lift looks like: 40, then 60, 60. Judged whole, the
- * sets do not share a weight, and next session would open on 40 again.
+ * That is what finding the weight of a new lift looks like: 40, then 60, 60. So does coming down
+ * from one that was too heavy: 42.5 for too few reps, then 40, 40. Judged whole, the sets do not
+ * share a weight, and next session would open on the first one again.
  *
- * Null when the weight never rose, which leaves a drop set to be judged as it was, and when no
- * set filled the range, which leaves the load to come down.
+ * Null when the weight only fell from a load that filled the range, which is a drop set or a tired
+ * last one, and when no set filled the range, which leaves the load to come down.
  */
 function settledSets({
   sets,
   repRangeLow,
 }: ProgressionInput): { weight: number; sets: PerformedSet[] } | null {
-  const rose = sets.some((set, index) => set.weight > (sets[index - 1]?.weight ?? set.weight))
   const last = sets.at(-1)
-  if (!last || !rose || sets.every((set) => set.reps < repRangeLow)) return null
+  if (!last || sets.every((set) => set.reps < repRangeLow)) return null
+
+  const rose = sets.some((set, index) => set.weight > (sets[index - 1]?.weight ?? set.weight))
+  const heavier = sets.filter((set) => set.weight > last.weight)
+  const cameDown = heavier.length > 0 && heavier.every((set) => set.reps < repRangeLow)
+  if (!rose && !cameDown) return null
 
   return { weight: last.weight, sets: sets.filter((set) => set.weight === last.weight) }
 }
