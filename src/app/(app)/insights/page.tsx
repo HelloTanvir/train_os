@@ -3,14 +3,17 @@ import Link from 'next/link'
 import { AccountSheet } from '@/components/app/account-sheet'
 import { AppHeader } from '@/components/app/app-header'
 import { Card, CardLabel } from '@/components/ledger/card'
+import { BodyWeight } from '@/components/insights/body-weight'
 import { E1rmChart } from '@/components/insights/e1rm-chart'
 import { requireUser } from '@/lib/auth/guards'
+import { getBodyWeights } from '@/lib/db/body-weight'
 import { getActualVolume, getTrendPoints } from '@/lib/db/insights'
 import { getActiveProgram } from '@/lib/db/programs'
 import { getProgramProgress } from '@/lib/db/sessions'
 import { formatSets, humanise } from '@/lib/format'
 import { toSeries } from '@/lib/insights/chart-series'
 import { buildInsights, type InsightTone } from '@/lib/insights/insights'
+import { liftsBodyWeight } from '@/lib/training/body-weight'
 import { scheduleFor, trainingWeek } from '@/lib/program/schedule'
 
 export const metadata: Metadata = { title: 'Progress · Ledger' }
@@ -19,7 +22,10 @@ const DAYS_IN_WEEK = 7
 
 export default async function InsightsPage() {
   const user = await requireUser()
-  const program = await getActiveProgram(user.id)
+  const [program, bodyWeights] = await Promise.all([
+    getActiveProgram(user.id),
+    getBodyWeights(user.id),
+  ])
 
   if (!program) {
     return (
@@ -41,6 +47,7 @@ export default async function InsightsPage() {
             Build my plan
           </Link>
         </Card>
+        <BodyWeight entries={bodyWeights} unit={user.unitPreference} />
       </>
     )
   }
@@ -58,6 +65,7 @@ export default async function InsightsPage() {
     getTrendPoints(
       user.id,
       tracked.map((exercise) => exercise.id),
+      tracked.filter(({ slug }) => liftsBodyWeight(slug)).map(({ id }) => id),
     ),
     getActualVolume(user.id, DAYS_IN_WEEK),
     getProgramProgress(user.id, program.rootProgramId),
@@ -67,6 +75,9 @@ export default async function InsightsPage() {
   const exercises = tracked.map((exercise) => ({
     exerciseId: exercise.id,
     name: exercise.name,
+    ...(liftsBodyWeight(exercise.slug) && {
+      bodyWeight: bodyWeights.length > 0 ? ('COUNTED' as const) : ('UNKNOWN' as const),
+    }),
     points: trends.get(exercise.id) ?? [],
   }))
 
@@ -117,6 +128,8 @@ export default async function InsightsPage() {
         <Card>
           <E1rmChart series={toSeries(exercises)} unit={user.unitPreference} />
         </Card>
+
+        <BodyWeight entries={bodyWeights} unit={user.unitPreference} />
 
         <Card>
           <CardLabel>Sets per muscle, last seven days</CardLabel>

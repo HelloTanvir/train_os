@@ -9,6 +9,11 @@ const WIDTH = 340
 const HEIGHT = 140
 const PADDING = 8
 
+const BODY_WEIGHT_NOTE = {
+  COUNTED: ' Your body weight is included.',
+  UNKNOWN: ' Only the added weight counts until you log your body weight below.',
+}
+
 /**
  * Estimated max over recent sessions.
  *
@@ -121,6 +126,7 @@ export function E1rmChart({ series, unit }: { series: ChartSeries[]; unit: Unit 
 
       <p className="text-faint mt-2 text-[11px] leading-[1.5]">
         The most you could probably lift once, worked out from your best set. Not a tested max.
+        {selected.bodyWeight && BODY_WEIGHT_NOTE[selected.bodyWeight]}
       </p>
     </div>
   )

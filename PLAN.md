@@ -1009,3 +1009,19 @@ records and its own history like any other, and is judged as if three sets had b
 - The server learns of an added lift from its sets. Until one is logged only the phone knows, in
   `ledger:extras:<session>`. One added by mistake can be removed until then.
 - Lifts that hurt lately and ones the user never wants are not in the list.
+
+### 2026-12-31 — Body weight, counted in pull-ups and dips
+
+`BodyMetric` was in the schema from the start and nothing used it. It can now be logged on Progress,
+one entry a day.
+
+**It counts in the strength line of pull-ups and dips, and nowhere else.** Going from 10 kg to 15 kg
+added is not half as strong again for someone who weighs 80. Each workout uses the latest entry up to
+that day, or the first one there is for workouts before it. Without any, the line shows the added
+weight alone and says so.
+
+- Records and the next weight still go by the added weight, which is what the user puts on the belt.
+- Losing body weight lowers the line, because less was lifted. It measures total load, not strength
+  for one's size.
+- The lifts are a short list. Push-ups and leg raises also use body weight, but only a part of it.
+- Entries are in the user's unit and are not converted when it changes, like every logged weight.

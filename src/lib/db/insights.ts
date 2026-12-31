@@ -5,7 +5,7 @@ import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
 import { SECONDARY_SET_FRACTION } from '@/lib/training/volume'
 import { Prisma } from '@/generated/prisma/client'
 import { db } from './client'
-import { E1RM_SQL } from './e1rm-sql'
+import { e1rmSql } from './e1rm-sql'
 
 const trendRowSchema = z.object({
   exerciseId: z.string(),
@@ -20,10 +20,14 @@ const trendRowSchema = z.object({
  *
  * Aggregated in Postgres rather than by shipping every set to Node: this is the query behind
  * a chart the user opens casually, and a lifter two blocks in has thousands of rows.
+ *
+ * `bodyWeightIds` are the lifts that move the whole body. Theirs count body weight as it was at the
+ * time, or the first one known for sessions before it, and nothing when none was ever logged.
  */
 export async function getTrendPoints(
   userId: string,
   exerciseIds: readonly string[],
+  bodyWeightIds: readonly string[] = [],
 ): Promise<Map<string, TrendPoint[]>> {
   if (exerciseIds.length === 0) return new Map()
 
@@ -32,10 +36,18 @@ export async function getTrendPoints(
       l."exerciseId",
       l."sessionId",
       s."startedAt",
-      MAX(${Prisma.raw(E1RM_SQL)}) AS "e1rm",
+      MAX(${Prisma.raw(e1rmSql('l."weight" + COALESCE(b."weight", 0)'))}) AS "e1rm",
       AVG(l."rir") AS "averageRir"
     FROM "SetLog" l
     JOIN "Session" s ON s."id" = l."sessionId"
+    LEFT JOIN LATERAL (
+      SELECT m."weight" FROM "BodyMetric" m
+      WHERE m."userId" = s."userId"
+        AND l."exerciseId" = ANY(${[...bodyWeightIds]}::text[])
+      -- The latest up to that day, else the earliest after it.
+      ORDER BY m."date" <= s."startedAt"::date DESC, ABS(m."date" - s."startedAt"::date)
+      LIMIT 1
+    ) b ON true
     WHERE s."userId" = ${userId}
       AND s."status" = 'COMPLETED'
       AND l."exerciseId" = ANY(${[...exerciseIds]}::text[])

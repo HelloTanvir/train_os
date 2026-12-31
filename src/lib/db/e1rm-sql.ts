@@ -12,4 +12,9 @@ import 'server-only'
  * divisor in the tested one would have left the insights chart quietly disagreeing with every
  * other number in the app while the suite stayed green.
  */
-export const E1RM_SQL = 'l."weight" * (1 + (l."reps" + l."rir") / 30.0)'
+export const E1RM_SQL = e1rmSql('l."weight"')
+
+/** The same for a load that is more than what was typed, such as a pull-up's. */
+export function e1rmSql(load: string): string {
+  return `(${load}) * (1 + (l."reps" + l."rir") / 30.0)`
+}

@@ -32,7 +32,8 @@ export function StartOver({ userId, workouts }: { userId: string; workouts: numb
           the lifts you said hurt. It cannot be undone.
         </p>
         <p className="mt-1.5">
-          Your account, settings, notes, lifts you never want, and workouts imported from Hevy stay.
+          Your account, settings, notes, body weight, lifts you never want, and workouts imported
+          from Hevy stay.
           {workouts > 0 && (
             <>
               {' '}
