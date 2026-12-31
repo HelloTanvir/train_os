@@ -80,6 +80,12 @@ One command updates it: pull, build while the old version keeps serving, back up
 workout in progress is safe, because the phone keeps its sets and sends them afterwards. The same
 script handles the first install, backups and restores. See [self-hosting](docs/self-hosting.md).
 
+## Built with AI, directed by me
+
+Most of the code was written by Claude, and the commits say so. I decide what gets built, set the
+[rules it works under](AGENTS.md), and choose when there is a real trade-off.
+[How that works, with six decisions I made](docs/working-with-ai.md).
+
 ## Quality
 
 - **More than 1,800 unit and integration tests** with Vitest. The ones about data run against a real
@@ -117,13 +123,14 @@ npm run test:e2e
 
 ## Documentation
 
-| Document                             | What is in it                                                 |
-| ------------------------------------ | ------------------------------------------------------------- |
-| [Architecture](docs/architecture.md) | Folder layout, database rules, logging, offline and live sync |
-| [Program engine](docs/engine.md)     | How a block is built, how it adapts, and the exercise library |
-| [Decision log](docs/decisions.md)    | What was chosen, what was rejected, and the limits accepted   |
-| [Setup](docs/setup.md)               | Supabase, Google sign-in and deployment, step by step         |
-| [Self-hosting](docs/self-hosting.md) | Running Ledger and Supabase on one machine, with backups      |
+| Document                                   | What is in it                                                 |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| [Architecture](docs/architecture.md)       | Folder layout, database rules, logging, offline and live sync |
+| [Program engine](docs/engine.md)           | How a block is built, how it adapts, and the exercise library |
+| [Decision log](docs/decisions.md)          | What was chosen, what was rejected, and the limits accepted   |
+| [Working with AI](docs/working-with-ai.md) | How the work is split, and the decisions behind it            |
+| [Setup](docs/setup.md)                     | Supabase, Google sign-in and deployment, step by step         |
+| [Self-hosting](docs/self-hosting.md)       | Running Ledger and Supabase on one machine, with backups      |
 
 ## Credits
 
