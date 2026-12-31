@@ -1,7 +1,8 @@
 # How Ledger is built with AI
 
-Most of Ledger's code was written by Claude, and the commits say so. I decide what gets built, set the
-rules it has to follow, and choose between the options when there is a real trade-off.
+Most of Ledger's code was written with AI, from the first version on. Commits since December 2026 credit
+Claude; the first version's commits do not mention it. I decide what gets built, set the rules it has to
+follow, and choose between the options when there is a real trade-off.
 
 ## How the work is split
 
