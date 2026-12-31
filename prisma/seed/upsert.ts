@@ -34,7 +34,7 @@ export function seedMayWrite(existing: ExistingExercise | undefined): boolean {
 /**
  * Strips the fields an admin has already changed.
  *
- * This is what makes §8.5's promise real: re-running the seed refreshes what nobody has
+ * This is what makes the seed's promise real: re-running the seed refreshes what nobody has
  * touched and leaves the rest exactly as the admin left it. Without it, the second seed run
  * silently reverts every correction someone made in the panel — the kind of bug that is
  * only discovered weeks later, by which point the edits are gone.

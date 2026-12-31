@@ -36,7 +36,7 @@ export interface ScheduleInput {
  * Which session is next.
  *
  * Derived from what has been logged rather than from a calendar, which is what makes
- * §7.11's "shift the week forward" cost nothing to implement: shifting is simply not doing
+ * "Shift the week forward" cost nothing to implement: shifting is simply not doing
  * anything, because the next day is always the next unfinished one. Dropping a day has to
  * be recorded, which is what SkippedDay is for — otherwise the derivation offers it again
  * every time.

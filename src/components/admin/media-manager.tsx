@@ -16,7 +16,7 @@ const INITIAL: AdminResult = { error: null }
  * Tutorial media, one slot at a time.
  *
  * The slot number is the identity: uploading to slot 0 twice replaces the file rather than
- * leaving two, which is what §9 asks for and what the unique constraint on
+ * leaving two, which is what the unique constraint on
  * (exerciseId, order) enforces underneath.
  */
 export function MediaManager({

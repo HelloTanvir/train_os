@@ -26,8 +26,8 @@ model Exercise {
   wristLoad       Int?
   isUnilateral    Boolean @default(false)
   /// Whether this variation loads the target muscle at long length — a seated leg curl
-  /// rather than a lying one, an overhead extension rather than a pushdown. §7.6 requires
-  /// the week to include one of these per muscle wherever one exists.
+  /// rather than a lying one, an overhead extension rather than a pushdown. The engine
+  /// requires the week to include one of these per muscle wherever one exists.
   isStretchBiased Boolean @default(false)
   defaultRepLow   Int
   defaultRepHigh  Int

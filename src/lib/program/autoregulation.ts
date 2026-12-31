@@ -33,7 +33,7 @@ export interface AutoregulationVerdict {
 }
 
 /**
- * §7.9. Turns four taps into a set-count change for the muscles trained that day.
+ * Turns four taps into a set-count change for the muscles trained that day.
  *
  * Joint pain overrides everything. Not "counts for more" — overrides. Volume is held and the
  * lift that hurt is swapped for something gentler, because the algorithm has no business pushing

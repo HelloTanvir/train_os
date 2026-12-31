@@ -42,7 +42,7 @@ export const DEFAULT_MUSCLE_BUDGETS: Record<BudgetedMuscle, MuscleBudget> = {
   ABS: { floor: 6, target: 8, ceiling: 14 },
 }
 
-/** §7.3. Raising one muscle is paid for by everything else — total fatigue is the budget. */
+/** Raising one muscle is paid for by everything else — total fatigue is the budget. */
 export const PRIORITY_BONUS_SETS = 5
 export const DEPRIORITISED_PENALTY_SETS = 2
 

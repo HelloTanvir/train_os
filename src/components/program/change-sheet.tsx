@@ -19,7 +19,7 @@ import {
 } from '@/lib/program/transition'
 
 /**
- * §7.10, as a sheet. Every path states what it costs rather than what it offers, and the
+ * The ways out of a block, as a sheet. Every path states what it costs rather than what it offers, and the
  * recommendation moves with how far through the block the user is.
  */
 export function ChangeProgramSheet({

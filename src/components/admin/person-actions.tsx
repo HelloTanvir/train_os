@@ -26,7 +26,7 @@ const PILL = 'bg-raise flex-none rounded-md border px-2.5 py-1.5 text-[10.5px] d
  * The moderation controls for one person.
  *
  * The owner row renders as protected and offers nothing, but that is presentation only —
- * §6 requires the guarantee at the query layer, so every one of these actions is refused
+ * The guarantee lives at the query layer, so every one of these actions is refused
  * server-side for the owner regardless of what the panel shows.
  */
 export function PersonActions({

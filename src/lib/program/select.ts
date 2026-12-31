@@ -63,7 +63,7 @@ function preferring(
  *    bodyweight-only gym looks like.
  *    Among those, something the previous block did not run, which is what rotates the
  *    accessories — unless only a lift from that block can meet the next rule.
- * 2. A long-length option for a muscle that has none yet. §7.6 calls this a guarantee, so
+ * 2. A long-length option for a muscle that has none yet. This is a guarantee, so
  *    it outranks the fatigue preference even in a short session.
  * 3. Lower fatigue, when the session is short.
  * 4. A curated lift over an imported one. An admin's own additions count as curated.

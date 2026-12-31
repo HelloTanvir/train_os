@@ -3,7 +3,7 @@ import { estimateOneRepMax, loadForReps, type WorkingSet } from './e1rm'
 
 /**
  * The smallest load step you can actually make on a given piece of equipment, which is
- * what §7.8's double progression adds when every set hits the top of the rep range.
+ * what double progression adds when every set hits the top of the rep range.
  *
  * These are the common floors, not universal truths — a gym with 0.5 kg fractional plates
  * can go finer and a pin-loaded stack may only go in 5s. Erring small means the engine

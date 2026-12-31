@@ -19,7 +19,7 @@ export const HARMLESS_MISSED_SESSIONS = 2
 export const LONG_ABSENCE_DAYS = 14
 
 /**
- * §7.11. What to do about sessions that did not happen.
+ * What to do about sessions that did not happen.
  *
  * The one thing this must never do is suggest doubling up to catch up. A missed session is
  * not a debt: one costs nothing measurable, and strength holds well past a week. Stacking

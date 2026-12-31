@@ -59,7 +59,7 @@ describe.skipIf(!hasDatabase).sequential('what the engine is allowed to see', ()
     expect(catalogue.length).toBeLessThan(browsableOnly)
   })
 
-  /** §9: a draft must never reach generation, which is what makes the toggle mean something. */
+  /** A draft must never reach generation, which is what makes the toggle mean something. */
   it('never offers a draft', async () => {
     await addByHand({ status: 'DRAFT' })
     const catalogue = await getProgrammableCatalogue()
@@ -73,7 +73,7 @@ describe.skipIf(!hasDatabase).sequential('what the engine is allowed to see', ()
   })
 
   /**
-   * §12: an admin adds an exercise by hand, publishes it, marks it programmable, and the
+   * An admin adds an exercise by hand, publishes it, marks it programmable, and the
    * engine can select it on the next generation. Asserted end to end rather than assumed
    * from the query's WHERE clause.
    */

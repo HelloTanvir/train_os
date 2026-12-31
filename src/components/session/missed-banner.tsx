@@ -8,7 +8,7 @@ import { useWaiting } from '@/lib/session/use-waiting'
 import type { MissedSessionAdvice } from '@/lib/program/missed'
 
 /**
- * §7.11 on the Today screen.
+ * The missed-session policy, on the Today screen.
  *
  * The tone is the feature. One missed session costs nothing measurable, so the banner says
  * so plainly instead of scolding — and none of the options is "double up to catch up",

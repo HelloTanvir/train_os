@@ -10,7 +10,7 @@ export interface BlockTransitionOption {
 }
 
 /**
- * §7.10. Four ways out of a block mid-way, each with what it actually costs.
+ * Four ways out of a block mid-way, each with what it actually costs.
  *
  * The recommendation moves with how far through the block the user is. Two weeks from the
  * deload, finishing is nearly free; in week one it is two months of waiting, and telling

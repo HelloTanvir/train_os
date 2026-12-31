@@ -92,7 +92,7 @@ export class ModerationRefused extends Error {
 /**
  * The single gate every moderation action goes through.
  *
- * §6 requires the super-admin protection at the query layer rather than in the UI, so the
+ * The super-admin protection belongs at the query layer rather than in the UI, so the
  * check happens here — after the target is read and before anything is written — and every
  * caller is forced through it by having no other way to reach the writes below.
  */

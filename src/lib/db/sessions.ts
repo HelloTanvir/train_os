@@ -369,7 +369,7 @@ export async function getProgramProgress(
  * interface say "3 sets, was 2" instead of silently showing a different number from the one
  * the block was built with.
  *
- * Exactly that week, not every week from then on. §7.9's delta applies to the next
+ * Exactly that week, not every week from then on. A feedback delta applies to the next
  * occurrence, and each session produces a fresh one, so the plan is the baseline every time.
  * Letting deltas stand would compound: a run of easy sessions would ratchet volume up two
  * sets a week with nothing pulling it back, which is how a program stops being recoverable.

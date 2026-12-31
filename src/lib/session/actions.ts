@@ -172,7 +172,7 @@ export async function startOverAction(): Promise<void> {
  * Ends the session, records the four taps, and turns them into next week's volume.
  *
  * The adjustment is written against the *next* occurrence of this day, per muscle, because
- * that is what §7.9's output is. Joint pain is handled separately and first: volume holds
+ * that is what autoregulation outputs. Joint pain is handled separately and first: volume holds
  * and the lifts that hurt are replaced with gentler ones where they exist, which is what the
  * verdict sheet told the user was about to happen.
  *
@@ -268,12 +268,11 @@ export async function finishSessionAction(
 }
 
 /**
- * §7.11's "restart the week".
+ * Restarts the week.
  *
  * What it actually does is drop the days still outstanding in the current week, so the
- * schedule rolls into the next one clean. That is what §7.11 describes — "puts the days back
- * in order rather than leaving you with three sessions crammed into two days" — and it is the
- * only version that does not lie about history.
+ * schedule rolls into the next one clean. That keeps the days in order, rather than cramming three
+ * sessions into two days, and it is the only version that does not lie about history.
  *
  * The sessions already completed are not touched. They record work the user did, and a
  * decision about what to do next is not a claim that the last few days did not happen; the

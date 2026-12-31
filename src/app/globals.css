@@ -6,7 +6,7 @@
  * light theme to switch to. shadcn's semantic token names are bound to these values so
  * its primitives can be used unmodified.
  *
- * Three of the greys are lighter than the prototype's. Its --faint was 2.2:1 against the
+ * Three of the greys are lighter than the original design's. Its --faint was 2.2:1 against the
  * background and its --dim and --warn fell just under 4.5:1 on --raise, all of which the
  * axe run in e2e/accessibility.spec.ts fails on. Every text colour here now clears 4.5:1
  * against the lightest surface it can sit on, checked at the value rather than assumed:

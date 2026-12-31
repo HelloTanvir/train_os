@@ -45,7 +45,7 @@ export interface LiftView extends LiftInput {
     demonstration: ExerciseMediaView | null
     content: ExerciseGuideContent
   }
-  /** §7.8's verdict on last session, and what it means for today's numbers. */
+  /** The progression verdict on last session, and what it means for today's numbers. */
   progression: {
     action: ProgressionAction
     nextWeight: number | null

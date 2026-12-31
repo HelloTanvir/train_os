@@ -191,7 +191,7 @@ const NICHE = new RegExp(
 )
 
 /**
- * §8.2. Everything is imported and browsable; only this subset is a candidate for automatic
+ * Everything is imported and browsable; only this subset is a candidate for automatic
  * generation.
  *
  * This is the mechanism that makes seeding the whole dataset safe. Without it, a program

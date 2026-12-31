@@ -81,7 +81,7 @@ export async function listAdminExercises(search: AdminExerciseSearch) {
 }
 
 /**
- * §9's content health: what the engine actually picks, missing the content that would make
+ * Content health: what the engine actually picks, missing the content that would make
  * it useful, worst first.
  *
  * Ranked by how often the exercise appears in a real program slot rather than

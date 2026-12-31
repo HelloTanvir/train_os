@@ -19,7 +19,7 @@ export function exposuresPerWeek(days: readonly DayTemplateKey[]): Map<BudgetedM
   return counts
 }
 
-/** Muscles a split touches but only on one day. §7.2 rules such a split out. */
+/** Muscles a split touches but only on one day. Such a split is refused. */
 export function undertrainedMuscles(days: readonly DayTemplateKey[]): BudgetedMuscle[] {
   return [...exposuresPerWeek(days)]
     .filter(([, exposures]) => exposures < MINIMUM_WEEKLY_EXPOSURES)
@@ -29,7 +29,7 @@ export function undertrainedMuscles(days: readonly DayTemplateKey[]): BudgetedMu
 export const MINIMUM_WEEKLY_EXPOSURES = 2
 
 /**
- * §7.6's required patterns that a split's own templates do not contain.
+ * Required weekly patterns that a split's own templates do not contain.
  *
  * The two-exposure invariant does not imply this and cannot substitute for it: the five-day
  * split used to pair two squat-led leg days, which left the week with no hip hinge at all
@@ -45,7 +45,7 @@ export function missingRequiredPatterns(days: readonly DayTemplateKey[]): Moveme
 /**
  * The split for a given number of training days.
  *
- * §7.2's invariant — every trained muscle gets at least two exposures a week — is a property
+ * The two-exposure invariant — every trained muscle gets at least two exposures a week — is a property
  * of the split's structure, so it is checked here on the full template. A later trim for
  * time can still cut a muscle back below that; that is a different problem with a different
  * answer, and the volume ledger reports it as a shortfall caused by time rather than
@@ -57,7 +57,7 @@ export function selectSplit(daysPerWeek: DaysPerWeek): SplitDefinition {
 
   if (undertrained.length > 0) {
     throw new Error(
-      `${candidate.name} trains ${undertrained.join(', ')} only once a week, which §7.2 rules out. ` +
+      `${candidate.name} trains ${undertrained.join(', ')} only once a week; every muscle needs two exposures. ` +
         `Fix the day templates rather than shipping the split.`,
     )
   }
@@ -65,7 +65,7 @@ export function selectSplit(daysPerWeek: DaysPerWeek): SplitDefinition {
   const missing = missingRequiredPatterns(candidate.days)
   if (missing.length > 0) {
     throw new Error(
-      `${candidate.name} contains no ${missing.join(', ')}, which §7.6 requires every week. ` +
+      `${candidate.name} contains no ${missing.join(', ')}, which every week must include. ` +
         `Fix the day templates rather than shipping the split.`,
     )
   }

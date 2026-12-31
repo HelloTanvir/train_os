@@ -38,7 +38,7 @@ export const PATTERN_MUSCLES: Record<
 }
 
 /**
- * Patterns that load the target muscle at long length. §7.6 requires at least one of these
+ * Patterns that load the target muscle at long length. The week needs at least one of these
  * per muscle across the week where one exists, because training a muscle stretched is where
  * the growth stimulus is largest per unit of fatigue.
  */
@@ -51,7 +51,7 @@ export const STRETCH_BIASED_PATTERNS = [
 ] as const satisfies readonly MovementPattern[]
 
 /**
- * §7.6's weekly pattern coverage. A program missing any of these is missing a movement the
+ * Weekly pattern coverage. A program missing any of these is missing a movement the
  * user needs, however well the set totals add up.
  */
 export const REQUIRED_WEEKLY_PATTERNS = [
@@ -66,7 +66,7 @@ export const REQUIRED_WEEKLY_PATTERNS = [
   'ABS',
 ] as const satisfies readonly MovementPattern[]
 
-/** §7.4's prescription per role. Sets, reps and rest all follow from what the slot is for. */
+/** The prescription per role. Sets, reps and rest all follow from what the slot is for. */
 export const ROLE_PRESCRIPTION: Record<
   SlotRole,
   { sets: number; repLow: number; repHigh: number; restSeconds: number }
