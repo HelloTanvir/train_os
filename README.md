@@ -82,7 +82,7 @@ script handles the first install, backups and restores. See [self-hosting](docs/
 
 ## Built with AI, directed by me
 
-Most of the code was written by Claude, and the commits say so. I decide what gets built, set the
+Most of the code was written with AI, from the first version on. I decide what gets built, set the
 [rules it works under](AGENTS.md), and choose when there is a real trade-off.
 [How that works, with six decisions I made](docs/working-with-ai.md).
 
