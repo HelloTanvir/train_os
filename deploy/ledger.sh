@@ -148,8 +148,7 @@ password() { # password [EMAIL]
   printf '%s' "$secret" | compose run --rm -T ledger npx tsx scripts/set-password.ts "$email"
 }
 
-# Reads or writes the three places data lives, from a throwaway container. GNU tar, because the
-# content type of an uploaded file is kept in an extended attribute that others drop.
+# Reads or writes the three places data lives, from a throwaway container.
 with_data() {
   docker run --rm -i --user 0 \
     -v "$SUPABASE_DIR/volumes/db/data:/data/db" \
@@ -157,7 +156,21 @@ with_data() {
     -v supabase_storage-data:/data/storage \
     ledger "$@"
 }
-TAR=(tar --xattrs --xattrs-include='user.*' --numeric-owner -C /data -z)
+
+# One archive in two parts. Only uploaded files need extended attributes, which hold their content
+# type and which GNU tar keeps. On a Mac the database folder has none to read, and asking for them
+# there prints a warning for every file, enough to bury a real error.
+pack_data() {
+  # shellcheck disable=SC2016 # expanded inside the container
+  with_data bash -euo pipefail -c '
+    { tar --numeric-owner -C /data -c ./db ./db-config
+      tar --numeric-owner --xattrs --xattrs-include="user.*" -C /data -c ./storage; } | gzip'
+}
+
+# Reading past the end of the first part takes --ignore-zeros. Older backups have one part.
+unpack_data() {
+  with_data tar --ignore-zeros --xattrs --xattrs-include='user.*' --numeric-owner -C /data -xzpf -
+}
 
 backup() {
   require_setup
@@ -177,7 +190,7 @@ backup() {
     trap 'compose start' EXIT
     compose stop --timeout 60
   fi
-  with_data "${TAR[@]}" -cf - . >"$partial/data.tar.gz"
+  pack_data >"$partial/data.tar.gz"
   if [ -n "$running" ]; then
     trap - EXIT
     compose start
@@ -213,7 +226,7 @@ restore() { # restore DIR
   compose down
   say "Restoring"
   with_data find /data/db /data/db-config /data/storage -mindepth 1 -delete
-  with_data "${TAR[@]}" -xpf - <"$from/data.tar.gz"
+  unpack_data <"$from/data.tar.gz"
   cp "$from/env" "$SUPABASE_DIR/.env"
   say "The data is back. If a step below fails, run deploy/ledger.sh deploy to finish."
   deploy
