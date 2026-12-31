@@ -1,7 +1,7 @@
 import type { BudgetedMuscle, Experience, MovementPattern, SlotRole } from '@/lib/validation/domain'
 import type { Carried } from './carry'
 import type { CatalogueExercise } from './catalogue'
-import { EXPERIENCE_RULES } from './experience'
+import { EXPERIENCE_RULES, isTooHard } from './experience'
 import { PATTERN_MUSCLES, ROLE_PRESCRIPTION } from './patterns'
 import { fitsAnchorReps } from './rep-range'
 import {
@@ -88,6 +88,7 @@ export function previousBlockOf(
  * that the new split has no anchor slot for, is simply not carried. Nor is one that is not
  * trained in an anchor's reps, once a lift that is and that did not hurt can take its place:
  * blocks built before selection checked would otherwise keep a back extension at 4×5–8 for good.
+ * A lift too hard for the user goes the same way.
  */
 function carryAnchors(
   dayKeys: readonly DayTemplateKey[],
@@ -99,11 +100,13 @@ function carryAnchors(
     (id) => catalogue.find((exercise) => exercise.id === id) ?? [],
   )
 
-  const isReplaceable = (pattern: MovementPattern) =>
+  const canDo = (exercise: CatalogueExercise) => !isTooHard(exercise, options.experience)
+  const isReplaceable = (pattern: MovementPattern, suits: (lift: CatalogueExercise) => boolean) =>
     catalogue.some(
       (exercise) =>
         isEligible(exercise, pattern, options) &&
-        fitsAnchorReps(exercise) &&
+        canDo(exercise) &&
+        suits(exercise) &&
         !previous?.painfulIds.includes(exercise.id),
     )
 
@@ -113,7 +116,8 @@ function carryAnchors(
       const index = remaining.findIndex(
         (exercise) =>
           isEligible(exercise, pattern, options) &&
-          (fitsAnchorReps(exercise) || !isReplaceable(pattern)),
+          (fitsAnchorReps(exercise) || !isReplaceable(pattern, fitsAnchorReps)) &&
+          (canDo(exercise) || !isReplaceable(pattern, canDo)),
       )
       return index === -1 ? undefined : remaining.splice(index, 1)[0]
     }),
@@ -169,7 +173,7 @@ export function composeWeek(
   experience: Experience = 'INTERMEDIATE',
 ): { days: ComposedDay[]; uncovered: UncoveredPattern[] } {
   const state = newSelectionState()
-  const carried = carryAnchors(dayKeys, catalogue, options, previous)
+  const carried = carryAnchors(dayKeys, catalogue, { ...options, experience }, previous)
 
   // Reserved before anything is chosen, or an accessory early in the week could take the lift
   // a later day is anchored on.
@@ -185,6 +189,7 @@ export function composeWeek(
     ...options,
     previousIds: new Set(previous ? [...previous.anchorIds, ...previous.accessoryIds] : []),
     painfulIds: new Set(previous?.painfulIds ?? []),
+    experience,
   }
   const days: ComposedDay[] = []
   const uncovered: UncoveredPattern[] = []

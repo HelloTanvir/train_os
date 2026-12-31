@@ -76,8 +76,8 @@ export interface GenerateInputs {
  *
  * The order of the stages is the order the rules constrain each other in, and it cannot be
  * rearranged: the split decides the days, the days decide the slots, the cap moves volume
- * between days, the clock removes what still does not fit, priority muscles take sets from the
- * rest, an experienced lifter's extra sets take whatever time is left, and what the last block
+ * between days, the clock removes what still does not fit, a new lifter's abs are topped up,
+ * priority muscles take sets from the rest, an experienced lifter's extra sets take whatever time is left, and what the last block
  * taught adjusts the result. Only then can the ledger say what the user actually ended up with.
  * Reporting before trimming would report a plan that
  * was never going to happen.
@@ -109,19 +109,24 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
   // The cap chose destinations before the clock had its turn, and the clock deletes slots.
   const redistributed = reconcileRedistribution(days, capped)
 
-  const beforeTrade = { totals: weeklyTotals(days), sets: accessorySets(days) }
-  tradeSetsForPriorities(days, standard, constraints.sessionMinutes)
-
-  const { extraWeeklySets } = EXPERIENCE_RULES[constraints.experience]
-  if (extraWeeklySets > 0) {
+  const { extraWeeklySets, toppedUp } = EXPERIENCE_RULES[constraints.experience]
+  const fill = (muscles: readonly BudgetedMuscle[], extraSets: number) => {
     const goals = new Map(
-      [...standard].map(([muscle, { weeklySets, ceiling }]) => [
-        muscle,
-        Math.min(ceiling, weeklySets + extraWeeklySets),
-      ]),
+      [...standard]
+        .filter(([muscle]) => muscles.includes(muscle))
+        .map(([muscle, { weeklySets, ceiling }]) => [
+          muscle,
+          Math.min(ceiling, weeklySets + extraSets),
+        ]),
     )
     addSetsWhereTimeAllows(days, goals, standard, constraints.sessionMinutes)
   }
+  // Ahead of the trade, or a priority muscle would take the time these need to reach target.
+  fill(toppedUp, 0)
+
+  const beforeTrade = { totals: weeklyTotals(days), sets: accessorySets(days) }
+  tradeSetsForPriorities(days, standard, constraints.sessionMinutes)
+  if (extraWeeklySets > 0) fill(BUDGETED_MUSCLES, extraWeeklySets)
   const afterTrade = { totals: weeklyTotals(days), sets: accessorySets(days) }
 
   const feedback = inputs.previous?.carried
@@ -268,7 +273,7 @@ function experienceNotes(constraints: Constraints, extraSets: number): EngineNot
     return [
       {
         kind: 'EXPERIENCE',
-        text: 'You are new to lifting, so there are fewer sets and no week goes closer than 2 reps from failure. Early on, less work still builds strength.',
+        text: 'You are new to lifting, so there are fewer sets and no week goes closer than 2 reps from failure. Early on, less work still builds strength. Hard lifts such as pull-ups are used only where nothing else fits.',
       },
     ]
   }

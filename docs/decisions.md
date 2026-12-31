@@ -516,6 +516,26 @@ figures the banner already used; they are a product choice, not a measured resul
 - A workout page saved on the phone before the break still shows the old weights if it is opened with
   no signal.
 
+### 2027-01-01 — A new lifter is not given lifts they cannot do
+
+Experience changed how much work a plan held and not which lifts, so a full gym gave someone in their
+first months weighted pull-ups and Nordic curls for sets of 8-12.
+
+**Eleven lifts are now a last resort for "Under 6 months".** Pull-ups, dips, Nordic and reverse Nordic
+curls, glute-ham raises and hanging leg raises, listed in `experience.ts`. The list is coaching
+judgement. It is held by slug because the library has no difficulty field, and one list does not need
+a migration and an admin screen.
+
+- They stay in reach. At home with dumbbells there is no other vertical pull, and an empty movement was
+  judged worse than a hard one. A full gym plan has none of them.
+- Pain still comes first: a hard lift is chosen before one that hurt. An easier lift twice in a week is
+  chosen before a hard one.
+- Every lift Ledger picks follows this: new plans, main lifts kept from the last block, rotated
+  smaller lifts, and stand-ins for a lift that hurts or is never wanted. Swaps the user picks do not.
+- The reverse Nordic curl also counted half a set for the abs, and its replacement does not. A new
+  lifter's ab lifts are topped up to target where there is time, or the plan would call the abs short.
+- Plans already built are frozen and do not change until the next one.
+
 ## Joint pain
 
 ### 2026-12-24 — Joint-pain swaps step down one level

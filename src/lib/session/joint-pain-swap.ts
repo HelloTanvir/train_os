@@ -56,7 +56,9 @@ export async function findJointPainSwap(
   const candidates = catalogue.filter(({ id }) => !unwanted.has(id) || exerciseIds.includes(id))
   const equipment = new Set(program.constraints.availableEquipment)
   const trained = day.slots.filter((slot) => exerciseIds.includes(slot.exercise.id))
-  const planFor = (joint: Joint | null) => planJointPainSwaps(trained, candidates, equipment, joint)
+  const { experience } = program.constraints
+  const planFor = (joint: Joint | null) =>
+    planJointPainSwaps(trained, candidates, equipment, joint, experience)
 
   return {
     program,

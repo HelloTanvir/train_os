@@ -15,9 +15,10 @@ the whole mechanism — a user who believes priority is free will keep adding pr
 recovers. After the clock has cut, accessory sets move to the priority from muscles that can spare
 them, one for one, and the program page states how many really moved.
 
-**Experience.** How long the user has lifted changes how much work the block holds, not which
-lifts it uses. Under six months: three sets on compounds and two on isolation, weekly targets three
-sets lower, and no week closer than 2 RIR. Over two years: extra accessory sets, up to four a week
+**Experience.** How long the user has lifted changes how much work the block holds. Under six months:
+three sets on compounds and two on isolation, weekly targets three sets lower, and no week closer
+than 2 RIR. Eleven lifts most new lifters cannot do for a set, such as pull-ups, dips and Nordic
+curls, are then chosen only when the equipment allows nothing else for that movement. Over two years: extra accessory sets, up to four a week
 past target, added only where the session still has time. The middle answer is the standard plan.
 
 **Composition.** Slots are movement patterns, not exercises. Compounds first, always: whatever

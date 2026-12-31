@@ -5,6 +5,7 @@ import {
   applyVolumeAdjustments,
   chooseGentlerLift,
   findLowerFatigueVariant,
+  planJointPainSwaps,
   replacedLifts,
   swapsFor,
 } from './adjust'
@@ -13,6 +14,7 @@ import { fullCatalogue, selectionOptions } from '@test/fixtures/catalogue'
 import {
   PROGRAMMABLE_EQUIPMENT,
   type Equipment,
+  type Experience,
   type Joint,
   type JointLoads,
 } from '@/lib/validation/domain'
@@ -342,5 +344,37 @@ describe('findLowerFatigueVariant and the muscle it targets', () => {
 
     expect(gentler?.primaryMuscle).toBe('HAMSTRINGS')
     expect(gentler?.slug).not.toBe('back-extension')
+  })
+})
+
+describe('joint-pain swaps for a new lifter', () => {
+  const curl = (slug: string, kneeLoad: number, fatigueCost: number): Candidate => ({
+    ...lift('lying-leg-curl'),
+    id: slug,
+    slug,
+    kneeLoad,
+    fatigueCost,
+  })
+  const hurts = curl('sore-curl', 3, 3)
+  const swap = (from: Candidate[], experience: Experience) => {
+    const slot = { exercise: hurts, repRangeLow: 8, repRangeHigh: 12, role: 'SECONDARY' as const }
+    const plan = planJointPainSwaps([slot], [hurts, ...from], everything, 'KNEE', experience)
+    return [plan.named[0]!.to?.slug, plan.named[0]!.outcome]
+  }
+  const hard = curl('nordic-hamstring-curl', 1, 3)
+
+  it('take an easier lift that also spares the joint', () => {
+    const easier = curl('z-curl', 2, 3)
+    expect(swap([hard, easier], 'BEGINNER')).toEqual(['z-curl', 'SPARES_JOINT'])
+    expect(swap([hard, easier], 'INTERMEDIATE')).toEqual(['nordic-hamstring-curl', 'SPARES_JOINT'])
+  })
+
+  it('still put the joint before how hard the lift is', () => {
+    const sameLoad = curl('z-curl', 3, 1)
+    expect(swap([hard, sameLoad], 'BEGINNER')).toEqual(['nordic-hamstring-curl', 'SPARES_JOINT'])
+  })
+
+  it('take the hard lift when nothing else is gentler', () => {
+    expect(swap([hard], 'BEGINNER')).toEqual(['nordic-hamstring-curl', 'SPARES_JOINT'])
   })
 })
