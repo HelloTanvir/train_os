@@ -33,23 +33,17 @@ and both can always be answered.
 flowchart LR
   subgraph Phone
     UI[React UI] --> IDB[(IndexedDB queue)]
-    SW[Service worker] -. saved pages .-> UI
   end
-  subgraph Server[Next.js server]
-    Actions[Server actions]
-    Engine["Program engine<br/>pure, no I/O"]
-    Actions --> Engine
-  end
+  Engine["Program engine<br/>pure TypeScript"]
+  Actions[Server actions]
   subgraph Supabase
-    PG[(Postgres)]
-    RT[Realtime]
-    Auth[Auth and Storage]
+    PG[(Postgres)] --> RT[Realtime]
   end
-  UI -. live preview .-> Engine
-  IDB -- replayed when online --> Actions
-  Actions -- Prisma --> PG
-  Actions --> Auth
-  PG --> RT -- other devices --> UI
+  UI -- live preview --> Engine
+  Actions -- real plan --> Engine
+  IDB -- replay --> Actions
+  Actions --> PG
+  RT -- other devices --> UI
 ```
 
 Built with Next.js 16, React 19, TypeScript in strict mode, Tailwind CSS 4, PostgreSQL, Prisma 7 and
