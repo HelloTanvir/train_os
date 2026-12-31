@@ -12,6 +12,7 @@ import { isOfflineCopy } from '@/lib/offline/copies'
 import { volumeLoad } from '@/lib/training/volume'
 import type { Equipment } from '@/lib/validation/domain'
 import { setLogInputSchema } from '@/lib/validation/session'
+import { isExtraSlot } from './extra-lifts'
 import {
   enqueueDeletion,
   enqueueSet,
@@ -70,6 +71,8 @@ export interface SlotLog {
   slotId: string
   /** The lift picked on this phone. Undefined until one is, planned lift included. */
   exerciseId?: string | undefined
+  /** Sets asked for here on top of the plan. */
+  extraSets?: number | undefined
   sets: LoggedSet[]
 }
 
@@ -240,7 +243,12 @@ function buildSets(slot: SlotInput, draft: readonly LoggedSet[] = []): LoggedSet
  * interaction the app is used for, hundreds of times a week, standing up, one-handed,
  * frequently with no signal.
  */
-export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
+export function useSessionLog(
+  sessionId: string,
+  slots: readonly SlotInput[],
+  /** False while lifts added on this phone are still being read. */
+  ready = true,
+) {
   const [stored, setLog] = useState<SlotLog[]>(() =>
     slots.map((slot) => ({ slotId: slot.slotId, sets: buildSets(slot) })),
   )
@@ -253,14 +261,21 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
   const touched = useRef(new Set<string>())
   const restored = useRef(false)
 
+  // A lift added here, or on another device and now listed by the server.
+  const unheard = slots.filter((slot) => !stored.some((entry) => entry.slotId === slot.slotId))
+  if (unheard.length > 0) {
+    setLog([...stored, ...unheard.map((slot) => ({ slotId: slot.slotId, sets: buildSets(slot) }))])
+  }
+
   const slotsById = useMemo(() => new Map(slots.map((slot) => [slot.slotId, slot])), [slots])
   const log = useMemo(
     () =>
-      stored.map((slotLog) => {
+      stored.flatMap((slotLog) => {
         const planned = slotsById.get(slotLog.slotId)
-        if (!planned) return slotLog
+        // An added lift goes when its last set is undone on the device that added it.
+        if (!planned) return []
         const slot = slotToday(planned, slotLog)
-        return { ...slotLog, sets: slotLog.sets.map((set) => rowToday(slot, set)) }
+        return [{ ...slotLog, sets: slotLog.sets.map((set) => rowToday(slot, set)) }]
       }),
     [slotsById, stored],
   )
@@ -274,6 +289,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
    * sheet and the field being typed into alive when the other device logs a set.
    */
   useEffect(() => {
+    if (!ready) return
     let cancelled = false
 
     Promise.all([readDraft(sessionId), readQueue(sessionId)])
@@ -343,11 +359,14 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
             const records = new Set(
               local.filter((set) => set.isPersonalRecord).map((set) => set.clientId),
             )
+            const extraSets = slotLog.extraSets ?? saved?.extraSets ?? 0
+            const targetSets = slot.targetSets + extraSets
             return {
               slotId: slotLog.slotId,
+              extraSets,
               // A pick made before the draft was read is the newer one.
               exerciseId: slotLog.exerciseId ?? saved?.exerciseId,
-              sets: buildSets({ ...slot, logged }, drafted).map((set) =>
+              sets: buildSets({ ...slot, targetSets, logged }, drafted).map((set) =>
                 set.done && records.has(set.clientId) ? { ...set, isPersonalRecord: true } : set,
               ),
             }
@@ -361,7 +380,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
     return () => {
       cancelled = true
     }
-  }, [sessionId, slotsById])
+  }, [ready, sessionId, slotsById])
 
   const persistDraft = useCallback(
     (next: SlotLog[]) => {
@@ -438,7 +457,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
       const entry = setLogInputSchema.safeParse({
         clientId: current.clientId,
         exerciseId: slot.exerciseId,
-        programSlotId: slot.slotId,
+        programSlotId: isExtraSlot(slot.slotId) ? null : slot.slotId,
         setNumber: current.setNumber,
         weight,
         reps,
@@ -512,6 +531,27 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
     [persistDraft],
   )
 
+  /** One more set than the plan asks for, today only. */
+  const addSet = useCallback(
+    (slotId: string) => {
+      setLog((current) => {
+        const next = current.map((slotLog) => {
+          const slot = slotsById.get(slotId)
+          if (slotLog.slotId !== slotId || !slot) return slotLog
+          const targetSets = slotLog.sets.length + 1
+          return {
+            ...slotLog,
+            extraSets: targetSets - slot.targetSets,
+            sets: buildSets({ ...slot, logged: [], targetSets }, slotLog.sets),
+          }
+        })
+        persistDraft(next)
+        return next
+      })
+    },
+    [persistDraft, slotsById],
+  )
+
   /** Call before asking the server for its rows again. */
   const prepareRefresh = useCallback(async () => {
     touched.current.clear()
@@ -544,6 +584,7 @@ export function useSessionLog(sessionId: string, slots: readonly SlotInput[]) {
     completeSet,
     undoSet,
     swapLift,
+    addSet,
     drain,
     stats: { completed: completed.length, totalSets, volume },
   }

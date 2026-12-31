@@ -5,7 +5,8 @@ import { finishSession, recordSets, startSession } from '@/lib/db/sessions-write
 import type { Constraints } from '@/lib/program/constraints'
 import { effectiveDay } from '@/lib/program/effective'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
-import { getSessionSlots } from './session-slots'
+import { extraSlotId } from './extra-lifts'
+import { getExtraSlot, getLiftOptions, getSessionSlots } from './session-slots'
 
 const hasDatabase = Boolean(process.env.DATABASE_URL)
 const CLEAN = { pump: 1, soreness: 1, jointPain: 0, workload: 1 }
@@ -68,6 +69,59 @@ describe.skipIf(!hasDatabase).sequential('the lifts offered for one day', () => 
   }, 60_000)
 
   afterAll(deleteTestUsers)
+
+  it('lists a lift added by hand after the planned ones, with its sets and history', async () => {
+    const planned = await firstDay()
+    const added = await idOf('barbell-back-squat')
+    const row = { exerciseId: added, programSlotId: null, setNumber: 1, reps: 10, rir: 2 }
+    const sessionId = await startSession(user.id, program.days[0]!.id, 1)
+    await recordSets(
+      user.id,
+      sessionId,
+      [1, 2].map((setNumber) => ({
+        ...row,
+        clientId: crypto.randomUUID(),
+        setNumber,
+        weight: 60,
+        isWarmup: false,
+        completedAt: new Date(),
+      })),
+    )
+    await finishSession(user.id, sessionId, CLEAN)
+
+    const slots = await firstDay({ logged: [{ ...row, clientId: 'one', weight: 62.5 }] })
+    expect(slots.slice(0, -1)).toEqual(planned)
+    expect(slots.at(-1)).toMatchObject({
+      slotId: extraSlotId(added),
+      exerciseId: added,
+      targetSets: 3,
+      alternatives: [],
+      logged: [{ weight: 62.5 }],
+      previous: [{ weight: 60 }, { weight: 60 }],
+      // Two of the usual three sets, so nothing is earned yet.
+      progression: { action: 'HOLD' },
+    })
+    expect(await getExtraSlot(user, added, 2, program.constraints)).toMatchObject({
+      slotId: extraSlotId(added),
+      previous: [{ weight: 60 }, { weight: 60 }],
+      logged: [],
+    })
+    expect(await getExtraSlot(user, 'nothing', 2, program.constraints)).toBeNull()
+  })
+
+  it('does not offer to add a lift that hurts or that the user never wants', async () => {
+    const [hurts, unwanted] = await Promise.all(['weighted-dip', 'barbell-back-squat'].map(idOf))
+    const ids = async (excludedExerciseIds: string[]) =>
+      (await getLiftOptions(user.id, { ...program.constraints, excludedExerciseIds })).map(
+        (lift) => lift.id,
+      )
+    expect(await ids([])).toEqual(expect.arrayContaining([hurts, unwanted]))
+
+    await doInstead(hurts!, true)
+    const offered = await ids([unwanted!])
+    expect(offered).not.toContain(hurts)
+    expect(offered).not.toContain(unwanted)
+  })
 
   it('brings a demonstration for the planned lift and for the hand-written ones offered', async () => {
     const [slot] = await firstDay()

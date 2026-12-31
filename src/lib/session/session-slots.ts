@@ -3,6 +3,7 @@ import { db } from '@/lib/db/client'
 import { MEDIA_SELECT, mediaView, type ExerciseMediaView } from '@/lib/db/exercises'
 import { getImportedPerformance } from '@/lib/db/history'
 import {
+  CATALOGUE_SELECT,
   getNamedPainfulLifts,
   getProgrammableCatalogue,
   JOINT_LOAD_SELECT,
@@ -23,6 +24,12 @@ import { startingLoadFromHistory } from '@/lib/program/starting-load'
 import { warmupRamps, type WarmupRamp } from '@/lib/program/warmup'
 import type { JointLoads, MovementPattern, SlotRole, Unit } from '@/lib/validation/domain'
 import { exerciseGuideContentSchema, type ExerciseGuideContent } from '@/lib/validation/guide'
+import {
+  EXTRA_LIFT_REST_SECONDS,
+  EXTRA_LIFT_SETS,
+  extraSlotId,
+  type LiftOption,
+} from './extra-lifts'
 import type { LiftInput, SlotInput } from './use-session-log'
 
 /** Everything the session screen shows about one lift, whether it is planned or stands in. */
@@ -80,6 +87,73 @@ const LIFT_SELECT = {
   media: { orderBy: { order: 'asc' }, take: 1, select: MEDIA_SELECT },
 } as const
 
+/** Lifts added to a workout by hand, as slots after the planned ones. */
+async function getExtraSlots(exerciseIds: readonly string[]): Promise<PlannedSlot[]> {
+  if (exerciseIds.length === 0) return []
+  const exercises = await db().exercise.findMany({
+    where: { id: { in: [...exerciseIds] } },
+    orderBy: { name: 'asc' },
+    select: CATALOGUE_SELECT,
+  })
+  return exercises.map((exercise, index) => ({
+    id: extraSlotId(exercise.id),
+    order: 100 + index,
+    role: 'ISOLATION',
+    targetSets: EXTRA_LIFT_SETS,
+    plannedSets: EXTRA_LIFT_SETS,
+    effectiveSets: EXTRA_LIFT_SETS,
+    repRangeLow: exercise.defaultRepLow,
+    repRangeHigh: exercise.defaultRepHigh,
+    restSeconds: EXTRA_LIFT_REST_SECONDS,
+    supersetGroup: null,
+    exercise,
+  }))
+}
+
+/** One lift the user is adding to a workout, with its history. Null when there is no such lift. */
+export async function getExtraSlot(
+  user: { id: string; unitPreference: Unit },
+  exerciseId: string,
+  weekIndex: number,
+  constraints: Constraints,
+): Promise<SessionSlotView | null> {
+  const slots = await getExtraSlots([exerciseId])
+  const [slot] = await getSessionSlots(user, { slots, weekIndex, constraints, logged: [] })
+  return slot ? { ...slot, alternatives: [] } : null
+}
+
+/** Every lift that can be added: the ones a plan can use, without ones that hurt or are unwanted. */
+export async function getLiftOptions(
+  userId: string,
+  { excludedExerciseIds }: Constraints,
+): Promise<LiftOption[]> {
+  const painfulIds = await getNamedPainfulLifts(userId)
+  const rows = await db().exercise.findMany({
+    where: {
+      status: 'PUBLISHED',
+      isProgrammable: true,
+      id: { notIn: [...painfulIds, ...excludedExerciseIds] },
+    },
+    orderBy: { name: 'asc' },
+    select: {
+      id: true,
+      name: true,
+      primaryMuscle: true,
+      equipment: true,
+      defaultRepLow: true,
+      defaultRepHigh: true,
+    },
+  })
+  return rows.map(({ id, name, equipment, ...row }) => ({
+    id,
+    name,
+    equipment,
+    muscle: row.primaryMuscle,
+    repRangeLow: row.defaultRepLow,
+    repRangeHigh: row.defaultRepHigh,
+  }))
+}
+
 /**
  * A day's slots as the session screen needs them, each with the lifts that could stand in for it
  * today.
@@ -90,10 +164,10 @@ const LIFT_SELECT = {
 export async function getSessionSlots(
   user: { id: string; unitPreference: Unit },
   {
-    slots,
+    slots: planned,
     weekIndex,
     constraints,
-    logged,
+    logged: rows,
   }: {
     slots: readonly PlannedSlot[]
     weekIndex: number
@@ -102,6 +176,16 @@ export async function getSessionSlots(
     logged: readonly LoggedRow[]
   },
 ): Promise<SessionSlotView[]> {
+  const logged = rows.map((set) => ({
+    ...set,
+    programSlotId: set.programSlotId ?? extraSlotId(set.exerciseId),
+  }))
+  const slots = [
+    ...planned,
+    ...(await getExtraSlots(
+      rows.filter((set) => set.programSlotId === null).map((set) => set.exerciseId),
+    )),
+  ]
   const plannedIds = slots.map((slot) => slot.exercise.id)
   const [catalogue, painfulIds] = await Promise.all([
     getProgrammableCatalogue(),
@@ -113,13 +197,15 @@ export async function getSessionSlots(
 
   const alternativeIds = slots.map((slot) => {
     const { movementPattern } = slot.exercise
-    const offered = movementPattern
-      ? alternativesFor(
-          { ...slot, exercise: { ...slot.exercise, movementPattern } },
-          candidates,
-          equipment,
-        ).map((lift) => lift.id)
-      : []
+    // An added lift was picked freely, so there is nothing to stand in for.
+    const offered =
+      movementPattern && planned.includes(slot)
+        ? alternativesFor(
+            { ...slot, exercise: { ...slot.exercise, movementPattern } },
+            candidates,
+            equipment,
+          ).map((lift) => lift.id)
+        : []
     // A lift already logged here stays, whatever has changed since it was picked.
     const performed = logged
       .filter((set) => set.programSlotId === slot.id)
@@ -128,14 +214,14 @@ export async function getSessionSlots(
   })
 
   const liftIds = [...new Set([...plannedIds, ...alternativeIds.flat()])]
-  const [rows, previous, imported, bests, notes] = await Promise.all([
+  const [lifts, previous, imported, bests, notes] = await Promise.all([
     db().exercise.findMany({ where: { id: { in: liftIds } }, select: LIFT_SELECT }),
     getPreviousPerformance(user.id, liftIds),
     getImportedPerformance(user.id, liftIds),
     getPersonalBests(user.id, liftIds),
     getLiftNotes(user.id, liftIds),
   ])
-  const byId = new Map(rows.map((row) => [row.id, row]))
+  const byId = new Map(lifts.map((lift) => [lift.id, lift]))
   const week = weekPrescription(weekIndex, constraints.experience)
 
   const liftView = (index: number, exerciseId: string): LiftView[] => {

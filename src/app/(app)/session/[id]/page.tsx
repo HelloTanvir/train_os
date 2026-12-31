@@ -12,7 +12,7 @@ import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import { constraintsSchema } from '@/lib/program/constraints'
 import { effectiveDay } from '@/lib/program/effective'
 import { findJointPainSwap } from '@/lib/session/joint-pain-swap'
-import { getSessionSlots } from '@/lib/session/session-slots'
+import { getLiftOptions, getSessionSlots } from '@/lib/session/session-slots'
 import {
   BUDGETED_MUSCLES,
   JOINT_ANSWERS,
@@ -122,12 +122,15 @@ export default async function SessionPage({
     ...constraintsSchema.parse(program.generatedFromConfig),
     excludedExerciseIds,
   }
-  const slots = await getSessionSlots(user, {
-    slots: week.slots,
-    weekIndex: session.weekIndex,
-    constraints,
-    logged,
-  })
+  const [slots, liftOptions] = await Promise.all([
+    getSessionSlots(user, {
+      slots: week.slots,
+      weekIndex: session.weekIndex,
+      constraints,
+      logged,
+    }),
+    getLiftOptions(user.id, constraints),
+  ])
 
   const budgeted = new Set<string>(BUDGETED_MUSCLES)
   const muscles = [
@@ -149,7 +152,8 @@ export default async function SessionPage({
       weekIndex={session.weekIndex}
       totalWeeks={session.programDay.program.weeks}
       experience={constraints.experience}
-      slots={slots}
+      plannedSlots={slots}
+      liftOptions={liftOptions}
       muscles={muscles}
       jointPainPlans={jointPainSwap && summarisePlans(jointPainSwap.plans)}
       unit={user.unitPreference}

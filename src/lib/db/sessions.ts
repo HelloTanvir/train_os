@@ -4,6 +4,7 @@ import { mayHaveHurt, replacedLifts } from '@/lib/program/adjust'
 import { effectiveDay } from '@/lib/program/effective'
 import { DELOAD_WEEKS, type PainLink } from '@/lib/program/progression'
 import type { DayOccurrence } from '@/lib/program/schedule'
+import { EXTRA_LIFT_SETS } from '@/lib/session/extra-lifts'
 import type { BudgetedMuscle } from '@/lib/validation/domain'
 import { db } from './client'
 import { E1RM_SQL } from './e1rm-sql'
@@ -223,6 +224,10 @@ async function getPrescribedSets(
         for (const lift of new Set([slot.exercise.id, ...performed.map((set) => set.exerciseId)])) {
           sets.set(lift, (sets.get(lift) ?? 0) + slot.effectiveSets)
         }
+      }
+      // An added lift asked for the usual few, or one good set of it would earn more weight.
+      for (const { programSlotId, exerciseId } of setLogs) {
+        if (programSlotId === null && !sets.has(exerciseId)) sets.set(exerciseId, EXTRA_LIFT_SETS)
       }
       return [id, sets] as const
     }),

@@ -136,6 +136,17 @@ describe('raising the load', () => {
     expect(verdict.reason).toContain('1 of 4 sets logged')
   })
 
+  it('adds the load the asked-for sets earned, whatever a set on top of them did', () => {
+    const earned = [set(100, 8, 1), set(100, 8, 1), set(100, 8, 0)]
+    expect(progress([...earned, set(100, 5, 0)], { prescribedSets: 3 }).action).toBe('ADD_LOAD')
+    expect(progress([...earned, set(80, 12, 0)], { prescribedSets: 3 }).nextWeight).toBe(102.5)
+  })
+
+  it('does not let a set on top make up for one that fell short', () => {
+    const short = [set(100, 8, 1), set(100, 8, 1), set(100, 6, 0)]
+    expect(progress([...short, set(100, 8, 0)], { prescribedSets: 3 }).action).not.toBe('ADD_LOAD')
+  })
+
   it('holds when nothing was logged', () => {
     expect(progress([]).action).toBe('HOLD')
   })

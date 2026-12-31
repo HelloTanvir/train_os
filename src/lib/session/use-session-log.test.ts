@@ -2,12 +2,13 @@
 import 'fake-indexeddb/auto'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { db } from '@/lib/db/client'
 import { getPersonalBests } from '@/lib/db/sessions'
 import { deleteSet, finishSession, recordSets, startSession } from '@/lib/db/sessions-write'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { deleteSetAction, syncSetsAction } from './actions'
+import { extraSlotId } from './extra-lifts'
 import { clearSession, readQueue } from './queue'
 import { slotToday, suggestedSet, useSessionLog, type SlotInput } from './use-session-log'
 
@@ -134,6 +135,7 @@ async function openSession(
         expect(hook.completeSet(slotId, index)).toEqual({ ok: true })
       }),
     complete: (index: number) => hook.completeSet(slotId, index),
+    addSet: () => act(async () => hook.addSet(slotId)),
     swap: (to: string) => act(async () => hook.swapLift(slotId, to)),
     /** The lift on the card, and the weight one tap on a row would log. */
     lift: () => slotToday(slots[0]!, hook.log[0]).exerciseId,
@@ -252,6 +254,48 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
       [95, 6],
       [95, 6],
     ])
+  })
+
+  describe('more than the plan asks for', () => {
+    it('keeps an added set through a reload and a refresh, and logs it on the slot', async () => {
+      for (const index of [0, 1, 2]) await screen.tick(index, 100)
+      await screen.addSet()
+      expect(screen.ticked()).toEqual([100, 100, 100, null])
+
+      await until(async () => expect(await screen.drain()).toBe(true))
+      await screen.refresh()
+      expect(screen.ticked()).toEqual([100, 100, 100, null])
+      await reload()
+      expect(screen.ticked()).toEqual([100, 100, 100, null])
+
+      network = 'offline'
+      await screen.tick(3, 80)
+      await stuck(screen)
+      await reload()
+      expect(screen.ticked()).toEqual([100, 100, 100, 80])
+
+      network = 'online'
+      expect(await screen.drain()).toBe(true)
+      expect(await db().setLog.count({ where: { sessionId, programSlotId: slotId } })).toBe(4)
+    })
+
+    it('logs a lift of the user’s own without a slot', async () => {
+      const planned = slotId
+      onTestFinished(() => {
+        slotId = planned
+      })
+      slotId = extraSlotId(exerciseId)
+      await reload()
+      await screen.tick(0, 100)
+      await saved(screen)
+
+      expect(
+        await db().setLog.findMany({
+          where: { sessionId },
+          select: { exerciseId: true, programSlotId: true },
+        }),
+      ).toEqual([{ exerciseId, programSlotId: null }])
+    })
   })
 
   describe('swapped to another lift for the day', () => {
