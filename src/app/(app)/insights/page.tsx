@@ -3,12 +3,13 @@ import Link from 'next/link'
 import { AccountSheet } from '@/components/app/account-sheet'
 import { AppHeader } from '@/components/app/app-header'
 import { Card, CardLabel } from '@/components/ledger/card'
-import { E1rmChart, toSeries } from '@/components/insights/e1rm-chart'
+import { E1rmChart } from '@/components/insights/e1rm-chart'
 import { requireUser } from '@/lib/auth/guards'
 import { getActualVolume, getTrendPoints } from '@/lib/db/insights'
 import { getActiveProgram } from '@/lib/db/programs'
 import { getProgramProgress } from '@/lib/db/sessions'
 import { formatSets, humanise } from '@/lib/format'
+import { toSeries } from '@/lib/insights/chart-series'
 import { buildInsights, type InsightTone } from '@/lib/insights/insights'
 import { scheduleFor, trainingWeek } from '@/lib/program/schedule'
 
@@ -105,7 +106,7 @@ export default async function InsightsPage() {
         </Card>
 
         <Card>
-          <E1rmChart series={toSeries(exercises)} />
+          <E1rmChart series={toSeries(exercises)} unit={user.unitPreference} />
         </Card>
 
         <Card>
