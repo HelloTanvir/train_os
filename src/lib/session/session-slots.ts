@@ -236,6 +236,7 @@ export async function getSessionSlots(
       ? progressExercise({
           sets: last.sets,
           prescribedSets: last.prescribedSets,
+          daysAway: last.daysAway,
           painLastTime: last.pain,
           repRangeLow: slot.repRangeLow,
           repRangeHigh: slot.repRangeHigh,

@@ -117,6 +117,36 @@ describe.skipIf(!hasDatabase).sequential('what last time is judged by', () => {
     expect(planned?.prescribedSets).toBe(anchor().targetSets)
   })
 
+  /** Moves every workout so far into the past. */
+  const daysPass = (days: number) =>
+    db().$executeRaw`
+      UPDATE "Session" SET "startedAt" = "startedAt" - ${days} * interval '1 day'
+      WHERE "userId" = ${userId}
+    `
+
+  it('knows how long the user was away since a lift was done', async () => {
+    const [first, second] = program.days[0]!.slots
+    await train(first!, { week: 1, weight: 100 })
+    await daysPass(21)
+    expect((await lastTime(first!.exercise.id))?.daysAway).toBe(21)
+
+    // The break still counts for the first lift until it is done again, and not for the second.
+    await train(second!, { week: 2, weight: 60 })
+    await daysPass(2)
+    expect((await lastTime(first!.exercise.id))?.daysAway).toBe(21)
+    expect((await lastTime(second!.exercise.id))?.daysAway).toBe(2)
+  })
+
+  it('does not count time a lift was left out while training went on', async () => {
+    const [first, second] = program.days[0]!.slots
+    await train(first!, { week: 1, weight: 100 })
+    for (const week of [2, 3, 4]) {
+      await daysPass(7)
+      await train(second!, { week, weight: 60 })
+    }
+    expect((await lastTime(first!.exercise.id))?.daysAway).toBe(7)
+  })
+
   it('remembers pain only from the last session', async () => {
     await train(anchor(), { week: 1, weight: 100, painful: true })
     expect((await lastTime(anchor().exercise.id))?.pain).toBe('NAMED')

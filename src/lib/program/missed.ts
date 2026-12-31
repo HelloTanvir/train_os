@@ -1,3 +1,5 @@
+import { daysBetween } from './schedule'
+
 export type MissedSessionKind = 'NONE' | 'SINGLE' | 'RESTART_WEEK' | 'REBUILD'
 
 export type MissedSessionChoice = 'SHIFT' | 'DROP' | 'DO_TODAY' | 'RESTART' | 'REBUILD'
@@ -10,8 +12,6 @@ export interface MissedSessionAdvice {
   explanation: string
   choices: MissedSessionChoice[]
   defaultChoice: MissedSessionChoice
-  /** Per cent to cut starting loads by, for a rebuild after a long break. */
-  loadReductionPercent?: number
 }
 
 /** Below this a gap is just life, and saying so is more useful than a warning. */
@@ -31,19 +31,19 @@ export function adviseOnMissedSessions(input: {
   daysSinceLastSession: number
   /** Whether any day of the week the next session belongs to is already trained or dropped. */
   isWeekStarted: boolean
+  /** Whether the block was built after that last session, which is all a rebuild could do. */
+  isBlockNew: boolean
 }): MissedSessionAdvice {
-  const { consecutiveMissed, daysSinceLastSession, isWeekStarted } = input
+  const { consecutiveMissed, daysSinceLastSession, isWeekStarted, isBlockNew } = input
 
   if (daysSinceLastSession > LONG_ABSENCE_DAYS) {
     const weeksAway = Math.floor(daysSinceLastSession / 7)
     return {
       kind: 'REBUILD',
       title: `You have been away ${weeksAway} weeks`,
-      explanation:
-        'Long enough that the old loads will feel heavier than the numbers suggest. The next block starts lighter and climbs back within a couple of weeks — going straight back to where you left off is how people get hurt returning.',
-      choices: ['REBUILD'],
-      defaultChoice: 'REBUILD',
-      loadReductionPercent: loadReductionFor(daysSinceLastSession),
+      explanation: `Your old weights may feel heavier than they were, so each lift starts about ${loadReductionFor(daysSinceLastSession)}% lighter the first time you do it. After that it climbs as usual.${isBlockNew ? '' : ' Carry on below, or build a new plan to start again from week one.'}`,
+      choices: isBlockNew ? ['SHIFT'] : ['SHIFT', 'REBUILD'],
+      defaultChoice: 'SHIFT',
     }
   }
 
@@ -94,11 +94,22 @@ export function adviseOnMissedSessions(input: {
 }
 
 /**
- * How much to take off the bar after a break. Strength comes back far faster than it was
- * built, so these are starting points to climb out of, not a reset.
+ * Per cent to take off the bar after a break. Strength comes back far faster than it was built,
+ * so these are starting points to climb out of, not a reset. A product choice: studies of trained
+ * athletes see strength hold for about three weeks, and say less about anyone else.
  */
-function loadReductionFor(daysAway: number): number {
+export function loadReductionFor(daysAway: number): number {
+  if (daysAway <= LONG_ABSENCE_DAYS) return 0
   if (daysAway <= 28) return 10
   if (daysAway <= 56) return 15
   return 20
+}
+
+/** The longest stretch without training, in whole days, from the first of these dates to `until`. */
+export function longestBreak(trained: readonly Date[], until: Date): number {
+  const dates = [...trained, until].sort((a, b) => a.getTime() - b.getTime())
+  return Math.max(
+    0,
+    ...dates.slice(1).map((date, index) => daysBetween(dates[index] ?? date, date)),
+  )
 }

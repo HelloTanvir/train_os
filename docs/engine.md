@@ -105,9 +105,10 @@ result. It also says what your effort answers would
 change in the next block.
 
 **Missed sessions.** One is noise, and the banner says so. Three in a row offers to drop what is
-left of a week already under way; a week not yet started is left whole. More than two weeks away
-rebuilds with reduced starting loads and explains why. Nothing ever suggests doubling up to
-catch up — there is a test that greps the copy for it.
+left of a week already under way; a week not yet started is left whole. After more than
+two weeks away, each lift starts lighter the first time it is done: 10% up to four weeks, 15% up to
+eight, 20% after that. A new plan is offered too, unless one was built since. Nothing ever suggests
+doubling up to catch up — there is a test that greps the copy for it.
 
 ## The library
 

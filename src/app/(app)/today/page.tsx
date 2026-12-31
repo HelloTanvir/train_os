@@ -7,7 +7,7 @@ import { Card, CardLabel } from '@/components/ledger/card'
 import { MissedBanner } from '@/components/session/missed-banner'
 import { StartSessionButton } from '@/components/session/start-session'
 import { requireUser } from '@/lib/auth/guards'
-import { getActiveProgram } from '@/lib/db/programs'
+import { getActiveProgram, getBlockBuiltAt } from '@/lib/db/programs'
 import {
   findInProgressSession,
   getLastSessionDate,
@@ -40,10 +40,11 @@ export default async function TodayPage() {
       />
     )
 
-  const [progress, lastSessionAt, openSession] = await Promise.all([
+  const [progress, lastSessionAt, openSession, blockBuiltAt] = await Promise.all([
     getProgramProgress(user.id, program.rootProgramId),
     getLastSessionDate(user.id),
     findInProgressSession(user.id),
+    getBlockBuiltAt(program),
   ])
 
   const schedule = scheduleFor(program, progress)
@@ -72,6 +73,7 @@ export default async function TodayPage() {
       : 0,
     daysSinceLastSession: daysSince,
     isWeekStarted: isWeekStarted(schedule, next.weekIndex),
+    isBlockNew: lastSessionAt !== null && blockBuiltAt > lastSessionAt,
   })
 
   // What this week asks for, not what the frozen block says: autoregulation first, then the

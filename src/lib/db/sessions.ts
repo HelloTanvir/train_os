@@ -2,6 +2,7 @@ import 'server-only'
 import { z } from 'zod'
 import { mayHaveHurt, replacedLifts } from '@/lib/program/adjust'
 import { effectiveDay } from '@/lib/program/effective'
+import { longestBreak } from '@/lib/program/missed'
 import { DELOAD_WEEKS, type PainLink } from '@/lib/program/progression'
 import type { DayOccurrence } from '@/lib/program/schedule'
 import { EXTRA_LIFT_SETS } from '@/lib/session/extra-lifts'
@@ -12,6 +13,7 @@ import { JOINT_LOAD_SELECT } from './programs'
 
 const previousSetRowSchema = z.object({
   sessionId: z.string(),
+  startedAt: z.date(),
   exerciseId: z.string(),
   setNumber: z.number().int(),
   weight: z.number(),
@@ -31,6 +33,8 @@ export interface PreviousPerformance {
   sets: PreviousSet[]
   /** How many sets that session asked for, after autoregulation. */
   prescribedSets: number
+  /** The longest stretch without any finished workout since that session, in days. */
+  daysAway: number
   /** How the lift is tied to joint pain the last time it came up, deload included. */
   pain: PainLink | null
 }
@@ -66,24 +70,36 @@ export async function getPreviousPerformance(
         (s."weekIndex" = ANY(${DELOAD_WEEKS}::int[])),
         l."completedAt" DESC
     )
-    SELECT l."sessionId", l."exerciseId", l."setNumber", l."weight", l."reps", l."rir"
+    SELECT l."sessionId", s."startedAt", l."exerciseId", l."setNumber", l."weight", l."reps", l."rir"
     FROM "SetLog" l
+    JOIN "Session" s ON s."id" = l."sessionId"
     JOIN latest ON latest."sessionId" = l."sessionId" AND latest."exerciseId" = l."exerciseId"
     WHERE l."isWarmup" = false
     ORDER BY l."exerciseId", l."setNumber"
   `
 
   const parsed = z.array(previousSetRowSchema).parse(rows)
-  const [prescribed, painLinks] = await Promise.all([
+  const [prescribed, painLinks, trained] = await Promise.all([
     getPrescribedSets(userId, [...new Set(parsed.map((row) => row.sessionId))]),
     getPainLinks(userId, exerciseIds),
+    db().session.findMany({
+      where: { userId, status: 'COMPLETED' },
+      select: { startedAt: true },
+    }),
   ])
+  const now = new Date()
+  const daysAwaySince = (from: Date) =>
+    longestBreak(
+      trained.map((session) => session.startedAt).filter((date) => date >= from),
+      now,
+    )
   const byExercise = new Map<string, PreviousPerformance>()
 
-  for (const { sessionId, exerciseId, ...set } of parsed) {
+  for (const { sessionId, startedAt, exerciseId, ...set } of parsed) {
     const performance = byExercise.get(exerciseId) ?? {
       sets: [],
       prescribedSets: prescribed.get(sessionId)?.get(exerciseId) ?? 0,
+      daysAway: daysAwaySince(startedAt),
       pain: painLinks.get(exerciseId) ?? null,
     }
     performance.sets.push(set)

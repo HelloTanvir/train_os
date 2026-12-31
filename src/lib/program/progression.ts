@@ -1,7 +1,8 @@
-import { fittingLoad, loadIncrement, nextLoad } from '@/lib/training/load'
+import { fittingLoad, loadIncrement, nextLoad, roundToIncrement } from '@/lib/training/load'
 import type { Equipment, Experience, Unit } from '@/lib/validation/domain'
 import { EXPERIENCE_RULES } from './experience'
 import { BLOCK_WEEKS } from './generate'
+import { loadReductionFor } from './missed'
 
 export interface WeekPrescription {
   /** One-based, matching how the block is talked about. */
@@ -103,6 +104,8 @@ export interface ProgressionInput {
   sets: readonly PerformedSet[]
   /** How many sets *that* session asked for. Fewer performed means the range was not filled. */
   prescribedSets: number
+  /** The longest stretch without any training since that session, in days. */
+  daysAway: number
   /** How this lift is tied to joint pain reported after that session, if it is. */
   painLastTime: PainLink | null
   repRangeLow: number
@@ -137,9 +140,43 @@ export function progressExercise(performed: ProgressionInput): ProgressionVerdic
     sets: prescribedSets > 0 ? sets.slice(0, prescribedSets) : sets,
   }
   const settled = settledSets(input)
-  if (!settled) return judge(input)
+  const judged = settled ? { ...input, sets: settled.sets } : input
+  const verdict = settled ? { nextWeight: settled.weight, ...judge(judged) } : judge(judged)
 
-  return { nextWeight: settled.weight, ...judge({ ...input, sets: settled.sets }) }
+  return loadReductionFor(input.daysAway) > 0 && judged.sets.length > 0
+    ? afterBreak(judged, verdict)
+    : verdict
+}
+
+/**
+ * The first session of a lift after a long break: lighter than where it was left, whatever that
+ * session had earned. The session after it is judged like any other.
+ */
+function afterBreak(input: ProgressionInput, verdict: ProgressionVerdict): ProgressionVerdict {
+  const { sets, repRangeLow, daysAway, painLastTime, equipment, unit } = input
+  const lifted = Math.min(...sets.map((set) => set.weight))
+  const left = verdict.action === 'ADD_LOAD' ? lifted : (verdict.nextWeight ?? lifted)
+  const reduced = roundToIncrement(
+    left * (1 - loadReductionFor(daysAway) / 100),
+    loadIncrement(equipment, unit),
+  )
+  // The nearest step, so light dumbbells keep their weight instead of losing a quarter of it.
+  const isLighter = reduced > 0 && reduced < left
+  const away = `You were away ${Math.floor(daysAway / 7)} weeks, so`
+
+  return {
+    action: isLighter ? 'LOWER_LOAD' : 'HOLD',
+    nextWeight: isLighter ? reduced : left,
+    nextRepTarget: repRangeLow,
+    reason: [
+      isLighter
+        ? `${away} this starts lighter than where you left off.`
+        : `${away} start at the bottom of the range and see how it feels.`,
+      painLastTime && PAIN_REASON[painLastTime],
+    ]
+      .filter(Boolean)
+      .join(' '),
+  }
 }
 
 /**
