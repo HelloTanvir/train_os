@@ -483,6 +483,21 @@ Accepted for now: the four questions cover a whole workout, so every muscle trai
 the answer. At sixty minutes extra sets often do not fit, and the note says so. Changing experience,
 or a muscle's priority, starts its count again.
 
+### 2027-01-01 — A missed set lowers the next one
+
+A lift with a history kept its suggestion all workout, so 42.5 kg for 4 against a target of 5-8 was
+followed by 42.5 kg again. New lifts already sized each set from the one before.
+
+**A set under the range now does the same for any loaded lift.** `suggestedSet` sizes the next set
+with `nextStartingLoad`, and stays with the lighter weight for the rest of the workout.
+
+- It only comes down. Going up still waits for a whole session at one load, because one good set is
+  not one.
+- The next workout opens at the lighter weight if nothing heavier reached the range. When earlier
+  sets did reach it, only the last ones were tired and the weight stays.
+- Pull-ups and dips with added weight are left alone. Their estimate needs body weight, which counts
+  only in the strength line.
+
 ## Joint pain
 
 ### 2026-12-24 — Joint-pain swaps step down one level
@@ -864,18 +879,3 @@ weight alone and says so.
   for one's size.
 - The lifts are a short list. Push-ups and leg raises also use body weight, but only a part of it.
 - Entries are in the user's unit and are not converted when it changes, like every logged weight.
-
-### 2027-01-01 — A missed set lowers the next one
-
-A lift with a history kept its suggestion all workout, so 42.5 kg for 4 against a target of 5-8 was
-followed by 42.5 kg again. New lifts already sized each set from the one before.
-
-**A set under the range now does the same for any loaded lift.** `suggestedSet` sizes the next set
-with `nextStartingLoad`, and stays with the lighter weight for the rest of the workout.
-
-- It only comes down. Going up still waits for a whole session at one load, because one good set is
-  not one.
-- The next workout opens at the lighter weight if nothing heavier reached the range. When earlier
-  sets did reach it, only the last ones were tired and the weight stays.
-- Pull-ups and dips with added weight are left alone. Their estimate needs body weight, which counts
-  only in the strength line.

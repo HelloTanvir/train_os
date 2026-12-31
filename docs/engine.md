@@ -65,6 +65,9 @@ set logged sizes the next, staying put when it landed in the range and otherwise
 that fits the bottom of it, rounded down. The next session opens on the weight that one ended on.
 It all runs on the phone, so it works with no signal.
 
+**A missed set.** On a lift with a history, a set under the range sizes the next one the same way, but it
+only ever comes down. Pull-ups and dips with added weight are left alone.
+
 **Autoregulation.** Four taps after a session become a set-count change for the muscles trained
 that day, clamped to ±2. Joint pain _overrides_ rather than outweighs: volume holds, and real pain
 asks two more questions: where, and which lift. A lift that is named, anchor or accessory, is
