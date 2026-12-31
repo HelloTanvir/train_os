@@ -26,7 +26,7 @@ import { buildVolumeLedger, SHORTFALL_TOLERANCE_SETS, type VolumeLedger } from '
 import { selectSplit } from './split'
 import { estimateSessionMinutes } from './time'
 
-/** §7.8. Five weeks of accumulating effort, then a deload. */
+/** Five weeks of accumulating effort, then a deload. */
 export const BLOCK_WEEKS = 6
 
 export type EngineNoteKind =

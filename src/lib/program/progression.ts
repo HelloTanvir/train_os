@@ -14,7 +14,7 @@ export interface WeekPrescription {
 }
 
 /**
- * §7.8's ramp: load stays where it is and effort climbs, then the last week halves the
+ * The block's ramp: load stays where it is and effort climbs, then the last week halves the
  * volume while the loads stay put.
  *
  * Keeping load fixed through the deload is the part people get wrong. Dropping the weight
@@ -114,7 +114,7 @@ export interface ProgressionInput {
 }
 
 /**
- * Double progression, per §7.8.
+ * Double progression.
  *
  * Reps climb inside the range at a fixed load until every set reaches the top of the range;
  * only then does the load go up, and the reps drop back to the bottom. Adding load before the

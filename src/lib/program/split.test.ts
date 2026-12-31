@@ -32,7 +32,7 @@ describe('the two-exposure invariant', () => {
   })
 })
 
-describe('§7.6 weekly pattern coverage', () => {
+describe('weekly pattern coverage', () => {
   /**
    * The two-exposure invariant does not imply this. The five-day split paired two squat-led
    * leg days and passed every muscle check while containing no hip hinge at all — no

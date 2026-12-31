@@ -14,7 +14,7 @@ import { useIsToday } from '@/lib/use-is-today'
 /**
  * Also the Today screen's ear on the rest of the account.
  *
- * §11 names program changes as one of the two places cross-device state matters: a block
+ * Program changes are one of the two places cross-device state matters: a block
  * rebuilt on a laptop should not leave the phone showing yesterday's plan until someone
  * pulls to refresh.
  */

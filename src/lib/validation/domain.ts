@@ -84,7 +84,7 @@ export type BudgetedMuscle = (typeof BUDGETED_MUSCLES)[number]
 /**
  * Slots are defined by movement pattern, never by exercise, so that a program can be
  * composed before any exercise is chosen. `*_STRETCH` patterns are the stretch-biased
- * variants §7.6 requires weekly coverage of.
+ * variants every week has to cover.
  */
 export const movementPatternSchema = z.enum([
   'HORIZONTAL_PRESS',

@@ -38,7 +38,7 @@ function fallbackDisplayName(email: string): string {
  * Reconciles a Supabase auth identity with its application row, creating it on first
  * sign-in and touching `lastSeenAt` afterwards.
  *
- * Also where §6's super-admin bootstrap actually takes effect: whoever signs in with
+ * Also where the super-admin bootstrap actually takes effect: whoever signs in with
  * SUPER_ADMIN_EMAIL is promoted, but only while the seat is empty. The partial unique index
  * on the role is the real guarantee — this function loses the race gracefully rather than
  * relying on having checked first.

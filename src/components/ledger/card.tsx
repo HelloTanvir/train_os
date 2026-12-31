@@ -10,7 +10,7 @@ export function Card({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-/** The small uppercase caption that titles almost every card in the prototype. */
+/** The small uppercase caption that titles almost every card. */
 export function CardLabel({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div

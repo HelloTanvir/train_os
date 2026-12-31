@@ -3,7 +3,7 @@ import { scriptDb } from '../../scripts/db'
 import { runSeed } from './run'
 
 /**
- * §8.5's promise is that re-running the seed never overwrites an admin edit. That promise
+ * The seed's promise is that re-running it never overwrites an admin edit. That promise
  * only means anything if it is tested against a real database with real rows in it, because
  * the failure mode is silent: the second run reverts corrections nobody notices are gone
  * until weeks later.

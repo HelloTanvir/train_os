@@ -32,7 +32,7 @@ export type AdjustedSlot<S extends AdjustableSlot = AdjustableSlot> = S & {
 }
 
 /**
- * Applies §7.9's per-muscle set deltas to a day.
+ * Applies autoregulation's per-muscle set deltas to a day.
  *
  * Returns a new set of slots rather than mutating: the program itself is frozen, and the
  * whole reason adjustments live in their own table is so the planned number and the adapted
@@ -98,7 +98,7 @@ export interface SwappableSlot {
 }
 
 /**
- * A less tiring exercise for the same slot, for when §7.9 reports real joint pain.
+ * A less tiring exercise for the same slot, for when feedback reports real joint pain.
  *
  * Same movement pattern, *same target muscle*, lower fatigue cost, and not the one that hurt.
  *

@@ -32,7 +32,7 @@ const JOINT_LABELS: Record<JointLoadField, string> = {
 /**
  * The exercise form, used unchanged for creating and editing.
  *
- * §8.4 asks for a hand-added exercise to be a first-class citizen, so this is the same form,
+ * A hand-added exercise is a first-class citizen, so this is the same form,
  * the same validation and the same fields as an imported one — the only difference is that
  * a new row is marked MANUAL and the seed will never touch it again.
  */

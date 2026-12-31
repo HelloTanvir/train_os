@@ -29,7 +29,7 @@ export const button = cva(
 export type ButtonProps = React.ComponentProps<'button'> & VariantProps<typeof button>
 
 /**
- * The prototype's button, not shadcn's. shadcn's Button carries no behaviour a native
+ * Ledger's own button, not shadcn's. shadcn's Button carries no behaviour a native
  * button lacks — only class strings, all of which this design overrides — so the four
  * purely cosmetic primitives were removed rather than fought with. The ones kept in
  * components/ui are the ones that carry real machinery: sheet, toggle group, switch.

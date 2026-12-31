@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Runs Ledger and the parts of Supabase it needs on one machine. SETUP.md, "Self-hosting", is
+# Runs Ledger and the parts of Supabase it needs on one machine. docs/self-hosting.md is
 # the guide.
 #
 #   deploy/ledger.sh setup          first install: settings, secrets, build, start, your account

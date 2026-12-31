@@ -6,7 +6,7 @@ import { pairSupersets } from './supersets'
 /**
  * Keeps the anchors, replaces everything else.
  *
- * §7.10's middle path. Anchors are the lifts the block's progression is measured on, so they
+ * Changes the accessories mid-block. Anchors are the lifts the block's progression is measured on, so they
  * stay put and their history stays comparable; the accessories rotate, which is what the
  * user asked for when they said they were bored.
  *
