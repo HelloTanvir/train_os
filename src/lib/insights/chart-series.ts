@@ -3,6 +3,8 @@ import type { TrendPoint } from './trends'
 export interface ChartSeries {
   exerciseId: string
   name: string
+  /** Whether this lift moves the whole body, and whether the weight of it is known. */
+  bodyWeight?: 'COUNTED' | 'UNKNOWN' | undefined
   points: { date: string; e1rm: number }[]
 }
 
@@ -13,13 +15,14 @@ export interface ChartSeries {
  * a function exported from a client file cannot be called on the server.
  */
 export function toSeries(
-  exercises: { exerciseId: string; name: string; points: TrendPoint[] }[],
+  exercises: (Omit<ChartSeries, 'points'> & { points: TrendPoint[] })[],
 ): ChartSeries[] {
   return exercises
     .filter((exercise) => exercise.points.length >= 2)
     .map((exercise) => ({
       exerciseId: exercise.exerciseId,
       name: exercise.name,
+      bodyWeight: exercise.bodyWeight,
       points: exercise.points.map((point) => ({
         date: point.date.toISOString(),
         e1rm: point.topSetE1rm,

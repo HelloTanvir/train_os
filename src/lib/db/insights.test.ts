@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { SECONDARY_SET_FRACTION } from '@/lib/training/volume'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
+import { deleteBodyWeight, getBodyWeights, saveBodyWeight } from './body-weight'
 import { db } from './client'
 import { getActualVolume, getTrendPoints } from './insights'
 import { finishSession, recordSets, startSession } from './sessions-write'
@@ -82,6 +83,34 @@ describe.skipIf(!hasDatabase).sequential('insight queries', () => {
     expect(points).toHaveLength(1)
     expect(points[0]?.topSetE1rm).toBeGreaterThan(100)
     expect(points[0]?.averageRir).toBe(2)
+  })
+
+  it('counts body weight as it was then, only for lifts that move the body', async () => {
+    const day = (offset: number) =>
+      new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const e1rm = async (bodyWeightIds: string[]) =>
+      (await getTrendPoints(userId, [exerciseId], bodyWeightIds)).get(exerciseId)?.[0]?.topSetE1rm
+    const factor = 1 + (5 + 2) / 30
+
+    expect(await e1rm([exerciseId])).toBeCloseTo(100 * factor)
+
+    // Only a later one is known, then an older one, then one closer to the day.
+    await saveBodyWeight(userId, { date: day(1), weight: 90 })
+    expect(await e1rm([exerciseId])).toBeCloseTo(190 * factor)
+    await saveBodyWeight(userId, { date: day(-30), weight: 70 })
+    expect(await e1rm([exerciseId])).toBeCloseTo(170 * factor)
+    await saveBodyWeight(userId, { date: day(-2), weight: 78 })
+    await saveBodyWeight(userId, { date: day(-2), weight: 80 })
+    expect(await e1rm([exerciseId])).toBeCloseTo(180 * factor)
+    expect(await e1rm([])).toBeCloseTo(100 * factor)
+
+    const entries = await getBodyWeights(userId)
+    expect(entries.map((entry) => entry.weight)).toEqual([90, 80, 70])
+    const other = (await createTestUser('insights-other')).id
+    await deleteBodyWeight(other, entries[0]!.id)
+    expect(await getBodyWeights(userId)).toHaveLength(3)
+    await deleteBodyWeight(userId, entries[0]!.id)
+    expect(await getBodyWeights(userId)).toHaveLength(2)
   })
 
   it('has nothing to say about an exercise never performed', async () => {
