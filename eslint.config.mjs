@@ -13,7 +13,6 @@ export default defineConfig([
     'next-env.d.ts',
     'src/generated/**',
     'prisma/seed/data/**',
-    'workout-app-v5-complete.html',
     // The scratch prefix .gitignore covers. See tsconfig.json.
     '**/__*',
     '**/zz*',

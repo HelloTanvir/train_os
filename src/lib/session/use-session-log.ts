@@ -43,7 +43,7 @@ export interface LiftInput {
   previous: { setNumber: number; weight: number; reps: number; rir: number }[]
   personalBest: WorkingSet | null
   /**
-   * §7.8's prescription for today, where last session earned one. On a lift with no session yet,
+   * The prescription for today, where last session earned one. On a lift with no session yet,
    * where to start going by imported history.
    */
   suggestedWeight?: number | undefined

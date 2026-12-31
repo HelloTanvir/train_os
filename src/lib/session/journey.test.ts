@@ -12,7 +12,7 @@ import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixture
 const hasDatabase = Boolean(process.env.DATABASE_URL)
 
 /**
- * §12's core journey, at the data layer: build a block, train a day, rate it, and see next
+ * The core journey, at the data layer: build a block, train a day, rate it, and see next
  * week change because of it. Auth is the only part not exercised here, because it needs a
  * Supabase project; everything the engine and the database do is covered.
  */
@@ -134,7 +134,7 @@ describe.skipIf(!hasDatabase).sequential('a block from start to adjustment', () 
       getVolumeAdjustments(userId, program!.rootProgramId, { dayIndex: 0, weekIndex })
 
     expect((await adjustmentsFor(2)).size).toBeGreaterThan(0)
-    // §7.9 adjusts the next occurrence. Each session writes a fresh one, so the frozen plan
+    // Feedback adjusts the next occurrence. Each session writes a fresh one, so the frozen plan
     // is the baseline every week rather than something deltas ratchet away from.
     expect((await adjustmentsFor(3)).size).toBe(0)
   })

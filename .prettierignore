@@ -6,7 +6,6 @@ src/generated
 prisma/seed/data
 prisma/migrations
 package-lock.json
-workout-app-v5-complete.html
 
 # Scratch files. See .gitignore.
 **/__*

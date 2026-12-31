@@ -322,7 +322,7 @@ export async function deleteAllTraining(userId: string): Promise<void> {
 }
 
 /**
- * §7.11's "drop it". Recorded so the next-day derivation stops offering it.
+ * Drops a missed day. Recorded so the next-day derivation stops offering it.
  *
  * Scoped by user, and not incidentally: a server action is reachable by anyone who can
  * construct the request, so without this check an authenticated user could drop days out of

@@ -42,7 +42,7 @@ export interface CoreExercise {
    * not a lying one, an overhead extension and not a pushdown, an incline curl and not a
    * preacher curl. Omitted where false, which is most of them — the flag marks the
    * variations that exist *because* of the lengthened position, not every exercise with
-   * some stretch in it. Marking generously would make §7.6's coverage guarantee vacuous.
+   * some stretch in it. Marking generously would make the weekly stretch guarantee vacuous.
    */
   isStretchBiased?: boolean
   defaultRepRange: { low: number; high: number }
@@ -53,12 +53,12 @@ export interface CoreExercise {
  * Depth is declared, not inferred, so an unfinished guide is a type error rather than a
  * page that quietly renders half of itself.
  *
- * FULL is the treatment §8.3 asks for on the anchors and the isolations people actually
+ * FULL is the treatment for the anchors and the isolations people actually
  * do most: step-by-step, the cues that change the lift, and the mistakes worth catching.
- * CUES_ONLY is §8.3's Tier 2, for the equipment-coverage variants — a Nordic curl exists in
+ * CUES_ONLY is for the equipment-coverage variants — a Nordic curl exists in
  * the library so a bodyweight-only user still gets knee flexion, and a handful of specific
  * cues is the honest amount to say about it. Padding it out to six steps would be the
- * generic filler §8.3 explicitly rules out.
+ * generic filler this library exists to avoid.
  */
 export type CoreGuide =
   | {
@@ -72,6 +72,6 @@ export type CoreGuide =
     }
   | {
       depth: 'CUES_ONLY'
-      /** Two to four cues, specific to this variation. §8.3's Tier 2 depth. */
+      /** Two to four cues, specific to this variation. */
       cues: GuideCue[]
     }

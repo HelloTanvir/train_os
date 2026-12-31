@@ -32,7 +32,7 @@ export interface LibraryPage {
  * Published exercises only, filtered and paged in Postgres.
  *
  * Nine hundred rows is small for a database and far too many for a phone to hold, filter and
- * render, which is why §9 rules out client-side filtering of the whole table. The count and
+ * render, which is why the whole table is never filtered client-side. The count and
  * the page come back in one round trip.
  */
 export async function listLibrary(search: LibrarySearch): Promise<LibraryPage> {

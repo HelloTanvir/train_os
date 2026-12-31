@@ -23,7 +23,7 @@ describe('effectiveDay', () => {
   })
 
   /**
-   * §7.8's deload is volume roughly halved with the loads left alone. The engine had the
+   * The deload is volume roughly halved with the loads left alone. The engine had the
    * function and nothing called it, so the deload week asked for exactly as much work as the
    * hardest week of the block.
    */

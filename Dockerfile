@@ -1,5 +1,5 @@
 # The self-hosted image. One image serves the app and runs its migrations and seed, so the code
-# and the schema it expects cannot drift apart. See SETUP.md, "Self-hosting".
+# and the schema it expects cannot drift apart. See docs/self-hosting.md.
 # Not the slim variant, which lacks the OpenSSL that Prisma's migration engine needs.
 FROM node:22
 LABEL app=ledger

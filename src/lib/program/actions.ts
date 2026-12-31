@@ -149,7 +149,7 @@ export async function generateProgramAction(
 }
 
 /**
- * §7.10's middle path: the anchors stay, the accessories change, and the block keeps its
+ * The middle path out of a block: the anchors stay, the accessories change, and the block keeps its
  * week count. A new frozen program is written rather than the current one edited, so every
  * session already logged still points at the plan it was performed under.
  */
@@ -242,7 +242,7 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
 }
 
 /**
- * §7.10's third path: jump to the deload rather than grinding out the rest of the block.
+ * The third path out of a block: jump to the deload rather than grinding out the rest of the block.
  * Volume halves for the week, loads stay, and the next block starts from a rested athlete.
  */
 export async function startDeloadAction(): Promise<ActionResult> {

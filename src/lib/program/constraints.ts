@@ -3,7 +3,7 @@ import { BUDGETED_MUSCLES, experienceSchema, PROGRAMMABLE_EQUIPMENT } from '@/li
 
 const unique = <T>(values: readonly T[]) => new Set(values).size === values.length
 
-/** §7.1. Everything the user gets to decide, and nothing they should not have to. */
+/** Everything the user gets to decide, and nothing they should not have to. */
 export const constraintsSchema = z.object({
   daysPerWeek: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
   sessionMinutes: z.union([z.literal(45), z.literal(60), z.literal(90)]),

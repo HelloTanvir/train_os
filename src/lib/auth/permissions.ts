@@ -41,7 +41,7 @@ export function canManageUsers(actor: Actor): boolean {
  * Whether one user may perform a moderation action on another.
  *
  * The super admin row is untouchable — not blockable, not deletable, not demotable, by
- * anyone including itself. §6 requires that guarantee at the query layer rather than in the
+ * anyone including itself. That guarantee belongs at the query layer rather than in the
  * UI, so every path that moderates a user runs through this function, and the database
  * additionally refuses a second SUPER_ADMIN via a partial unique index.
  *

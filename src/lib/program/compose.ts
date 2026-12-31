@@ -39,7 +39,7 @@ export const MIN_SETS_PER_SLOT = 2
 /** Above this a single exercise is doing too much of one muscle's weekly work. */
 export const MAX_SETS_PER_SLOT = 5
 /**
- * §7.4. Past roughly eight direct sets for one muscle in one session, more sets return very
+ * Past roughly eight direct sets for one muscle in one session, more sets return very
  * little — the muscle is already as fatigued as it is going to get that day. The surplus is
  * worth more on the muscle's other exposure in the week.
  */
@@ -227,7 +227,7 @@ export interface RedistributedSet {
 }
 
 /**
- * Applies §7.4's per-session cap and moves the surplus to the muscle's other exposure.
+ * Applies the per-session cap and moves the surplus to the muscle's other exposure.
  *
  * Reduction comes off the bottom of the session, isolation before secondary, and never off
  * an anchor: the anchor is the lift the block's progression is measured on, and changing its

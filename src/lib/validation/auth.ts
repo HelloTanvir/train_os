@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * Copy is deliberately the prototype's: these strings are what the user reads when they get
+ * The copy is deliberate: these strings are what the user reads when they get
  * it wrong, and they were written to sound like a person rather than a validator.
  */
 export const credentialsSchema = z.object({

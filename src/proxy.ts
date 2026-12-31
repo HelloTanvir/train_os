@@ -10,7 +10,7 @@ import { clientEnv } from '@/lib/env/client'
  * Node.js runtime and takes no route segment config — so the paths to skip are filtered
  * here rather than declared in a matcher.
  *
- * Running on Node is what makes §6's requirement — a blocked account turned away before
+ * Running on Node is what makes the requirement — a blocked account turned away before
  * the app renders — actually achievable. Knowing an account is blocked means reading it: a
  * claim baked into the JWT would keep working for the life of an already-issued access
  * token, so a block would not bite until the user's next refresh. One primary-key lookup,
