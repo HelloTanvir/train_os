@@ -943,3 +943,20 @@ the lift to the top, or its buttons to just above the bar when a short phone can
 **Finishing no longer calls a workout "clean".** That text came from the four answers alone, which say
 nothing about reps. The sheet now names the lifts that came in under their range, and does not suggest
 adding weight after them. Reps still do not change the number of sets.
+
+### 2027-01-01 — A lift's history, during the workout
+
+The open lift showed last time's set and nothing before it. Checking how a lift had been going meant
+leaving the workout for Progress, which needs signal. A History button now opens the last ten
+workouts with that lift over the workout, newest first, with the best set above them.
+
+It is loaded with the page, for stand-ins too, as the guides are: the question comes up in a gym,
+where signal is worst. Fetching it on tap was rejected for that reason. A lift added with no signal
+says its history is not loaded, because "none" might not be true.
+
+Imported workouts are in the list, since they are what the user lifted. Easy weeks are marked, or the
+drop would look like lost strength. Reps left is not shown: weight and reps are what the eye compares
+between workouts, and it would double the numbers on a small screen.
+
+Accepted for now: a workout finished with no signal is missing until it has been sent, as it is from
+"Last time".

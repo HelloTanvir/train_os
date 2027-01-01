@@ -9,6 +9,7 @@ import { AddLiftSheet } from '@/components/session/add-lift-sheet'
 import { CancelWorkout } from '@/components/session/cancel-workout'
 import { ExerciseSheet } from '@/components/session/exercise-sheet'
 import { FinishSheet } from '@/components/session/finish-sheet'
+import { LiftHistory } from '@/components/session/lift-history'
 import { LiftNote } from '@/components/session/lift-note'
 import { LoadGuide } from '@/components/session/load-guide'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
@@ -294,8 +295,9 @@ export function SessionScreen({
                 </p>
               )}
 
-              <div className="my-3 flex gap-2">
+              <div className="my-3 flex flex-wrap gap-2 *:w-auto *:flex-auto">
                 <ExerciseSheet guide={slot.guide} />
+                <LiftHistory lift={slot} unit={unit} />
                 {!isExtraSlot(slot.slotId) && (
                   <SwapSheet
                     current={slot}
