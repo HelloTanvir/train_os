@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
 import { getActiveProgram } from '@/lib/db/programs'
-import { getProgramProgress } from '@/lib/db/sessions'
+import { getProgramProgress, getVolumeAdjustments } from '@/lib/db/sessions'
 import {
   cancelSession,
   deleteAllTraining,
@@ -18,11 +18,10 @@ import {
 } from '@/lib/db/sessions-write'
 import { correctSet, deleteWorkout } from '@/lib/db/past-workouts'
 import { replacedLifts } from '@/lib/program/adjust'
-import { autoregulate } from '@/lib/program/autoregulation'
+import { autoregulate, workDone } from '@/lib/program/autoregulation'
 import { DEFAULT_CONSTRAINTS } from '@/lib/program/defaults'
+import { effectiveDay } from '@/lib/program/effective'
 import { isWeekStarted, scheduleFor, trainingWeek } from '@/lib/program/schedule'
-import type { BudgetedMuscle } from '@/lib/validation/domain'
-import { BUDGETED_MUSCLES } from '@/lib/validation/domain'
 import {
   sessionFeedbackSchema,
   sessionStartSchema,
@@ -203,7 +202,9 @@ export async function finishSessionAction(
           slots: {
             select: {
               id: true,
+              order: true,
               role: true,
+              targetSets: true,
               exercise: { select: { id: true, primaryMuscle: true } },
             },
           },
@@ -221,12 +222,23 @@ export async function finishSessionAction(
     return { error: 'That lift is not part of this session.' }
   }
 
-  const verdict = autoregulate(parsed.data)
+  const { dayIndex, program } = session.programDay
+  const position = { dayIndex, weekIndex: session.weekIndex }
+  const rootProgramId = program.rootProgramId ?? program.id
+  const earned = await getVolumeAdjustments(user.id, rootProgramId, position)
+  const { isComplete, muscles } = workDone(
+    effectiveDay(session.programDay, session.weekIndex, earned).slots.map((slot) => ({
+      muscle: slot.exercise.primaryMuscle,
+      askedSets: slot.effectiveSets,
+      doneSets: session.setLogs.filter((set) => set.programSlotId === slot.id).length,
+    })),
+  )
+  const verdict = autoregulate(parsed.data, isComplete)
 
   const adjustments =
     verdict.volumeHeld || verdict.setDelta === 0
       ? []
-      : trainedMuscles(session.programDay.slots).map((muscle) => ({
+      : muscles.map((muscle) => ({
           muscle,
           setDelta: verdict.setDelta,
           reason: verdict.reasons.join(', ') || 'a clean session',
@@ -237,13 +249,7 @@ export async function finishSessionAction(
   await finishSession(user.id, sessionId, parsed.data, adjustments, ended.data)
 
   if (verdict.volumeHeld) {
-    const { dayIndex, program } = session.programDay
-    const swap = await findJointPainSwap(user.id, {
-      rootProgramId: program.rootProgramId ?? program.id,
-      dayIndex,
-      weekIndex: session.weekIndex,
-      exerciseIds,
-    })
+    const swap = await findJointPainSwap(user.id, { rootProgramId, ...position, exerciseIds })
     if (swap) {
       const replacedIds = replacedLifts(
         session.programDay.slots.map((slot) => ({
@@ -320,17 +326,4 @@ export async function skipDayAction(
   await skipDay(user.id, programDayId, weekIndex)
   refresh()
   return OK
-}
-
-function trainedMuscles(
-  slots: readonly { role: string; exercise: { primaryMuscle: string } }[],
-): BudgetedMuscle[] {
-  const budgeted = new Set<string>(BUDGETED_MUSCLES)
-  return [
-    ...new Set(
-      slots
-        .filter((slot) => budgeted.has(slot.exercise.primaryMuscle))
-        .map((slot) => slot.exercise.primaryMuscle as BudgetedMuscle),
-    ),
-  ]
 }

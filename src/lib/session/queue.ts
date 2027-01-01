@@ -180,7 +180,7 @@ export const sessionDraftSchema = z.object({
       slotId: z.string(),
       /** The lift picked for today. Missing when none was, and in drafts from before swaps. */
       exerciseId: z.string().optional(),
-      /** Sets the user asked for on top of the plan. */
+      /** Sets the user asked for on top of the plan, or below zero when today was shortened. */
       extraSets: z.number().int().optional(),
       sets: z.array(
         z.object({

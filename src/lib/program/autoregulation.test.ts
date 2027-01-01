@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Joint } from '@/lib/validation/domain'
-import { autoregulate, describeVerdict, MAX_SET_DELTA } from './autoregulation'
+import { autoregulate, describeVerdict, MAX_SET_DELTA, workDone } from './autoregulation'
 
-const feedback = (overrides: Partial<Parameters<typeof autoregulate>[0]> = {}) =>
-  autoregulate({ pump: 1, soreness: 1, jointPain: 0, workload: 1, ...overrides })
+const feedback = (overrides: Partial<Parameters<typeof autoregulate>[0]> = {}, isComplete = true) =>
+  autoregulate({ pump: 1, soreness: 1, jointPain: 0, workload: 1, ...overrides }, isComplete)
 
 describe('autoregulate', () => {
   it('changes nothing when everything was about right', () => {
@@ -203,5 +203,43 @@ describe('describeVerdict', () => {
     expect(describeVerdict(feedback(), ['CHEST'], 'Push A', [], null, false)).toContain(
       'Add weight or a rep',
     )
+  })
+})
+
+describe('a workout with planned sets left out', () => {
+  it('never adds sets, and says why', () => {
+    for (const answer of [{ workload: 0 }, { pump: 0 }, { pump: 0, soreness: 0, workload: 0 }]) {
+      expect(feedback(answer, false)).toMatchObject({
+        setDelta: 0,
+        reasons: ['some planned sets left out'],
+      })
+    }
+  })
+
+  it('still cuts sets, and still holds and swaps for joint pain', () => {
+    expect(feedback({ workload: 2 }, false)).toEqual(feedback({ workload: 2 }))
+    expect(feedback({ jointPain: 2, workload: 0 }, false)).toEqual(
+      feedback({ jointPain: 2, workload: 0 }),
+    )
+  })
+
+  it('is one where any lift came up short, and covers only the muscles trained', () => {
+    const chest = { muscle: 'CHEST', askedSets: 4, doneSets: 4 }
+    const back = { muscle: 'BACK', askedSets: 3, doneSets: 3 }
+    expect(workDone([chest, back])).toEqual({ isComplete: true, muscles: ['CHEST', 'BACK'] })
+    expect(workDone([chest, { ...back, doneSets: 2 }])).toEqual({
+      isComplete: false,
+      muscles: ['CHEST', 'BACK'],
+    })
+    expect(workDone([chest, { ...back, doneSets: 0 }])).toEqual({
+      isComplete: false,
+      muscles: ['CHEST'],
+    })
+  })
+
+  it('is not one where a lift got more sets than asked for, which cannot cover for another', () => {
+    const chest = { muscle: 'CHEST', askedSets: 4, doneSets: 6 }
+    expect(workDone([chest]).isComplete).toBe(true)
+    expect(workDone([chest, { ...chest, doneSets: 2 }]).isComplete).toBe(false)
   })
 })
