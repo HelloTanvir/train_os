@@ -52,6 +52,7 @@ export function bareExtraSlot(
       wristLoad: null,
     },
     note: null,
+    history: null,
     warmup: null,
     guide: {
       name,
