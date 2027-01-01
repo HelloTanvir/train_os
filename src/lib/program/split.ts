@@ -2,7 +2,7 @@ import type { BudgetedMuscle, MovementPattern } from '@/lib/validation/domain'
 import { musclesTrainedBy, REQUIRED_WEEKLY_PATTERNS } from './patterns'
 import { dayTemplate, SPLIT_BY_DAYS, type DayTemplateKey, type SplitDefinition } from './templates'
 
-export type DaysPerWeek = 3 | 4 | 5 | 6
+export type DaysPerWeek = 2 | 3 | 4 | 5 | 6
 
 /** How many separate days in the week give a muscle meaningful stimulus. */
 export function exposuresPerWeek(days: readonly DayTemplateKey[]): Map<BudgetedMuscle, number> {

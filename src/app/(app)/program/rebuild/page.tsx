@@ -46,6 +46,7 @@ export default async function RebuildPage() {
           catalogue={catalogue}
           budgets={budgets}
           initial={program?.constraints ?? { ...DEFAULT_CONSTRAINTS, excludedExerciseIds }}
+          initialTrainingDays={user.trainingDays}
           {...(replacing && { replacing })}
         />
       </div>

@@ -40,7 +40,7 @@ describe('composeWeek', () => {
     }
   })
 
-  it.each([3, 4, 5, 6] as const)(
+  it.each([2, 3, 4, 5, 6] as const)(
     'at %i days, repeats an exercise only when the pattern has run out of options',
     (dayCount) => {
       const catalogue = fullCatalogue()

@@ -4,7 +4,7 @@
 the days, the days decide the slots, the cap moves volume between days, the clock removes what
 still does not fit, and only then can the ledger say what the user actually ended up with.
 
-**Split.** Three days is full body, four is upper/lower, five adds a third upper exposure, six
+**Split.** Two and three days are full body, four is upper/lower, five adds a third upper exposure, six
 is push/pull/legs twice. Every split must give every trained muscle at least two exposures a
 week or it is not a candidate; that is checked against the untrimmed templates, because it is a
 property of the split rather than of the final plan.
@@ -104,6 +104,11 @@ set changes and the deload, and the next weight comes from the same `progressExe
 screen uses. It reports what happened and which rule acted, and never claims that a change caused a
 result. It also says what your effort answers would
 change in the next block.
+
+**Training days.** The user can name the weekdays they train on, or none. They say when the next
+workout is due, never which one it is: workouts are always done in order. They are kept on the user,
+so moving one needs no new plan. With days chosen, a missed workout is a chosen day that went by,
+allowing for a day early or late; without, it is worked out from the number of days a week.
 
 **Missed sessions.** One is noise, and the banner says so. Three in a row offers to drop what is
 left of a week already under way; a week not yet started is left whole. After more than

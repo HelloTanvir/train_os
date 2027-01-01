@@ -536,6 +536,19 @@ a migration and an admin screen.
   lifter's ab lifts are topped up to target where there is time, or the plan would call the abs short.
 - Plans already built are frozen and do not change until the next one.
 
+### 2027-01-01 — A two-day plan
+
+The shortest plan was three days. Two days is now two full-body workouts, each with two main lifts, and
+together they pass the same checks as every split: every muscle twice, every required movement once.
+
+- The day templates hold ten lifts, which fills ninety minutes, and the clock cuts them for shorter
+  ones. Abs sit above the second lateral raise, because at an hour the abs came out at zero.
+- Most muscles end under target, and the plan says so. Lower targets for two days were rejected: the
+  target is what a muscle needs, and the calendar does not change that.
+
+Accepted for now: at 45 minutes only the compounds fit, so abs, calves and side delts get nothing,
+much as they already do at three days.
+
 ## Joint pain
 
 ### 2026-12-24 — Joint-pain swaps step down one level
@@ -917,3 +930,24 @@ weight alone and says so.
   for one's size.
 - The lifts are a short list. Push-ups and leg raises also use body weight, but only a part of it.
 - Entries are in the user's unit and are not converted when it changes, like every logged weight.
+
+### 2027-01-01 — Training days say when, not which
+
+The user picked how many days a week and never which ones, so Today could not tell a rest day from a
+training day, and someone who trains Monday to Wednesday would be told every Monday that they had
+missed a workout.
+
+**Days are a schedule beside the plan.** Workouts stay in order, as they were, and the chosen weekdays
+only say when the next one is due. Tying each workout to a weekday was offered and not chosen: a missed
+Wednesday would drop the same muscles each time, and carrying on costs nothing today.
+
+- They live in `User.trainingDays`, not in the frozen program, so moving one does not end the block.
+  A different number of days is a different split and still takes a new plan.
+- It is as many days as the plan has, or none. None works as it did before.
+- A rest day never blocks a workout. Start is still there, only quieter.
+- A chosen day counts as missed once it is two days past, and a workout done the day before covers it.
+  The phone works it out, because the server does not know its time zone.
+- With two or three days the form mentions days that touch, since each workout is then full body. It is
+  advice about recovery and not a rule.
+
+Accepted for now: moving the days in the middle of a gap can count a new day that had already gone by.
