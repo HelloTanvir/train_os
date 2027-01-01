@@ -174,7 +174,9 @@ describe.skipIf(!hasDatabase).sequential('the lifts offered for one day', () => 
       progression: { action: 'HOLD' },
       suggestedWeight: undefined,
     })
+    expect(press?.history?.map((session) => session.sets)).toEqual([[{ weight: 40, reps: 8 }]])
     expect(slot!.previous).toEqual([])
+    expect(slot!.history).toEqual([])
     expect(slot!.progression).toBeNull()
   })
 
