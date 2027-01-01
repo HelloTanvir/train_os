@@ -10,6 +10,9 @@
 #   deploy/ledger.sh backup         back up now
 #   deploy/ledger.sh restore DIR    put a backup back
 #   deploy/ledger.sh compose ...    any docker compose command: ps, logs, down
+#   deploy/ledger.sh demo start     a guest demo beside the real one, at http://localhost:3200
+#   deploy/ledger.sh demo stop      stop it, keeping its database
+#   deploy/ledger.sh demo compose ...
 #
 # Data, secrets and backups live in $LEDGER_HOME (default ~/ledger), outside the repository, so
 # cleaning or deleting the checkout cannot take the database with it.
@@ -22,6 +25,13 @@ KEEP_BACKUPS=14
 
 LEDGER_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LEDGER_HOME="${LEDGER_HOME:-$HOME/ledger}"
+# The demo never looks at LEDGER_HOME, which may point at real training.
+DEMO=""
+if [ "${1:-}" = demo ]; then
+  DEMO=1
+  LEDGER_HOME="${LEDGER_DEMO_HOME:-$HOME/ledger-demo}"
+  shift
+fi
 SUPABASE_DIR="$LEDGER_HOME/supabase"
 BACKUP_DIR="$LEDGER_HOME/backups"
 export LEDGER_REPO
@@ -30,6 +40,12 @@ say() { printf '==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
 compose() {
+  if [ -n "$DEMO" ]; then
+    docker compose --project-name ledger-demo --project-directory "$SUPABASE_DIR" \
+      -f "$SUPABASE_DIR/docker-compose.yml" -f "$LEDGER_REPO/deploy/compose.yml" \
+      -f "$LEDGER_REPO/deploy/demo.yml" "$@"
+    return
+  fi
   docker compose --project-directory "$SUPABASE_DIR" \
     -f "$SUPABASE_DIR/docker-compose.yml" -f "$LEDGER_REPO/deploy/compose.yml" "$@"
 }
@@ -69,6 +85,24 @@ fetch_supabase() {
   echo "ref=$SUPABASE_TAG" >"$SUPABASE_DIR/.supabase-version"
 }
 
+install_supabase() { # install_supabase SITE_URL SUPABASE_URL OWNER_EMAIL
+  say "Downloading Supabase $SUPABASE_TAG"
+  mkdir -p "$LEDGER_HOME"
+  fetch_supabase
+
+  say "Writing settings and secrets"
+  cp "$SUPABASE_DIR/.env.example" "$SUPABASE_DIR/.env"
+  (cd "$SUPABASE_DIR" && sh utils/generate-keys.sh --update-env >/dev/null && rm -f .env.old)
+  set_env SITE_URL "$1"
+  set_env ADDITIONAL_REDIRECT_URLS "$1/callback"
+  set_env SUPABASE_PUBLIC_URL "$2"
+  set_env API_EXTERNAL_URL "$2/auth/v1"
+  # Accounts are made with the password command, so nobody can sign up and no mail is sent.
+  set_env DISABLE_SIGNUP true
+  set_env ENABLE_EMAIL_AUTOCONFIRM true
+  set_env SUPER_ADMIN_EMAIL "$3"
+}
+
 setup() {
   [ ! -e "$SUPABASE_DIR" ] || die "$SUPABASE_DIR already exists. If an earlier setup stopped part way, run deploy, then password."
   local host email
@@ -77,21 +111,7 @@ setup() {
   read -rp "Your email, for the owner account: " email
   [[ "$email" == *?@?* ]] || die "that is not an email address"
 
-  say "Downloading Supabase $SUPABASE_TAG"
-  mkdir -p "$LEDGER_HOME"
-  fetch_supabase
-
-  say "Writing settings and secrets"
-  cp "$SUPABASE_DIR/.env.example" "$SUPABASE_DIR/.env"
-  (cd "$SUPABASE_DIR" && sh utils/generate-keys.sh --update-env >/dev/null && rm -f .env.old)
-  set_env SITE_URL "https://$host"
-  set_env ADDITIONAL_REDIRECT_URLS "https://$host/callback"
-  set_env SUPABASE_PUBLIC_URL "https://$host:8443"
-  set_env API_EXTERNAL_URL "https://$host:8443/auth/v1"
-  # Accounts are made with the password command, so nobody can sign up and no mail is sent.
-  set_env DISABLE_SIGNUP true
-  set_env ENABLE_EMAIL_AUTOCONFIRM true
-  set_env SUPER_ADMIN_EMAIL "$email"
+  install_supabase "https://$host" "https://$host:8443" "$email"
 
   deploy
   password "$email"
@@ -114,10 +134,11 @@ deploy() {
   # Built first, while the old version is still serving.
   say "Building"
   compose build ledger
-  ensure_push_keys
+  [ -n "$DEMO" ] || ensure_push_keys
   say "Starting the database and Supabase"
   compose up -d --wait db auth realtime storage api-gw
-  if [ -n "$(compose exec -T db psql -U supabase_admin -d postgres -Atc "select to_regclass('public._prisma_migrations')" </dev/null)" ]; then
+  # Nothing in the demo is worth keeping.
+  if [ -z "$DEMO" ] && [ -n "$(compose exec -T db psql -U supabase_admin -d postgres -Atc "select to_regclass('public._prisma_migrations')" </dev/null)" ]; then
     backup
     prune_backups
   fi
@@ -232,14 +253,32 @@ restore() { # restore DIR
   deploy
 }
 
+# Builds the code in this checkout each time, which is quick when nothing changed.
+demo_start() {
+  # An address nobody can sign in with: the demo needs no owner.
+  [ -f "$SUPABASE_DIR/.env" ] ||
+    install_supabase http://localhost:3200 http://localhost:8200 owner@demo.invalid
+  deploy
+  say "The demo is at http://localhost:3200"
+}
+
 main() {
   local command="${1:-}"
   [ $# -eq 0 ] || shift
+  if [ -n "$DEMO" ]; then
+    case "$command" in
+      start) demo_start ;;
+      stop) require_setup; compose down ;;
+      compose) require_setup; compose "$@" ;;
+      *) die "say demo start, demo stop or demo compose" ;;
+    esac
+    return
+  fi
   case "$command" in
     backup) backup; prune_backups ;;
     setup | update | deploy | password | restore) "$command" "$@" ;;
     compose) require_setup; compose "$@" ;;
-    *) sed -n '3,17s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1 ;;
+    *) sed -n '3,20s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1 ;;
   esac
 }
 

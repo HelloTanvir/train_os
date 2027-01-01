@@ -13,19 +13,13 @@ import {
   getProgrammableCatalogue,
   type StoredProgram,
 } from '@/lib/db/programs'
-import {
-  daysToPayload,
-  saveProgram,
-  setCurrentWeek,
-  type ProgramPayload,
-} from '@/lib/db/programs-write'
+import { daysToPayload, payloadFrom, saveProgram, setCurrentWeek } from '@/lib/db/programs-write'
 import { getAvoidedIds } from '@/lib/db/lift-preferences'
 import { getProgramProgress } from '@/lib/db/sessions'
 import type { Split } from '@/lib/validation/domain'
-import type { ProgramReport } from '@/lib/validation/program-report'
 import { carriedKey, targetsAfterCuts } from './carry'
-import { constraintsSchema, type Constraints } from './constraints'
-import { generateProgram, painNotes, type GeneratedProgram } from './generate'
+import { constraintsSchema } from './constraints'
+import { generateProgram, painNotes } from './generate'
 import { buildVolumeLedger } from './ledger'
 import { weeklyTargets } from './budget'
 import { estimateSessionMinutes } from './time'
@@ -37,35 +31,6 @@ export interface ActionResult {
 }
 
 const OK: ActionResult = { error: null }
-
-function reportFrom(generated: GeneratedProgram): ProgramReport {
-  return {
-    splitName: generated.splitName,
-    splitRationale: generated.splitRationale,
-    estimatedMinutesPerDay: generated.estimatedMinutesPerDay,
-    ledger: generated.ledger,
-    notes: generated.notes,
-    uncovered: generated.uncovered,
-    trimmed: generated.trimmed,
-    carried: generated.carried,
-  }
-}
-
-function payloadFrom(
-  constraints: Constraints,
-  generated: GeneratedProgram,
-  startAtWeek: number,
-): ProgramPayload {
-  return {
-    split: generated.split,
-    splitName: generated.splitName,
-    weeks: generated.weeks,
-    startAtWeek,
-    constraints,
-    report: reportFrom(generated),
-    days: daysToPayload(generated.days),
-  }
-}
 
 function refreshProgramViews(): void {
   revalidatePath('/program')

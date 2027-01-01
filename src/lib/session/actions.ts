@@ -10,19 +10,14 @@ import {
   cancelSession,
   deleteAllTraining,
   deleteSet,
-  finishSession,
   recordSets,
   skipDay,
   startSession,
   WorkoutGoneError,
 } from '@/lib/db/sessions-write'
 import { correctSet, deleteWorkout } from '@/lib/db/past-workouts'
-import { replacedLifts } from '@/lib/program/adjust'
-import { autoregulate } from '@/lib/program/autoregulation'
 import { DEFAULT_CONSTRAINTS } from '@/lib/program/defaults'
 import { isWeekStarted, scheduleFor, trainingWeek } from '@/lib/program/schedule'
-import type { BudgetedMuscle } from '@/lib/validation/domain'
-import { BUDGETED_MUSCLES } from '@/lib/validation/domain'
 import {
   sessionFeedbackSchema,
   sessionStartSchema,
@@ -33,7 +28,7 @@ import {
   type SetCorrection,
   type SetLogInput,
 } from '@/lib/validation/session'
-import { findJointPainSwap, swapPainfulLifts } from './joint-pain-swap'
+import { finishWorkout } from './finish'
 import { getExtraSlot, type SessionSlotView } from './session-slots'
 
 export interface SessionActionResult {
@@ -168,17 +163,7 @@ export async function startOverAction(): Promise<void> {
   revalidatePath('/settings')
 }
 
-/**
- * Ends the session, records the four taps, and turns them into next week's volume.
- *
- * The adjustment is written against the *next* occurrence of this day, per muscle, because
- * that is what autoregulation outputs. Joint pain is handled separately and first: volume holds
- * and the lifts that hurt are replaced with gentler ones where they exist, which is what the
- * verdict sheet told the user was about to happen.
- *
- * Safe to call again with the same answers, which is what happens when a reply is lost: the
- * feedback and adjustments are replaced, and findJointPainSwap leaves out lifts already swapped.
- */
+/** Ends the session and turns the four answers into the next one. See finishWorkout. */
 export async function finishSessionAction(
   sessionId: string,
   feedback: SessionFeedbackInput,
@@ -191,77 +176,8 @@ export async function finishSessionAction(
   const ended = z.date().safeParse(endedAt)
   if (!ended.success) return { error: 'That finish time does not look right.' }
 
-  const session = await db().session.findFirst({
-    where: { id: sessionId, userId: user.id, status: { not: 'ABANDONED' } },
-    select: {
-      weekIndex: true,
-      setLogs: { select: { programSlotId: true, exerciseId: true } },
-      programDay: {
-        select: {
-          dayIndex: true,
-          program: { select: { id: true, rootProgramId: true } },
-          slots: {
-            select: {
-              id: true,
-              role: true,
-              exercise: { select: { id: true, primaryMuscle: true } },
-            },
-          },
-        },
-      },
-    },
-  })
-  if (!session) return { error: 'It was removed on another device.' }
-
-  const exerciseIds = session.programDay.slots.map((slot) => slot.exercise.id)
-  const painfulIds = parsed.data.painfulExerciseIds ?? []
-  // A lift done in place of a planned one can hurt too.
-  const inSession = new Set([...exerciseIds, ...session.setLogs.map((set) => set.exerciseId)])
-  if (!painfulIds.every((id) => inSession.has(id))) {
-    return { error: 'That lift is not part of this session.' }
-  }
-
-  const verdict = autoregulate(parsed.data)
-
-  const adjustments =
-    verdict.volumeHeld || verdict.setDelta === 0
-      ? []
-      : trainedMuscles(session.programDay.slots).map((muscle) => ({
-          muscle,
-          setDelta: verdict.setDelta,
-          reason: verdict.reasons.join(', ') || 'a clean session',
-        }))
-
-  // One transaction: the session, its feedback and what the feedback means for next week are
-  // one fact, and a request dying between them left the block silently unadjusted.
-  await finishSession(user.id, sessionId, parsed.data, adjustments, ended.data)
-
-  if (verdict.volumeHeld) {
-    const { dayIndex, program } = session.programDay
-    const swap = await findJointPainSwap(user.id, {
-      rootProgramId: program.rootProgramId ?? program.id,
-      dayIndex,
-      weekIndex: session.weekIndex,
-      exerciseIds,
-    })
-    if (swap) {
-      const replacedIds = replacedLifts(
-        session.programDay.slots.map((slot) => ({
-          plannedId: slot.exercise.id,
-          performedIds: session.setLogs
-            .filter((set) => set.programSlotId === slot.id)
-            .map((set) => set.exerciseId),
-        })),
-      )
-      await swapPainfulLifts(
-        user.id,
-        swap,
-        parsed.data.painfulJoint ?? null,
-        painfulIds,
-        replacedIds,
-      )
-    }
-  }
+  const problem = await finishWorkout(user.id, sessionId, parsed.data, ended.data)
+  if (problem) return { error: problem }
 
   refresh()
   return OK
@@ -320,17 +236,4 @@ export async function skipDayAction(
   await skipDay(user.id, programDayId, weekIndex)
   refresh()
   return OK
-}
-
-function trainedMuscles(
-  slots: readonly { role: string; exercise: { primaryMuscle: string } }[],
-): BudgetedMuscle[] {
-  const budgeted = new Set<string>(BUDGETED_MUSCLES)
-  return [
-    ...new Set(
-      slots
-        .filter((slot) => budgeted.has(slot.exercise.primaryMuscle))
-        .map((slot) => slot.exercise.primaryMuscle as BudgetedMuscle),
-    ),
-  ]
 }

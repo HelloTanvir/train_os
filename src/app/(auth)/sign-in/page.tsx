@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import { AuthScreen } from '@/components/auth/auth-screen'
+import { GuestScreen } from '@/components/auth/guest-screen'
+import { isGuestDemo } from '@/lib/demo/guest'
 
 export const metadata: Metadata = { title: 'Sign in · Ledger' }
 
@@ -14,5 +16,10 @@ export default async function SignInPage({
   searchParams: Promise<{ reason?: string }>
 }) {
   const { reason } = await searchParams
-  return <AuthScreen mode="sign-in" notice={reason ? NOTICES[reason] : undefined} />
+  const notice = reason ? NOTICES[reason] : undefined
+  return isGuestDemo() ? (
+    <GuestScreen notice={notice} />
+  ) : (
+    <AuthScreen mode="sign-in" notice={notice} />
+  )
 }

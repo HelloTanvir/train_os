@@ -11,6 +11,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 import { signOutAction } from '@/lib/auth/actions'
+import { isGuestEmail } from '@/lib/demo/guest-email'
 import type { Role, Unit } from '@/lib/validation/domain'
 
 interface AccountSheetProps {
@@ -41,7 +42,9 @@ export function AccountSheet({ email, displayName, role, unitPreference }: Accou
         <SheetHeader>
           <SheetTitle className="text-lg font-extrabold">Account</SheetTitle>
           <SheetDescription className="text-dim text-xs">
-            {email} · {role === 'SUPER_ADMIN' ? 'owner' : role.toLowerCase()}
+            {isGuestEmail(email)
+              ? 'Demo account · deleted after a day, and signing out leaves it for good'
+              : `${email} · ${role === 'SUPER_ADMIN' ? 'owner' : role.toLowerCase()}`}
           </SheetDescription>
         </SheetHeader>
 

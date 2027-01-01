@@ -1,6 +1,7 @@
 import 'server-only'
 import type { Prisma } from '@/generated/prisma/client'
 import type { Constraints } from '@/lib/program/constraints'
+import type { GeneratedProgram } from '@/lib/program/generate'
 import type { SlotRole, Split } from '@/lib/validation/domain'
 import { programReportSchema, type ProgramReport } from '@/lib/validation/program-report'
 import { db } from './client'
@@ -132,4 +133,34 @@ export function daysToPayload(
       supersetGroup: slot.supersetGroup,
     })),
   }))
+}
+
+function reportFrom(generated: GeneratedProgram): ProgramReport {
+  return {
+    splitName: generated.splitName,
+    splitRationale: generated.splitRationale,
+    estimatedMinutesPerDay: generated.estimatedMinutesPerDay,
+    ledger: generated.ledger,
+    notes: generated.notes,
+    uncovered: generated.uncovered,
+    trimmed: generated.trimmed,
+    carried: generated.carried,
+  }
+}
+
+/** A freshly generated block in the shape the writer stores. */
+export function payloadFrom(
+  constraints: Constraints,
+  generated: GeneratedProgram,
+  startAtWeek: number,
+): ProgramPayload {
+  return {
+    split: generated.split,
+    splitName: generated.splitName,
+    weeks: generated.weeks,
+    startAtWeek,
+    constraints,
+    report: reportFrom(generated),
+    days: daysToPayload(generated.days),
+  }
 }
