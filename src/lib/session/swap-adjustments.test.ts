@@ -32,6 +32,33 @@ async function openSession(dayIndex: number, weekIndex = 1): Promise<string> {
   return startSession(caller.id, program.days[dayIndex]!.id, weekIndex)
 }
 
+/** Opens a day and does what it asks for, all of it unless told how many sets of each lift. */
+async function trainDay(
+  dayIndex: number,
+  setsOf: (slot: StoredProgram['days'][number]['slots'][number]) => number = (slot) =>
+    slot.targetSets,
+): Promise<string> {
+  const sessionId = await openSession(dayIndex)
+  await recordSets(
+    caller.id,
+    sessionId,
+    (await activeProgram()).days[dayIndex]!.slots.flatMap((slot) =>
+      Array.from({ length: setsOf(slot) }, (_, index) => ({
+        clientId: crypto.randomUUID(),
+        exerciseId: slot.exercise.id,
+        programSlotId: slot.id,
+        setNumber: index + 1,
+        weight: 40,
+        reps: slot.repRangeLow,
+        rir: 2,
+        isWarmup: false,
+        completedAt: new Date(),
+      })),
+    ),
+  )
+  return sessionId
+}
+
 async function finish(sessionId: string, feedback: SessionFeedbackInput): Promise<void> {
   expect(await finishSessionAction(sessionId, feedback)).toEqual({ error: null })
 }
@@ -89,7 +116,7 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
   })
 
   it('keeps them when the accessories are swapped', async () => {
-    await finish(await openSession(0), EASY)
+    await finish(await trainDay(0), EASY)
     const before = await activeProgram()
     const earned = await adjustmentsFor(0)
     expect(earned.size).toBeGreaterThan(0)
@@ -103,7 +130,7 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
   })
 
   it('keeps the other days’ changes when joint pain swaps an anchor, and holds the sore day', async () => {
-    await finish(await openSession(0), EASY)
+    await finish(await trainDay(0), EASY)
     const before = await activeProgram()
     const earned = await adjustmentsFor(0)
     const planBefore = await db().programSlot.findMany({
@@ -128,12 +155,28 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
   })
 
   it('counts a session that was open while the accessories were swapped', async () => {
-    const sessionId = await openSession(0)
+    const sessionId = await trainDay(0)
     await swapAccessoriesAction()
     await finish(sessionId, EASY)
 
     const sets = await weekTwoSets(0)
     expect(sets.effective).toBeGreaterThan(sets.planned)
+  })
+
+  it('adds no sets after a workout with some left out, however easy it felt', async () => {
+    await finish(await trainDay(0, (slot) => Math.min(slot.targetSets, 2)), EASY)
+    expect((await adjustmentsFor(0)).size).toBe(0)
+  })
+
+  it('cuts sets only from the muscles that were trained', async () => {
+    const [main] = (await activeProgram()).days[0]!.slots
+    await finish(await trainDay(0, (slot) => (slot.id === main!.id ? 4 : 0)), {
+      ...EASY,
+      pump: 1,
+      soreness: 1,
+      workload: 2,
+    })
+    expect(await adjustmentsFor(0)).toEqual(new Map([[main!.exercise.primaryMuscle, -1]]))
   })
 
   it('swaps the anchor for pain in a session opened before an accessory swap', async () => {
@@ -147,7 +190,7 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
   })
 
   it('lets joint pain withdraw sets the same session had already added', async () => {
-    const sessionId = await openSession(0)
+    const sessionId = await trainDay(0)
     await finish(sessionId, EASY)
     expect((await adjustmentsFor(0)).size).toBeGreaterThan(0)
 
@@ -414,7 +457,7 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
   })
 
   it('starts a new block clean, and leaves it alone when an old session reports pain', async () => {
-    await finish(await openSession(0), EASY)
+    await finish(await trainDay(0), EASY)
     const sessionId = await openSession(1)
     await giveUserAProgram(caller.id)
     const fresh = await activeProgram()
@@ -426,7 +469,7 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
   })
 
   it('never reads another user’s changes', async () => {
-    await finish(await openSession(0), EASY)
+    await finish(await trainDay(0), EASY)
     const { rootProgramId } = await activeProgram()
     const stranger = await createTestUser('swap-stranger')
 

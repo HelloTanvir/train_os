@@ -70,7 +70,8 @@ It all runs on the phone, so it works with no signal.
 only ever comes down. Pull-ups and dips with added weight are left alone.
 
 **Autoregulation.** Four taps after a session become a set-count change for the muscles trained
-that day, clamped to ±2. Joint pain _overrides_ rather than outweighs: volume holds, and real pain
+that day, clamped to ±2. A workout with planned sets left out never adds any, because half a workout
+can feel easy for being half of one. Joint pain _overrides_ rather than outweighs: volume holds, and real pain
 asks two more questions: where, and which lift. A lift that is named, anchor or accessory, is
 swapped for the one that asks least of that joint, for the same muscle, in the slot's reps and no
 more tiring; failing that it steps down one level of fatigue cost, never to a lift that asks more
@@ -96,6 +97,12 @@ session length, and real joint pain or two weeks away stops any increase. See `s
 muscle and movement, on the user's equipment, leaving out ones that hurt. The rest of the slot is
 then logged as that lift, with its own last numbers. The plan does not change and the planned lift
 is back next week. It needs no signal.
+
+**Short on time today.** A workout can be fitted into 20, 30 or 40 minutes, counted from now. Sets come
+off first, from the longest lift, down to two each. Then lifts are left out, smaller ones first and the
+first main lift never. Weights, reps, rests and pairs stay, so what is done still compares with last
+week. The plan does not change, and nothing asks for the missing sets later. It needs no signal. See
+`src/lib/program/short-day.ts`.
 
 **The block review.** Every block has a page that says what was planned, what was done, and what
 changed and why. It is worked out from the frozen programs, the set changes and the log each time

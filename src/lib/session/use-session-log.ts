@@ -71,7 +71,7 @@ export interface SlotLog {
   slotId: string
   /** The lift picked on this phone. Undefined until one is, planned lift included. */
   exerciseId?: string | undefined
-  /** Sets asked for here on top of the plan. */
+  /** Sets asked for here on top of the plan, or below zero when today was shortened. */
   extraSets?: number | undefined
   sets: LoggedSet[]
 }
@@ -580,6 +580,35 @@ export function useSessionLog(
     [persistDraft, slotsById],
   )
 
+  /**
+   * Asks for a different number of sets, today only. What is ticked stays, whatever the number.
+   *
+   * Nothing is sent. The plan never hears of it, and a set left out is simply one not logged.
+   */
+  const resize = useCallback(
+    (setsBySlot: ReadonlyMap<string, number>) => {
+      setLog((current) => {
+        const next = current.map((slotLog) => {
+          const slot = slotsById.get(slotLog.slotId)
+          const wanted = setsBySlot.get(slotLog.slotId)
+          if (!slot || wanted === undefined) return slotLog
+          const done = slotLog.sets.filter((set) => set.done)
+          const targetSets = Math.max(wanted, done.length)
+          const open = slotLog.sets.filter((set) => !set.done).slice(0, targetSets - done.length)
+          const rows = slotLog.sets.filter((set) => set.done || open.includes(set))
+          return {
+            ...slotLog,
+            extraSets: targetSets - slot.targetSets,
+            sets: buildSets({ ...slot, logged: [], targetSets }, rows),
+          }
+        })
+        persistDraft(next)
+        return next
+      })
+    },
+    [persistDraft, slotsById],
+  )
+
   /** Call before asking the server for its rows again. */
   const prepareRefresh = useCallback(async () => {
     touched.current.clear()
@@ -613,6 +642,7 @@ export function useSessionLog(
     undoSet,
     swapLift,
     addSet,
+    resize,
     drain,
     stats: { completed: completed.length, totalSets, volume },
   }

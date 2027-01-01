@@ -1,4 +1,4 @@
-import type { BudgetedMuscle, Joint } from '@/lib/validation/domain'
+import { BUDGETED_MUSCLES, type BudgetedMuscle, type Joint } from '@/lib/validation/domain'
 import type { LiftSwapOutcome } from './adjust'
 
 /** Each answer is 0, 1 or 2 — the three taps the feedback sheet offers. */
@@ -32,6 +32,26 @@ export interface AutoregulationVerdict {
   reasons: string[]
 }
 
+/** One planned lift as a finished workout left it. */
+export interface WorkedSlot {
+  muscle: string
+  askedSets: number
+  doneSets: number
+}
+
+/** What a workout covered, which decides what its answers may change. */
+export function workDone(slots: readonly WorkedSlot[]): {
+  /** Whether every set asked for was done. */
+  isComplete: boolean
+  muscles: BudgetedMuscle[]
+} {
+  const trained = new Set(slots.filter((slot) => slot.doneSets > 0).map((slot) => slot.muscle))
+  return {
+    isComplete: slots.every((slot) => slot.doneSets >= slot.askedSets),
+    muscles: BUDGETED_MUSCLES.filter((muscle) => trained.has(muscle)),
+  }
+}
+
 /**
  * Turns four taps into a set-count change for the muscles trained that day.
  *
@@ -39,8 +59,14 @@ export interface AutoregulationVerdict {
  * lift that hurt is swapped for something gentler, because the algorithm has no business pushing
  * through a joint that hurts, and a rule that merely weighs pain heavily will eventually
  * find a combination of answers that outvotes it.
+ *
+ * A workout with planned sets left out never adds any. Half a workout can feel easy because it was
+ * half a workout.
  */
-export function autoregulate(feedback: SessionFeedbackScores): AutoregulationVerdict {
+export function autoregulate(
+  feedback: SessionFeedbackScores,
+  isComplete: boolean,
+): AutoregulationVerdict {
   if (feedback.jointPain >= 2) {
     return {
       setDelta: 0,
@@ -72,6 +98,15 @@ export function autoregulate(feedback: SessionFeedbackScores): AutoregulationVer
   if (feedback.workload >= 2) {
     setDelta -= 1
     reasons.push('effort past the line')
+  }
+
+  if (setDelta > 0 && !isComplete) {
+    return {
+      setDelta: 0,
+      volumeHeld: false,
+      swapLifts: false,
+      reasons: ['some planned sets left out'],
+    }
   }
 
   return {

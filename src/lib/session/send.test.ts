@@ -86,7 +86,7 @@ describe.skipIf(!hasDatabase).sequential('finishing a workout with no signal', (
       sessionId: id,
       userId: caller.id,
       finish: {
-        feedback: { pump: 0, soreness: 0, jointPain: 0, workload: 0 },
+        feedback: { pump: 1, soreness: 1, jointPain: 0, workload: 2 },
         endedAt: new Date(startedAt.getTime() + 60 * 60 * 1000),
       },
     }

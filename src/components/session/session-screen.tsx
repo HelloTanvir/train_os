@@ -14,8 +14,10 @@ import { LiftNote } from '@/components/session/lift-note'
 import { LoadGuide } from '@/components/session/load-guide'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
 import { SetEntry } from '@/components/session/set-entry'
+import { ShortDaySheet } from '@/components/session/short-day-sheet'
 import { SwapSheet } from '@/components/session/swap-sheet'
 import { useOfflineCopy } from '@/lib/offline/use-offline-copy'
+import { joinNames } from '@/lib/format'
 import { isExtraSlot, type LiftOption } from '@/lib/session/extra-lifts'
 import { useExtraLifts } from '@/lib/session/use-extra-lifts'
 import type { SessionSlotView } from '@/lib/session/session-slots'
@@ -36,7 +38,7 @@ import { sessionPath } from '@/lib/session/waiting'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
 import type { JointPainPlan } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
-import type { BudgetedMuscle, Experience, JointAnswer, Unit } from '@/lib/validation/domain'
+import type { Experience, JointAnswer, Unit } from '@/lib/validation/domain'
 
 /**
  * The live session.
@@ -54,7 +56,6 @@ export function SessionScreen({
   experience,
   plannedSlots,
   liftOptions,
-  muscles,
   jointPainPlans,
   unit,
   totalWeeks,
@@ -68,7 +69,6 @@ export function SessionScreen({
   /** The day's slots, then any lift already added to it. */
   plannedSlots: SessionSlotView[]
   liftOptions: LiftOption[]
-  muscles: BudgetedMuscle[]
   jointPainPlans: Record<JointAnswer, JointPainPlan<LiftSwapSummary>> | null
   unit: Unit
 }) {
@@ -89,6 +89,7 @@ export function SessionScreen({
     undoSet,
     swapLift,
     addSet,
+    resize,
     drain,
     stats,
   } = useSessionLog(sessionId, slots, ready)
@@ -163,7 +164,16 @@ export function SessionScreen({
     const slotLog = log.find((entry) => entry.slotId === planned.slotId)
     return { planned, slot: slotToday(planned, slotLog), sets: slotLog?.sets ?? [] }
   })
-  const progress = today.map(({ slot, sets }) => ({ ...slot, sets }))
+  // A shortened workout leaves some lifts without a set to do.
+  const shown = today.filter(({ sets }) => sets.length > 0)
+  const leftOut = today.filter(({ sets }) => sets.length === 0)
+  const isShortened = log.some((entry) => (entry.extraSets ?? 0) < 0)
+  const wholeWorkout = today.map(({ planned, slot, sets }) => ({
+    ...slot,
+    sets: Math.max(planned.targetSets, sets.length),
+    done: sets.filter((set) => set.done).length,
+  }))
+  const progress = shown.map(({ slot, sets }) => ({ ...slot, sets }))
   const openId = openedId ?? nextSlot(progress)?.slotId
 
   // The lift that opens can be off screen, and the one that closed took the focus with it.
@@ -222,6 +232,21 @@ export function SessionScreen({
     )
   }
 
+  /** Stays on the open lift while it has a set left. A rest under way names what really comes next. */
+  const shorten = (setsBySlot: ReadonlyMap<string, number>) => {
+    resize(setsBySlot)
+    const after = wholeWorkout.map((slot) => ({
+      ...slot,
+      sets: Array.from({ length: setsBySlot.get(slot.slotId) ?? slot.sets }, (_, at) => ({
+        done: at < slot.done,
+      })),
+    }))
+    const current = after.find((slot) => slot.slotId === openId)
+    const next = current?.sets.some((set) => !set.done) ? current : nextSlot(after, openId)
+    setOpenedId((id) => (id === null ? null : (next?.slotId ?? null)))
+    setRest((resting) => resting && next && { ...resting, label: `Rest, then ${next.name}` })
+  }
+
   return (
     <>
       <div className="border-line bg-ink sticky top-0 z-10 -mx-5 border-b px-5 pt-4 pb-2.5">
@@ -248,7 +273,8 @@ export function SessionScreen({
             finish it. Both are kept.
           </p>
         )}
-        {today.map(({ planned, slot, sets }, position) => {
+        <ShortDaySheet lifts={wholeWorkout} onPick={shorten} />
+        {shown.map(({ planned, slot, sets }, position) => {
           const paired = slot.supersetGroup !== null
           if (slot.slotId !== openId) {
             return (
@@ -261,7 +287,7 @@ export function SessionScreen({
           }
 
           const swapped = slot.exerciseId !== planned.exerciseId
-          const partner = today.find(
+          const partner = shown.find(
             (other, at) =>
               paired && at !== position && other.slot.supersetGroup === slot.supersetGroup,
           )
@@ -278,8 +304,9 @@ export function SessionScreen({
             >
               <h2 className="text-[19px] leading-tight font-extrabold">{slot.name}</h2>
               <p className="text-dim mt-1 text-[12.5px] leading-[1.45]">
-                {slot.targetSets} sets of {slot.repRangeLow}-{slot.repRangeHigh} reps. Stop with{' '}
-                {slot.targetRir} {slot.targetRir === 1 ? 'rep' : 'reps'} left.
+                {Math.min(slot.targetSets, sets.length)} sets of {slot.repRangeLow}-
+                {slot.repRangeHigh} reps. Stop with {slot.targetRir}{' '}
+                {slot.targetRir === 1 ? 'rep' : 'reps'} left.
               </p>
               {partner && (
                 <p className="text-ok mt-1 text-[11.5px] leading-[1.45]">
@@ -390,6 +417,23 @@ export function SessionScreen({
           )
         })}
 
+        {isShortened && (
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-dim text-[12.5px] leading-[1.45]">
+              {leftOut.length > 0
+                ? `Left out today: ${joinNames(leftOut.map(({ slot }) => slot.name))}.`
+                : 'Fewer sets today.'}
+            </p>
+            <Button
+              variant="quiet"
+              size="chip"
+              className="min-h-11 w-auto flex-none text-[12.5px]"
+              onClick={() => shorten(new Map(wholeWorkout.map((lift) => [lift.slotId, lift.sets])))}
+            >
+              Do the full workout
+            </Button>
+          </div>
+        )}
         <AddLiftSheet
           options={liftOptions.filter((option) => !inUse.has(option.id))}
           onAdd={(option) => setOpenedId(addLift(option))}
@@ -414,7 +458,6 @@ export function SessionScreen({
         userId={userId}
         dayName={dayName}
         summary={`${stats.completed} of ${stats.totalSets} sets · ${Math.round(stats.volume).toLocaleString()} ${unit.toLowerCase()} lifted`}
-        muscles={muscles}
         slots={today
           .filter(({ slot }) => !isExtraSlot(slot.slotId))
           .map(({ planned, sets }) => ({
@@ -480,7 +523,7 @@ function LiftRow({
       <span className={`text-[14.5px] font-semibold ${finished ? 'text-dim' : ''}`}>
         {slot.name}
         <span className="text-dim block text-[11.5px] font-normal">
-          {slot.targetSets} × {slot.repRangeLow}-{slot.repRangeHigh}
+          {Math.min(slot.targetSets, sets.length)} × {slot.repRangeLow}-{slot.repRangeHigh}
         </span>
       </span>
       <span
