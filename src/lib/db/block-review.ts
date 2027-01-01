@@ -11,6 +11,7 @@ import { nextScheduledSession, scheduleFor } from '@/lib/program/schedule'
 import { BUDGETED_MUSCLES, type BudgetedMuscle, type Unit } from '@/lib/validation/domain'
 import { parseProgramReport } from '@/lib/validation/program-report'
 import { db } from './client'
+import { getGymWeights } from './gym'
 import type { StoredProgram } from './programs'
 import { getPreviousPerformance, getProgramProgress, programLineage } from './sessions'
 
@@ -212,12 +213,13 @@ export async function getNextLoads(
   const anchors = program.days.flatMap((day) =>
     day.slots.filter((slot) => slot.role === 'ANCHOR').map((slot) => ({ day, slot })),
   )
-  const [previous, progress] = await Promise.all([
+  const [previous, progress, gym] = await Promise.all([
     getPreviousPerformance(
       userId,
       anchors.map(({ slot }) => slot.exercise.id),
     ),
     getProgramProgress(userId, program.rootProgramId),
+    getGymWeights(userId, unit),
   ])
   const schedule = scheduleFor(program, progress)
 
@@ -245,6 +247,7 @@ export async function getNextLoads(
         week: weekPrescription(upcoming ?? 1, program.constraints.experience),
         equipment: slot.exercise.equipment,
         unit,
+        gym,
       }),
     })
   }

@@ -1,5 +1,11 @@
-import { fittingLoad, loadIncrement, nextLoad, roundToIncrement } from '@/lib/training/load'
-import type { Equipment, Experience, Unit } from '@/lib/validation/domain'
+import {
+  fittingLoad,
+  loadToRepeat,
+  nearestLoad,
+  nextLoad,
+  type LoadSource,
+} from '@/lib/training/load'
+import type { Experience } from '@/lib/validation/domain'
 import { EXPERIENCE_RULES } from './experience'
 import { BLOCK_WEEKS } from './generate'
 import { loadReductionFor } from './missed'
@@ -99,7 +105,7 @@ const PAIN_REASON: Record<PainLink, string> = {
     'You had joint pain last time and this lift may be why, so nothing goes up. Skip it if it hurts.',
 }
 
-export interface ProgressionInput {
+export interface ProgressionInput extends LoadSource {
   /** Last session's working sets, in the order they were performed. */
   sets: readonly PerformedSet[]
   /** How many sets *that* session asked for. Fewer performed means the range was not filled. */
@@ -112,8 +118,6 @@ export interface ProgressionInput {
   repRangeHigh: number
   /** The week being prescribed for, which is not always the week the sets were done in. */
   week: WeekPrescription
-  equipment: Equipment
-  unit: Unit
 }
 
 /**
@@ -143,9 +147,35 @@ export function progressExercise(performed: ProgressionInput): ProgressionVerdic
   const judged = settled ? { ...input, sets: settled.sets } : input
   const verdict = settled ? { nextWeight: settled.weight, ...judge(judged) } : judge(judged)
 
-  return loadReductionFor(input.daysAway) > 0 && judged.sets.length > 0
-    ? afterBreak(judged, verdict)
-    : verdict
+  return atGymWeight(
+    judged,
+    loadReductionFor(input.daysAway) > 0 && judged.sets.length > 0
+      ? afterBreak(judged, verdict)
+      : verdict,
+  )
+}
+
+/**
+ * The verdict, on a weight the gym has. Staying at the same weight names one only when last
+ * session's is not on the list, as when the list was filled in after it.
+ */
+function atGymWeight(input: ProgressionInput, verdict: ProgressionVerdict): ProgressionVerdict {
+  const weights = input.sets.map((set) => set.weight)
+  const isMissing = weights.some((weight) => loadToRepeat(weight, input) !== weight)
+  const weight = verdict.nextWeight ?? (isMissing ? Math.min(...weights) : undefined)
+  if (weight === undefined) return verdict
+
+  const nextWeight = loadToRepeat(weight, input)
+  if (nextWeight === weight) return { ...verdict, nextWeight }
+  return {
+    ...verdict,
+    action: 'HOLD',
+    nextWeight,
+    // What the verdict said was about the other weight. Pain still has to be said.
+    reason: input.painLastTime
+      ? verdict.reason
+      : `Your gym has no ${weight} ${input.unit.toLowerCase()}, so this is the next one down.`,
+  }
 }
 
 /**
@@ -153,13 +183,10 @@ export function progressExercise(performed: ProgressionInput): ProgressionVerdic
  * session had earned. The session after it is judged like any other.
  */
 function afterBreak(input: ProgressionInput, verdict: ProgressionVerdict): ProgressionVerdict {
-  const { sets, repRangeLow, daysAway, painLastTime, equipment, unit } = input
+  const { sets, repRangeLow, daysAway, painLastTime } = input
   const lifted = Math.min(...sets.map((set) => set.weight))
   const left = verdict.action === 'ADD_LOAD' ? lifted : (verdict.nextWeight ?? lifted)
-  const reduced = roundToIncrement(
-    left * (1 - loadReductionFor(daysAway) / 100),
-    loadIncrement(equipment, unit),
-  )
+  const reduced = nearestLoad(left * (1 - loadReductionFor(daysAway) / 100), input)
   // The nearest step, so light dumbbells keep their weight instead of losing a quarter of it.
   const isLighter = reduced > 0 && reduced < left
   const away = `You were away ${Math.floor(daysAway / 7)} weeks, so`
@@ -269,9 +296,11 @@ function judge(input: ProgressionInput): ProgressionVerdict {
         reason: `${sets.length} of ${input.prescribedSets} sets logged at this weight. The load moves when the whole prescription is filled.`,
       }
     }
+    const increase = nextLoad(sets, { reps: repRangeLow, rir: week.rirHigh }, input)
+    if (increase.weight === null) return moreReps(input, lowestReps, increase.heavier)
     return {
       action: 'ADD_LOAD',
-      nextWeight: nextLoad(workingLoad, input.equipment, input.unit),
+      nextWeight: increase.weight,
       nextRepTarget: repRangeLow,
       reason:
         sets.length === 1
@@ -295,6 +324,28 @@ function judge(input: ProgressionInput): ProgressionVerdict {
   }
 }
 
+/** Past this a set is long rather than heavy, so the target stops climbing. A product choice. */
+const MOST_REPS = 30
+
+/** The range is filled, but the gym has no next weight, or none the sets say would fit yet. */
+function moreReps(
+  { unit, repRangeLow }: ProgressionInput,
+  lowestReps: number,
+  heavier: number | null,
+): ProgressionVerdict {
+  const why =
+    heavier === null
+      ? 'This is the heaviest your gym has'
+      : `The next weight your gym has is ${heavier} ${unit.toLowerCase()}, too big a jump to still get ${repRangeLow} reps`
+  return lowestReps >= MOST_REPS
+    ? { action: 'HOLD', nextRepTarget: MOST_REPS, reason: `${why}. Same weight and reps again.` }
+    : {
+        action: 'ADD_REPS',
+        nextRepTarget: lowestReps + 1,
+        reason: `${why}. Keep this weight and go past ${lowestReps} reps.`,
+      }
+}
+
 /**
  * The load to come down to when even the best set missed the range, or null when the load is
  * not the problem.
@@ -304,13 +355,12 @@ function judge(input: ProgressionInput): ProgressionVerdict {
  * set stopped early at a load that does fit the range changes nothing.
  */
 function lighterLoad(input: ProgressionInput): number | null {
-  const { sets, repRangeLow, week, equipment, unit } = input
+  const { sets, repRangeLow, week } = input
   if (!sets.every((set) => set.reps < repRangeLow)) return null
 
   const weights = sets.map((set) => set.weight)
-  const increment = loadIncrement(equipment, unit)
   const target = { reps: repRangeLow, rir: week.rirHigh }
-  const fitting = Math.max(...sets.map((set) => fittingLoad(set, target, increment)))
+  const fitting = Math.max(...sets.map((set) => fittingLoad(set, target, input)))
   // Never above a load the lifter already dropped to and still missed the range with.
   const next = Math.min(fitting, ...weights)
 

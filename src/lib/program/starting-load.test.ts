@@ -8,6 +8,7 @@ const target: StartingLoadTarget = {
   targetRir: 3,
   equipment: 'BARBELL',
   unit: 'KG',
+  gym: null,
 }
 
 const after = (weight: number, reps: number, rir: number, overrides = {}) =>
@@ -36,6 +37,13 @@ describe('sizing the next set of a new lift', () => {
   it('rounds down to what the equipment allows, in either unit', () => {
     expect(after(40, 12, 8, { equipment: 'MACHINE' }).weight).toBe(45)
     expect(after(90, 12, 8, { unit: 'LB' }).weight).toBe(105)
+  })
+
+  it('only uses weights the gym has', () => {
+    const gym = { dumbbells: [30, 40, 50], plates: [20, 10, 5, 2.5] }
+    expect(after(40, 12, 8, { gym }).weight).toBe(45)
+    expect(after(40, 12, 8, { gym, equipment: 'DUMBBELL' })).toEqual({ weight: 40, fit: 'FITS' })
+    expect(after(50, 4, 0, { gym, equipment: 'DUMBBELL' }).weight).toBe(40)
   })
 
   it('stays put when the next plate up would be too much', () => {

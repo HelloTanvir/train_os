@@ -65,9 +65,13 @@ describe('which lifts get a warm-up', () => {
 
 describe('the warm-up sets themselves', () => {
   const sets = (ramp: WarmupRamp, weight: number, overrides = {}) =>
-    warmupSets(ramp, weight, { equipment: 'BARBELL', unit: 'KG', bar: 20, ...overrides }).map(
-      (set) => `${set.weight}x${set.reps}`,
-    )
+    warmupSets(ramp, weight, {
+      equipment: 'BARBELL',
+      unit: 'KG',
+      gym: null,
+      bar: 20,
+      ...overrides,
+    }).map((set) => `${set.weight}x${set.reps}`)
 
   it('climbs towards the working weight', () => {
     expect(sets('FIRST_MAIN', 100)).toEqual(['50x8', '70x4', '85x2'])
@@ -79,6 +83,12 @@ describe('the warm-up sets themselves', () => {
   it('rounds to what the equipment allows, in either unit', () => {
     expect(sets('FIRST_MAIN', 225, { unit: 'LB', bar: 45 })).toEqual(['115x8', '160x4', '190x2'])
     expect(sets('FIRST_MAIN', 40, { equipment: 'MACHINE' })).toEqual(['20x8', '30x4', '35x2'])
+  })
+
+  it('uses weights the gym has, and drops steps that land on the same one', () => {
+    const gym = { dumbbells: [10, 20, 30], plates: [20, 10, 5] }
+    expect(sets('FIRST_MAIN', 30, { gym, equipment: 'DUMBBELL' })).toEqual(['20x8'])
+    expect(sets('FIRST_MAIN', 100, { gym })).toEqual(['50x8', '70x4', '90x2'])
   })
 
   it('never goes below the bar, and drops a set that repeats the one before', () => {

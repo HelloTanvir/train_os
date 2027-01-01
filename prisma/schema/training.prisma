@@ -162,3 +162,19 @@ model ImportedSet {
   @@unique([workoutId, position])
   @@index([exerciseId])
 }
+
+/// The dumbbells and plate sizes at the user's gym, so suggested weights are ones they can load.
+///
+/// One row per unit, because weights are never converted: 20 in a list of kilograms is not a 20 lb
+/// dumbbell, and switching back finds the list as it was. No row means the usual steps.
+model GymEquipment {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit   Unit
+
+  /// Empty when the user has not said, and then the usual steps apply.
+  dumbbells Float[]
+  plates    Float[]
+
+  @@id([userId, unit])
+}

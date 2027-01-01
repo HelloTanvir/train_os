@@ -1,5 +1,5 @@
-import { loadIncrement, roundToIncrement } from '@/lib/training/load'
-import type { Equipment, Muscle, SlotRole, Unit } from '@/lib/validation/domain'
+import { loadAtMost, nearestLoad, type LoadSource } from '@/lib/training/load'
+import type { Equipment, Muscle, SlotRole } from '@/lib/validation/domain'
 import { hasStartingLoad } from './starting-load'
 
 interface WarmupStep {
@@ -73,16 +73,15 @@ export interface WarmupSet {
 export function warmupSets(
   ramp: WarmupRamp,
   workingWeight: number,
-  { equipment, unit, bar }: { equipment: Equipment; unit: Unit; bar: number },
+  { bar, ...source }: LoadSource & { bar: number },
 ): WarmupSet[] {
   if (!ramp) return []
 
-  const increment = loadIncrement(equipment, unit)
-  const lightest = equipment === 'BARBELL' ? bar : increment
+  const lightest = source.equipment === 'BARBELL' ? bar : loadAtMost(0, source)
   const sets: WarmupSet[] = []
 
   for (const { share, reps } of STEPS[ramp]) {
-    const weight = Math.max(roundToIncrement(workingWeight * share, increment), lightest)
+    const weight = Math.max(nearestLoad(workingWeight * share, source), lightest)
     if (weight < workingWeight && weight > (sets.at(-1)?.weight ?? 0)) sets.push({ weight, reps })
   }
   return sets

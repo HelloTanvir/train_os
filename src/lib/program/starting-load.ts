@@ -1,14 +1,12 @@
 import { effectiveReps, type WorkingSet } from '@/lib/training/e1rm'
-import { fittingLoad, loadIncrement } from '@/lib/training/load'
-import type { Equipment, Unit } from '@/lib/validation/domain'
+import { fittingLoad, type LoadSource } from '@/lib/training/load'
+import type { Equipment } from '@/lib/validation/domain'
 
 /** What a lift asks for, as far as finding its first weight goes. */
-export interface StartingLoadTarget {
+export interface StartingLoadTarget extends LoadSource {
   repRangeLow: number
   repRangeHigh: number
   targetRir: number
-  equipment: Equipment
-  unit: Unit
 }
 
 export type StartingLoadFit = 'FITS' | 'TOO_LIGHT' | 'TOO_HEAVY'
@@ -31,15 +29,11 @@ export function nextStartingLoad(
   set: WorkingSet,
   target: StartingLoadTarget,
 ): { weight: number; fit: StartingLoadFit } {
-  const { repRangeLow, repRangeHigh, targetRir, equipment, unit } = target
+  const { repRangeLow, repRangeHigh, targetRir, equipment } = target
   const same = { weight: set.weight, fit: 'FITS' } as const
   if (!hasStartingLoad(equipment) || set.weight <= 0) return same
 
-  const fitting = fittingLoad(
-    set,
-    { reps: repRangeLow, rir: targetRir },
-    loadIncrement(equipment, unit),
-  )
+  const fitting = fittingLoad(set, { reps: repRangeLow, rir: targetRir }, target)
 
   // Reps left in reserve count, so a set stopped early at a weight that suits changes nothing.
   if (set.reps < repRangeLow && fitting < set.weight) return { weight: fitting, fit: 'TOO_HEAVY' }
@@ -58,14 +52,11 @@ export function nextStartingLoad(
  */
 export function startingLoadFromHistory(
   sets: readonly { weight: number; reps: number; rir: number | null }[],
-  { repRangeLow, targetRir, equipment, unit }: StartingLoadTarget,
+  lift: StartingLoadTarget,
 ): number | null {
   const loaded = sets.filter((set) => set.weight > 0)
-  if (!hasStartingLoad(equipment) || loaded.length === 0) return null
+  if (!hasStartingLoad(lift.equipment) || loaded.length === 0) return null
 
-  const target = { reps: repRangeLow, rir: targetRir }
-  const increment = loadIncrement(equipment, unit)
-  return Math.max(
-    ...loaded.map((set) => fittingLoad({ ...set, rir: set.rir ?? 0 }, target, increment)),
-  )
+  const target = { reps: lift.repRangeLow, rir: lift.targetRir }
+  return Math.max(...loaded.map((set) => fittingLoad({ ...set, rir: set.rir ?? 0 }, target, lift)))
 }

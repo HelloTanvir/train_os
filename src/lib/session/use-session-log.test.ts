@@ -98,6 +98,7 @@ async function openSession(
       repRangeHigh: 8,
       equipment: 'BARBELL' as const,
       unit: 'KG' as const,
+      gym: null,
       alternatives: [
         {
           exerciseId: standInId,
@@ -195,6 +196,7 @@ describe('the next set of a lift with a history', () => {
     targetRir: 2,
     equipment: 'DUMBBELL',
     unit: 'KG',
+    gym: null,
     previous: [{ setNumber: 1, weight: 40, reps: 8, rir: 2 }],
     suggestedWeight: 42.5,
     suggestedReps: 5,

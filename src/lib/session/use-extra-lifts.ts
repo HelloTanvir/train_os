@@ -22,6 +22,7 @@ export function useExtraLifts(
   const [added, setAdded] = useState<SessionSlotView[] | null>(null)
   const targetRir = planned[0]?.targetRir ?? 2
   const unit = planned[0]?.unit ?? 'KG'
+  const gym = planned[0]?.gym ?? null
 
   /** Its history and guide, once they arrive. With no signal it stays as it is. */
   const fillIn = useCallback(
@@ -43,7 +44,7 @@ export function useExtraLifts(
     void readExtraLifts(sessionId).then((ids) => {
       if (cancelled) return
       const known = options.filter((option) => ids.includes(option.id))
-      setAdded(known.map((option) => bareExtraSlot(option, { targetRir, unit })))
+      setAdded(known.map((option) => bareExtraSlot(option, { targetRir, unit, gym })))
       for (const { id } of known) fillIn(id)
     })
     return () => {
@@ -59,13 +60,13 @@ export function useExtraLifts(
       setAdded((current) => {
         const slots = current ?? []
         if (slots.some((slot) => slot.slotId === slotId)) return slots
-        return [...slots, bareExtraSlot(option, { targetRir, unit })]
+        return [...slots, bareExtraSlot(option, { targetRir, unit, gym })]
       })
       void addExtraLift(sessionId, option.id)
       fillIn(option.id)
       return slotId
     },
-    [fillIn, sessionId, targetRir, unit],
+    [fillIn, gym, sessionId, targetRir, unit],
   )
 
   /** For one added by mistake. One with sets logged is on the server's list and stays. */

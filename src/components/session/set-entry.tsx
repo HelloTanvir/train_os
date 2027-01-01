@@ -11,7 +11,7 @@ import {
   type LoggedSet,
   type SlotInput,
 } from '@/lib/session/use-session-log'
-import { loadIncrement, roundToIncrement } from '@/lib/training/load'
+import { stepLoad } from '@/lib/training/load'
 import type { Unit } from '@/lib/validation/domain'
 
 /** Past five, "how many more" is a guess, and the answer is the same: too light. */
@@ -139,15 +139,13 @@ function NextSet({
   const last = previousSet(slot, sets, index)
   // What to attempt today, not always what was done last time, so following it is one tap.
   const suggested = suggestedSet(slot, sets, index)
-  const increment = loadIncrement(slot.equipment, unit)
   const label = `${exerciseName} set ${index + 1}`
   const unitName = unit.toLowerCase()
 
   const stepWeight = (direction: 1 | -1) => {
     const from = Number(set.weight || suggested.weight || 0)
     if (!Number.isFinite(from)) return
-    const to = roundToIncrement(from + direction * increment, increment)
-    onChange({ weight: String(Math.max(to, 0)) })
+    onChange({ weight: String(stepLoad(from, direction, slot)) })
   }
   const stepReps = (direction: 1 | -1) => {
     const from = Number(set.reps || suggested.reps)
