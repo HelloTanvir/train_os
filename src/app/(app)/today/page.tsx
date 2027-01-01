@@ -15,7 +15,6 @@ import {
   getVolumeAdjustments,
 } from '@/lib/db/sessions'
 import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
-import { adviseOnMissedSessions } from '@/lib/program/missed'
 import { effortText, weekPrescription } from '@/lib/program/progression'
 import {
   daysBetween,
@@ -64,7 +63,7 @@ export default async function TodayPage() {
 
   const week = weekPrescription(next.weekIndex, program.constraints.experience)
   const daysSince = lastSessionAt ? daysBetween(lastSessionAt, new Date()) : 0
-  const advice = adviseOnMissedSessions({
+  const gap = {
     consecutiveMissed: lastSessionAt
       ? missedSessionCount({
           daysSinceLastSession: daysSince,
@@ -74,7 +73,9 @@ export default async function TodayPage() {
     daysSinceLastSession: daysSince,
     isWeekStarted: isWeekStarted(schedule, next.weekIndex),
     isBlockNew: lastSessionAt !== null && blockBuiltAt > lastSessionAt,
-  })
+  }
+  // Days chosen with a new plan were not missed before it was built.
+  const trainingSince = lastSessionAt && (gap.isBlockNew ? blockBuiltAt : lastSessionAt)
 
   // What this week asks for, not what the frozen block says: autoregulation first, then the
   // deload. Rendering targetSets directly meant the deload week prescribed exactly as much
@@ -99,7 +100,9 @@ export default async function TodayPage() {
 
       <div className="mt-4">
         <MissedBanner
-          advice={advice}
+          gap={gap}
+          trainingDays={user.trainingDays}
+          trainingSince={trainingSince?.toISOString()}
           programDayId={day.id}
           weekIndex={next.weekIndex}
           userId={user.id}
@@ -110,6 +113,7 @@ export default async function TodayPage() {
           dayName={day.name}
           weekIndex={next.weekIndex}
           lastSessionAt={lastSessionAt?.toISOString()}
+          trainingDays={user.trainingDays}
           openSessionId={openSession?.id}
           userId={user.id}
         />

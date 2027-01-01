@@ -12,7 +12,12 @@ import { getBlockToReplace } from '@/lib/db/carried-sets'
 import { recordSets, startSession } from '@/lib/db/sessions-write'
 import { finishSessionAction } from '@/lib/session/actions'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
-import { clearPainfulLiftAction, generateProgramAction, swapAccessoriesAction } from './actions'
+import {
+  clearPainfulLiftAction,
+  generateProgramAction,
+  setTrainingDaysAction,
+  swapAccessoriesAction,
+} from './actions'
 import { carriedKey } from './carry'
 import { DEFAULT_CONSTRAINTS } from './defaults'
 import { generateProgram } from './generate'
@@ -40,6 +45,7 @@ function submit(
   previousProgramId: string,
   experience = DEFAULT_CONSTRAINTS.experience,
   carriedSets?: string,
+  trainingDays: readonly number[] = [],
 ) {
   const form = new FormData()
   form.set('daysPerWeek', String(DEFAULT_CONSTRAINTS.daysPerWeek))
@@ -48,6 +54,7 @@ function submit(
   for (const item of DEFAULT_CONSTRAINTS.availableEquipment) form.append('availableEquipment', item)
   form.set('previousProgramId', previousProgramId)
   if (carriedSets) form.set('carriedSets', carriedSets)
+  for (const day of trainingDays) form.append('trainingDays', String(day))
   return generateProgramAction({ error: null }, form)
 }
 
@@ -453,5 +460,63 @@ describe.skipIf(!hasDatabase).sequential('building the next block', () => {
         expect(await avoided()).toEqual([bench])
       })
     })
+  })
+})
+
+describe.skipIf(!hasDatabase).sequential('choosing training days', () => {
+  beforeEach(async () => {
+    await deleteTestUsers()
+    caller.id = (await createTestUser('scheduler')).id
+    await giveUserAProgram(caller.id)
+  }, 60_000)
+
+  afterAll(async () => {
+    await deleteTestUsers()
+  })
+
+  const savedDays = async () =>
+    (await db().user.findUniqueOrThrow({ where: { id: caller.id } })).trainingDays
+
+  it('saves them with a new plan, and keeps them through a swap', async () => {
+    const before = await activeProgram()
+    await expect(submit(before.id, undefined, undefined, [1, 2, 4, 5])).rejects.toThrow(BUILT)
+    expect(await savedDays()).toEqual([1, 2, 4, 5])
+
+    expect(await swapAccessoriesAction()).toEqual({ error: null })
+    expect(await savedDays()).toEqual([1, 2, 4, 5])
+  })
+
+  it('moves them without writing a new plan', async () => {
+    const before = await activeProgram()
+    expect(await setTrainingDaysAction([1, 3, 5, 0])).toEqual({ error: null })
+    expect(await savedDays()).toEqual([1, 3, 5, 0])
+    expect(await activeProgram()).toEqual(before)
+
+    expect(await setTrainingDaysAction([])).toEqual({ error: null })
+    expect(await savedDays()).toEqual([])
+  })
+
+  it('refuses some of the week, a repeated day and a day that does not exist', async () => {
+    const before = await activeProgram()
+    expect((await submit(before.id, undefined, undefined, [1, 3])).error).toBe(
+      'Pick 4 days, or none.',
+    )
+    expect((await activeProgram()).id).toBe(before.id)
+
+    expect((await setTrainingDaysAction([1, 1, 2, 3])).error).toBe('Duplicate day.')
+    expect((await setTrainingDaysAction([1, 2, 3, 7])).error).not.toBeNull()
+    expect(await savedDays()).toEqual([])
+  })
+
+  it('has the database refuse a day that is not in the week', async () => {
+    const write = db().user.update({ where: { id: caller.id }, data: { trainingDays: [7] } })
+    await expect(write).rejects.toThrow('User_trainingDays_check')
+  })
+
+  it('stores a two-day plan', async () => {
+    await giveUserAProgram(caller.id, { daysPerWeek: 2 })
+    const program = await activeProgram()
+    expect(program.split).toBe('FULL_BODY_2')
+    expect(program.days).toHaveLength(2)
   })
 })

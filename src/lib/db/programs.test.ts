@@ -173,7 +173,7 @@ describe.skipIf(!hasDatabase)('the report the engine gives about the real librar
     const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
     const problems: string[] = []
 
-    for (const daysPerWeek of [3, 4, 5, 6] as const) {
+    for (const daysPerWeek of [2, 3, 4, 5, 6] as const) {
       for (const sessionMinutes of [45, 60, 90] as const) {
         const program = generateProgram({
           constraints: { ...DEFAULT_CONSTRAINTS, daysPerWeek, sessionMinutes },
@@ -212,7 +212,7 @@ describe.skipIf(!hasDatabase)('the report the engine gives about the real librar
     const [catalogue, budgets] = await Promise.all([getProgrammableCatalogue(), getMuscleBudgets()])
     const over: string[] = []
 
-    for (const daysPerWeek of [3, 4, 5, 6] as const) {
+    for (const daysPerWeek of [2, 3, 4, 5, 6] as const) {
       for (const sessionMinutes of [45, 60, 90] as const) {
         const program = generateProgram({
           constraints: { ...DEFAULT_CONSTRAINTS, daysPerWeek, sessionMinutes },

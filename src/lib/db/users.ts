@@ -18,6 +18,8 @@ export interface UserRecord {
   role: Role
   status: UserStatus
   unitPreference: Unit
+  /** Weekdays, Sunday as 0. Empty means whenever it suits them. */
+  trainingDays: number[]
 }
 
 const SELECT = {
@@ -27,6 +29,7 @@ const SELECT = {
   role: true,
   status: true,
   unitPreference: true,
+  trainingDays: true,
 } as const
 
 function fallbackDisplayName(email: string): string {

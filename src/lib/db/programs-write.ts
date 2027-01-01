@@ -24,6 +24,8 @@ export interface ProgramPayload {
   /** Carried forward when a block is rebuilt mid-way rather than started over. */
   startAtWeek: number
   constraints: Constraints
+  /** The weekdays chosen with a new plan. Left out by a change to a running block, which keeps them. */
+  trainingDays?: number[]
   report: ProgramReport
   /**
    * Set when this replaces a block mid-way rather than starting a new one. Progress is
@@ -72,6 +74,13 @@ export async function saveProgram(userId: string, payload: ProgramPayload): Prom
       select: { id: true },
     })
 
+    if (payload.trainingDays) {
+      await tx.user.update({
+        where: { id: userId },
+        data: { trainingDays: payload.trainingDays },
+      })
+    }
+
     return program.id
   })
 }
@@ -91,6 +100,10 @@ export async function setCurrentWeek(
     data: { currentWeek: week },
   })
   if (updated.count === 0) throw new Error('That program does not belong to you.')
+}
+
+export async function setTrainingDays(userId: string, trainingDays: number[]): Promise<void> {
+  await db().user.update({ where: { id: userId }, data: { trainingDays } })
 }
 
 /**

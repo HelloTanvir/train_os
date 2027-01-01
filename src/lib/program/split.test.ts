@@ -8,7 +8,7 @@ import {
 } from './split'
 import { SPLIT_BY_DAYS } from './templates'
 
-const DAY_COUNTS = [3, 4, 5, 6] as const
+const DAY_COUNTS = [2, 3, 4, 5, 6] as const
 
 describe('selectSplit', () => {
   it.each(DAY_COUNTS)('gives %i days the split the table specifies', (days) => {

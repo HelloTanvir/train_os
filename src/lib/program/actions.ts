@@ -13,10 +13,17 @@ import {
   getProgrammableCatalogue,
   type StoredProgram,
 } from '@/lib/db/programs'
-import { daysToPayload, payloadFrom, saveProgram, setCurrentWeek } from '@/lib/db/programs-write'
+import {
+  daysToPayload,
+  payloadFrom,
+  saveProgram,
+  setCurrentWeek,
+  setTrainingDays,
+} from '@/lib/db/programs-write'
 import { getAvoidedIds } from '@/lib/db/lift-preferences'
 import { getProgramProgress } from '@/lib/db/sessions'
 import type { Split } from '@/lib/validation/domain'
+import { trainingDaysSchema } from '@/lib/validation/training-days'
 import { carriedKey, targetsAfterCuts } from './carry'
 import { constraintsSchema } from './constraints'
 import { generateProgram, painNotes } from './generate'
@@ -70,6 +77,13 @@ export async function generateProgramAction(
     return { error: parsed.error.issues[0]?.message ?? 'Those constraints do not add up.' }
   }
 
+  const trainingDays = trainingDaysSchema(parsed.data.daysPerWeek).safeParse(
+    formData.getAll('trainingDays').map(Number),
+  )
+  if (!trainingDays.success) {
+    return { error: trainingDays.error.issues[0]?.message ?? 'Those days do not add up.' }
+  }
+
   const [active, catalogue, budgets, avoidedIds] = await Promise.all([
     getActiveProgram(user.id),
     getProgrammableCatalogue(),
@@ -107,7 +121,10 @@ export async function generateProgramAction(
     budgets,
     previous,
   })
-  await saveProgram(user.id, payloadFrom(parsed.data, generated, 1))
+  await saveProgram(user.id, {
+    ...payloadFrom(parsed.data, generated, 1),
+    trainingDays: trainingDays.data,
+  })
 
   refreshProgramViews()
   redirect('/today')
@@ -222,6 +239,25 @@ export async function startDeloadAction(): Promise<ActionResult> {
   if (week === deloadWeek) return { error: 'You are already on the easy week.' }
 
   await setCurrentWeek(user.id, program.id, deloadWeek)
+  refreshProgramViews()
+  return OK
+}
+
+/**
+ * Moves the training days without touching the plan. A different number of days is a different
+ * split, so that still takes a new one.
+ */
+export async function setTrainingDaysAction(days: number[]): Promise<ActionResult> {
+  const user = await requireUser()
+  const program = await getActiveProgram(user.id)
+  if (!program) return { error: 'There is no active plan to change.' }
+
+  const parsed = trainingDaysSchema(program.constraints.daysPerWeek).safeParse(days)
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Those days do not add up.' }
+  }
+
+  await setTrainingDays(user.id, parsed.data)
   refreshProgramViews()
   return OK
 }
