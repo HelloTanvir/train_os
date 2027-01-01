@@ -15,6 +15,7 @@ import { humanise } from '@/lib/format'
 import { alternativesFor } from '@/lib/program/adjust'
 import type { CatalogueExercise } from '@/lib/program/catalogue'
 import type { Constraints } from '@/lib/program/constraints'
+import { hasDropSetsIn, isDroppable } from '@/lib/program/drop-sets'
 import type { EffectiveSlot } from '@/lib/program/effective'
 import {
   progressExercise,
@@ -42,6 +43,8 @@ export interface LiftView extends LiftInput {
   /** Its last workouts, newest first. Null until the server has been asked, which needs signal. */
   history: LiftSession[] | null
   warmup: WarmupRamp
+  /** Whether it can end with a drop set today: not after it hurt, and only where that is quick. */
+  canDrop: boolean
   guide: {
     name: string
     summary: string
@@ -64,6 +67,10 @@ export interface SessionSlotView extends SlotInput, LiftView {
   isUnilateral: boolean
   restSeconds: number
   supersetGroup: string | null
+  /** Whether the plan ends it with a drop set this week. */
+  hasDropSet: boolean
+  /** Drops already on the server. `logged` has only the sets before them. */
+  loggedDrops: SlotInput['logged']
   alternatives: LiftView[]
 }
 
@@ -77,10 +84,11 @@ type PlannedSlot = EffectiveSlot<{
   repRangeHigh: number
   restSeconds: number
   supersetGroup: string | null
+  hasDropSet: boolean
   exercise: Omit<CatalogueExercise, 'movementPattern'> & { movementPattern: MovementPattern | null }
 }>
 
-type LoggedRow = SlotInput['logged'][number] & { programSlotId: string | null }
+type LoggedRow = SlotInput['logged'][number] & { programSlotId: string | null; isDropSet: boolean }
 
 const LIFT_SELECT = {
   id: true,
@@ -113,6 +121,7 @@ async function getExtraSlots(exerciseIds: readonly string[]): Promise<PlannedSlo
     repRangeHigh: exercise.defaultRepHigh,
     restSeconds: EXTRA_LIFT_REST_SECONDS,
     supersetGroup: null,
+    hasDropSet: false,
     exercise,
   }))
 }
@@ -277,6 +286,7 @@ export async function getSessionSlots(
       {
         exerciseId,
         name: lift.name,
+        canDrop: isDroppable(lift.equipment) && !last?.pain,
         note: notes.get(exerciseId) ?? null,
         history: history.get(exerciseId) ?? [],
         equipment: lift.equipment,
@@ -309,6 +319,11 @@ export async function getSessionSlots(
     ]
   }
 
+  const loggedIn = (slotId: string, isDropSet: boolean) =>
+    logged
+      .filter((set) => set.programSlotId === slotId && set.isDropSet === isDropSet)
+      .map(({ programSlotId: _slot, isDropSet: _drop, ...set }) => set)
+
   return slots.flatMap((slot, index) =>
     liftView(index, slot.exercise.id).map((planned) => ({
       ...planned,
@@ -324,9 +339,9 @@ export async function getSessionSlots(
       gym,
       restSeconds: slot.restSeconds,
       supersetGroup: slot.supersetGroup,
-      logged: logged
-        .filter((entry) => entry.programSlotId === slot.id)
-        .map(({ programSlotId: _slot, ...entry }) => entry),
+      hasDropSet: slot.hasDropSet && hasDropSetsIn(weekIndex),
+      logged: loggedIn(slot.id, false),
+      loggedDrops: loggedIn(slot.id, true),
       alternatives: (alternativeIds[index] ?? []).flatMap((id) => liftView(index, id)),
     })),
   )

@@ -62,6 +62,7 @@ export async function giveUserAProgram(
         repRangeHigh: slot.repRangeHigh,
         restSeconds: slot.restSeconds,
         supersetGroup: slot.supersetGroup,
+        hasDropSet: slot.hasDropSet,
       })),
     })),
   })

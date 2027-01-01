@@ -118,6 +118,15 @@ describe.skipIf(!hasDatabase).sequential('imported history', () => {
     expect(await suggested()).toEqual([{ weight: 100, reps: 5, rir: null }])
   })
 
+  it('keeps an imported drop set, without counting it for records or suggestions', async () => {
+    await bring([workout(daysAgo(10), 100), workout(daysAgo(3), 200, { isDropSet: true })])
+
+    expect(await suggested()).toEqual([{ weight: 100, reps: 5, rir: null }])
+    expect((await getPersonalBests(user.id, [bench])).get(bench)?.weight).toBe(100)
+    const exported = await getFullHistory(user.id)
+    expect(exported.map((entry) => entry.sets[0]!.isDropSet)).toEqual([false, true])
+  })
+
   it('suggests nothing for a lift that has hurt', async () => {
     await bring([workout(daysAgo(10), 100)])
     await train(60, true)

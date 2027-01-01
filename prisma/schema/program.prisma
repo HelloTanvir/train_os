@@ -85,6 +85,8 @@ model ProgramSlot {
   restSeconds   Int
   /// Slots sharing a value are performed as a pair: short rest between, full rest after.
   supersetGroup String?
+  /// Ends with a lighter set straight after the last one, in the weeks that have them.
+  hasDropSet    Boolean  @default(false)
 
   setLogs SetLog[]
 

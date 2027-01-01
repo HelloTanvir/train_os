@@ -34,6 +34,7 @@ const DAY_SELECT = {
       repRangeHigh: true,
       restSeconds: true,
       supersetGroup: true,
+      hasDropSet: true,
       exercise: { select: CATALOGUE_SELECT },
     },
   },
@@ -109,6 +110,7 @@ export default async function SessionPage({
         weight: true,
         reps: true,
         rir: true,
+        isDropSet: true,
       },
     }),
   ])

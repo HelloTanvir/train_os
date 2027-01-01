@@ -38,7 +38,7 @@ export function SegmentedField<T extends string | number>({
       <legend className="text-faint mb-1.5 text-[11px]">{legend}</legend>
       <div className="flex gap-1.5">
         {options.map((option) => (
-          <label key={String(option)} className="flex-1">
+          <label key={String(option)} className="relative flex-1">
             <input
               type="radio"
               name={name}
@@ -82,7 +82,7 @@ export function PillField<T extends string>({
       <legend className="text-faint mb-1.5 text-[11px]">{legend}</legend>
       <div className="flex flex-wrap gap-1.5">
         {options.map((option) => (
-          <label key={option}>
+          <label key={option} className="relative">
             <input
               type="checkbox"
               name={name}
@@ -127,7 +127,7 @@ export function WeekdayField({
       <legend className="text-faint mb-1.5 text-[11px]">{legend}</legend>
       <div className="grid grid-cols-7 gap-1">
         {WEEKDAYS.map((day) => (
-          <label key={day}>
+          <label key={day} className="relative">
             <input
               type="checkbox"
               name="trainingDays"

@@ -1,12 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
 import { AddLiftSheet } from '@/components/session/add-lift-sheet'
 import { CancelWorkout } from '@/components/session/cancel-workout'
+import { DropSet } from '@/components/session/drop-set'
 import { ExerciseSheet } from '@/components/session/exercise-sheet'
 import { FinishSheet } from '@/components/session/finish-sheet'
 import { LiftHistory } from '@/components/session/lift-history'
@@ -18,6 +19,7 @@ import { ShortDaySheet } from '@/components/session/short-day-sheet'
 import { SwapSheet } from '@/components/session/swap-sheet'
 import { useOfflineCopy } from '@/lib/offline/use-offline-copy'
 import { joinNames } from '@/lib/format'
+import { dropSlotId, dropSlotOf, isDropSlot } from '@/lib/session/drop-slots'
 import { isExtraSlot, type LiftOption } from '@/lib/session/extra-lifts'
 import { useExtraLifts } from '@/lib/session/use-extra-lifts'
 import type { SessionSlotView } from '@/lib/session/session-slots'
@@ -25,6 +27,7 @@ import {
   isFindingLoad,
   isOtherLift,
   slotToday,
+  suggestedDrop,
   suggestedSet,
   useSessionLog,
   type LoggedSet,
@@ -35,6 +38,7 @@ import { prepareRestSound } from '@/lib/session/rest-alert'
 import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { sessionPath } from '@/lib/session/waiting'
+import { MAX_DROPS } from '@/lib/program/drop-sets'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
 import type { JointPainPlan } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
@@ -79,6 +83,13 @@ export function SessionScreen({
     plannedSlots,
     liftOptions,
   )
+  const loggable = useMemo(
+    () => [
+      ...slots,
+      ...slots.filter((slot) => slot.hasDropSet || slot.loggedDrops.length > 0).map(dropSlotOf),
+    ],
+    [slots],
+  )
   const {
     log,
     knownClientIds,
@@ -86,6 +97,7 @@ export function SessionScreen({
     syncState,
     update,
     completeSet,
+    completeDrop,
     undoSet,
     swapLift,
     splitSuperset,
@@ -93,7 +105,7 @@ export function SessionScreen({
     resize,
     drain,
     stats,
-  } = useSessionLog(sessionId, slots, ready)
+  } = useSessionLog(sessionId, loggable, ready)
   // Sent first: until the server has the session, it can only show the plan for it.
   const beforeCopyRefresh = useCallback(async () => {
     await drain()
@@ -168,19 +180,22 @@ export function SessionScreen({
       planned,
       slot: slotLog?.isSplit ? { ...slot, supersetGroup: null } : slot,
       sets: slotLog?.sets ?? [],
+      drops: log.find((entry) => entry.slotId === dropSlotId(planned.slotId))?.sets ?? [],
     }
   })
   // A shortened workout leaves some lifts without a set to do.
   const shown = today.filter(({ sets }) => sets.length > 0)
   const leftOut = today.filter(({ sets }) => sets.length === 0)
-  const isShortened = log.some((entry) => (entry.extraSets ?? 0) < 0)
+  const isShortened = log.some((entry) => !isDropSlot(entry.slotId) && (entry.extraSets ?? 0) < 0)
   const wholeWorkout = today.map(({ planned, slot, sets }) => ({
     ...slot,
+    // The first thing to go when time is short.
+    hasDropSet: false,
     sets: Math.max(planned.targetSets, sets.length),
     done: sets.filter((set) => set.done).length,
   }))
-  const progress = shown.map(({ slot, sets }) => ({ ...slot, sets }))
-  const openId = openedId ?? nextSlot(progress)?.slotId
+  const progress = shown.map(({ slot, sets, drops }) => ({ ...slot, sets, drops }))
+  const openId = openedId ?? (progress.find(isDropDue) ?? nextSlot(progress))?.slotId
 
   // The lift that opens can be off screen, and the one that closed took the focus with it.
   useEffect(() => {
@@ -193,15 +208,28 @@ export function SessionScreen({
   }, [openedId, restId, reduceMotion])
 
   /** After a set: opens whatever comes next, and rests for as long as that needs. */
-  const moveOn = (slotId: string, index: number) => {
-    const after = progress.map((slot) =>
-      slot.slotId === slotId
-        ? {
-            ...slot,
-            sets: slot.sets.map((set, at) => (at === index ? { ...set, done: true } : set)),
-          }
-        : slot,
-    )
+  const moveOn = (slotId: string, index: number, weight: number) => {
+    const after = progress.map((slot) => {
+      if (slot.slotId !== slotId) return slot
+      const logged = { done: true, exerciseId: slot.exerciseId, weight: String(weight) }
+      return {
+        ...slot,
+        sets: slot.sets.map((set, at) => (at === index ? { ...set, ...logged } : set)),
+      }
+    })
+    const done = after.find((slot) => slot.slotId === slotId)
+    // A drop follows its set straight away, so there is no rest before it.
+    if (done && isDropDue(done)) {
+      setOpenedId(slotId)
+      setRest(null)
+      setRestId((current) => current + 1)
+      return
+    }
+    leave(after, slotId)
+  }
+
+  /** Goes on from a lift with nothing left to do on it now. */
+  const leave = (after: typeof progress, slotId: string) => {
     const done = after.find((slot) => slot.slotId === slotId)
     const next = nextSlot(after, slotId)
     setOpenedId(next?.slotId ?? null)
@@ -233,14 +261,25 @@ export function SessionScreen({
 
   const swap = (slotId: string, exerciseId: string) => {
     swapLift(slotId, exerciseId)
+    // A weight typed for the drop was for the lift before.
+    today
+      .find(({ slot }) => slot.slotId === slotId)
+      ?.drops.forEach((set, at) => {
+        if (!set.done) update(dropSlotId(slotId), at, { weight: '' })
+      })
     setRefusals((current) =>
       Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${slotId}:`))),
     )
   }
 
   /** Stays on the open lift while it has a set left. A rest under way names what really comes next. */
-  const shorten = (setsBySlot: ReadonlyMap<string, number>) => {
-    resize(setsBySlot)
+  const shorten = (setsBySlot: ReadonlyMap<string, number>, drops = 0) => {
+    resize(
+      new Map([
+        ...setsBySlot,
+        ...today.map(({ slot }) => [dropSlotId(slot.slotId), drops] as const),
+      ]),
+    )
     const after = wholeWorkout.map((slot) => ({
       ...slot,
       sets: Array.from({ length: setsBySlot.get(slot.slotId) ?? slot.sets }, (_, at) => ({
@@ -279,13 +318,14 @@ export function SessionScreen({
             finish it. Both are kept.
           </p>
         )}
-        <ShortDaySheet lifts={wholeWorkout} onPick={shorten} />
-        {shown.map(({ planned, slot, sets }) => {
+        <ShortDaySheet lifts={wholeWorkout} onPick={(setsBySlot) => shorten(setsBySlot)} />
+        {shown.map(({ planned, slot, sets, drops }) => {
           if (slot.slotId !== openId) {
             return (
               <LiftRow
                 key={slot.slotId}
                 {...{ slot, sets }}
+                hasDrop={slot.canDrop && drops.length > 0}
                 onOpen={() => setOpenedId(slot.slotId)}
               />
             )
@@ -300,6 +340,9 @@ export function SessionScreen({
           )
           const isSplit = slot.supersetGroup === null
           const index = sets.findIndex((set) => !set.done)
+          const dropId = dropSlotId(slot.slotId)
+          const dropAt = drops.findIndex((set) => !set.done)
+          const dropDue = isDropDue({ ...slot, sets, drops })
 
           return (
             <Card
@@ -315,6 +358,7 @@ export function SessionScreen({
                 {Math.min(slot.targetSets, sets.length)} sets of {slot.repRangeLow}-
                 {slot.repRangeHigh} reps. Stop with {slot.targetRir}{' '}
                 {slot.targetRir === 1 ? 'rep' : 'reps'} left.
+                {slot.canDrop && index >= 0 && dropAt >= 0 && ' Then a drop set.'}
               </p>
               {partner && (
                 <p className="text-ok mt-1 text-[11.5px] leading-[1.45]">
@@ -405,11 +449,47 @@ export function SessionScreen({
                     ...current,
                     [`${slot.slotId}:${at}`]: result.ok ? '' : result.reason,
                   }))
-                  if (result.ok) moveOn(slot.slotId, at)
+                  if (result.ok) moveOn(slot.slotId, at, result.weight)
                 }}
                 onUndo={(at) => {
                   setOpenedId(slot.slotId)
                   undoSet(slot.slotId, at)
+                }}
+              />
+              <DropSet
+                key={`${slot.exerciseId}:${dropAt}`}
+                logRef={logRow}
+                slot={slot}
+                drops={drops}
+                suggested={dropDue ? suggestedDrop(slot, sets, drops, dropAt) : null}
+                unit={unit}
+                refusal={refusals[`${dropId}:${dropAt}`]}
+                onChange={(weight) => update(dropId, dropAt, { weight })}
+                onComplete={(reps) => {
+                  const result = completeDrop(slot.slotId, dropAt, reps)
+                  setRefusals((current) => ({
+                    ...current,
+                    [`${dropId}:${dropAt}`]: result.ok ? '' : result.reason,
+                  }))
+                  if (!result.ok) return
+                  // The second drop, if one was asked for, goes on from this one.
+                  const left = drops.map((set, at) =>
+                    at === dropAt ? { ...set, done: true, weight: String(result.weight) } : set,
+                  )
+                  if (isDropDue({ ...slot, sets, drops: left })) setOpenedId(slot.slotId)
+                  else leave(progress, slot.slotId)
+                }}
+                onUndo={(at) => {
+                  setOpenedId(slot.slotId)
+                  undoSet(dropId, at)
+                }}
+                onSkip={() => {
+                  resize(new Map([[dropId, 0]]))
+                  leave(progress, slot.slotId)
+                }}
+                onAddSecond={() => {
+                  setOpenedId(slot.slotId)
+                  resize(new Map([[dropId, MAX_DROPS]]))
                 }}
               />
               {isExtraSlot(slot.slotId) && !sets.some((set) => set.done) && (
@@ -424,7 +504,19 @@ export function SessionScreen({
                   Remove this lift
                 </Button>
               )}
-              {index === -1 && (
+              {index === -1 && slot.hasDropSet && slot.canDrop && drops.length === 0 && (
+                <Button
+                  variant="ghost"
+                  className="mt-2.5"
+                  onClick={() => {
+                    setOpenedId(slot.slotId)
+                    resize(new Map([[dropId, 1]]))
+                  }}
+                >
+                  Do the drop set
+                </Button>
+              )}
+              {index === -1 && !dropDue && (
                 <Button
                   variant="ghost"
                   className="mt-2.5"
@@ -451,7 +543,9 @@ export function SessionScreen({
               variant="quiet"
               size="chip"
               className="min-h-11 w-auto flex-none text-[12.5px]"
-              onClick={() => shorten(new Map(wholeWorkout.map((lift) => [lift.slotId, lift.sets])))}
+              onClick={() =>
+                shorten(new Map(wholeWorkout.map((lift) => [lift.slotId, lift.sets])), 1)
+              }
             >
               Do the full workout
             </Button>
@@ -522,14 +616,31 @@ function showLift(card: HTMLElement, logRow: HTMLElement | null, reduceMotion: b
   card.scrollIntoView({ block: 'start', behavior })
 }
 
+/** Whether a drop is the next thing to do on a lift: its sets are done, and it can go lighter. */
+function isDropDue(
+  slot: SessionSlotView & { sets: readonly LoggedSet[]; drops: readonly LoggedSet[] },
+): boolean {
+  const { sets, drops } = slot
+  const index = drops.findIndex((set) => !set.done)
+  return (
+    slot.canDrop &&
+    index >= 0 &&
+    sets.length > 0 &&
+    sets.every((set) => set.done) &&
+    suggestedDrop(slot, sets, drops, index) !== null
+  )
+}
+
 /** A lift that is not open: its name, what it asks for and how far along it is. */
 function LiftRow({
   slot,
   sets,
+  hasDrop,
   onOpen,
 }: {
   slot: SessionSlotView
   sets: readonly LoggedSet[]
+  hasDrop: boolean
   onOpen: () => void
 }) {
   const done = sets.filter((set) => set.done).length
@@ -548,6 +659,7 @@ function LiftRow({
         <span className="text-dim block text-[11.5px] font-normal">
           {Math.min(slot.targetSets, sets.length)} × {slot.repRangeLow}-{slot.repRangeHigh}
           {slot.supersetGroup ? ' · superset' : ''}
+          {hasDrop ? ' · drop set' : ''}
         </span>
       </span>
       <span

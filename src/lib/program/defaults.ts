@@ -14,5 +14,6 @@ export const DEFAULT_CONSTRAINTS: Constraints = {
   priorityMuscles: [],
   experience: 'INTERMEDIATE',
   supersets: true,
+  dropSets: false,
   excludedExerciseIds: [],
 }

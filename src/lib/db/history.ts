@@ -144,7 +144,11 @@ export async function getImportedPerformance(
   exerciseIds: readonly string[],
 ): Promise<Map<string, ImportedPerformanceSet[]>> {
   const since = new Date(Date.now() - USEFUL_WEEKS * 7 * 24 * 60 * MINUTE_MS)
-  const isWorkingSet = { isWarmup: false, workout: { userId, startedAt: { gte: since } } }
+  const isWorkingSet = {
+    isWarmup: false,
+    isDropSet: false,
+    workout: { userId, startedAt: { gte: since } },
+  }
 
   const latest = await db().exercise.findMany({
     where: {
@@ -167,6 +171,7 @@ export async function getImportedPerformance(
   const sets = await db().importedSet.findMany({
     where: {
       isWarmup: false,
+      isDropSet: false,
       OR: latest.flatMap(({ id, importedSets }) =>
         importedSets.map(({ workoutId }) => ({ exerciseId: id, workoutId })),
       ),
@@ -195,7 +200,14 @@ export async function getFullHistory(userId: string): Promise<ImportedWorkoutInp
         endedAt: true,
         sets: {
           orderBy: { position: 'asc' },
-          select: { liftName: true, weight: true, reps: true, rir: true, isWarmup: true },
+          select: {
+            liftName: true,
+            weight: true,
+            reps: true,
+            rir: true,
+            isWarmup: true,
+            isDropSet: true,
+          },
         },
       },
     }),
@@ -212,6 +224,7 @@ export async function getFullHistory(userId: string): Promise<ImportedWorkoutInp
             reps: true,
             rir: true,
             isWarmup: true,
+            isDropSet: true,
             exercise: { select: { name: true } },
           },
         },
@@ -234,7 +247,7 @@ export interface LiftSession {
   /** When it started, as an ISO string: the phone formats it for where it is. */
   startedAt: string
   isDeload: boolean
-  sets: { weight: number; reps: number }[]
+  sets: { weight: number; reps: number; isDropSet: boolean }[]
 }
 
 const liftSetRowSchema = z.object({
@@ -244,6 +257,7 @@ const liftSetRowSchema = z.object({
   weekIndex: z.number().int().nullable(),
   weight: z.number(),
   reps: z.number().int(),
+  isDropSet: z.boolean(),
 })
 
 /**
@@ -261,7 +275,7 @@ export async function getLiftSessions(
   const rows = await db().$queryRaw`
     WITH performed AS (
       SELECT l."exerciseId", s."id" AS "workoutId", s."startedAt", s."weekIndex",
-        l."weight", l."reps", l."completedAt" AS "doneAt", l."setNumber" AS "position"
+        l."weight", l."reps", l."isDropSet", l."completedAt" AS "doneAt", l."setNumber" AS "position"
       FROM "SetLog" l
       JOIN "Session" s ON s."id" = l."sessionId"
       WHERE s."userId" = ${userId}
@@ -270,7 +284,7 @@ export async function getLiftSessions(
         AND l."isWarmup" = false
       UNION ALL
       SELECT i."exerciseId", w."id", w."startedAt", NULL,
-        i."weight", i."reps", w."startedAt", i."position"
+        i."weight", i."reps", i."isDropSet", w."startedAt", i."position"
       FROM "ImportedSet" i
       JOIN "ImportedWorkout" w ON w."id" = i."workoutId"
       WHERE w."userId" = ${userId}
@@ -282,7 +296,7 @@ export async function getLiftSessions(
       ) AS "recency"
       FROM performed
     )
-    SELECT "exerciseId", "workoutId", "startedAt", "weekIndex", "weight", "reps"
+    SELECT "exerciseId", "workoutId", "startedAt", "weekIndex", "weight", "reps", "isDropSet"
     FROM ranked
     WHERE "recency" <= ${SESSIONS_SHOWN}
     ORDER BY "exerciseId", "recency", "doneAt", "position"
@@ -296,7 +310,7 @@ export async function getLiftSessions(
       isDeload: row.weekIndex !== null && isDeloadWeek(row.weekIndex),
       sets: [],
     }
-    session.sets.push({ weight: row.weight, reps: row.reps })
+    session.sets.push({ weight: row.weight, reps: row.reps, isDropSet: row.isDropSet })
     sessions.set(row.workoutId, session)
     byLift.set(row.exerciseId, sessions)
   }

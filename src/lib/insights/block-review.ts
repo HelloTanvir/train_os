@@ -421,6 +421,9 @@ function settingChanges(before: Constraints, after: Constraints): string[] {
   if (before.supersets !== after.supersets) {
     changes.push(`Supersets: turned ${after.supersets ? 'on' : 'off'}.`)
   }
+  if (before.dropSets !== after.dropSets) {
+    changes.push(`Drop sets: turned ${after.dropSets ? 'on' : 'off'}.`)
+  }
 
   const gained = lost(after.availableEquipment, before.availableEquipment)
   const gone = lost(before.availableEquipment, after.availableEquipment)

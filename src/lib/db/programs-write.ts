@@ -15,6 +15,7 @@ export interface ProgramSlotPayload {
   repRangeHigh: number
   restSeconds: number
   supersetGroup: string | null
+  hasDropSet: boolean
 }
 
 export interface ProgramPayload {
@@ -129,6 +130,7 @@ export function daysToPayload(
       repRangeHigh: number
       restSeconds: number
       supersetGroup: string | null
+      hasDropSet: boolean
     }[]
   }[],
 ): ProgramPayload['days'] {
@@ -144,6 +146,7 @@ export function daysToPayload(
       repRangeHigh: slot.repRangeHigh,
       restSeconds: slot.restSeconds,
       supersetGroup: slot.supersetGroup,
+      hasDropSet: slot.hasDropSet,
     })),
   }))
 }

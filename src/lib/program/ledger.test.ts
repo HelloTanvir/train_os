@@ -16,6 +16,7 @@ function slot(
     repRangeHigh: 12,
     restSeconds: 90,
     supersetGroup: null,
+    hasDropSet: false,
     exercise: {
       id: 'x',
       slug: 'x',

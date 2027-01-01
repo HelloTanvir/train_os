@@ -17,6 +17,8 @@ export const setLogInputSchema = z.object({
   reps: z.int().min(1).max(200),
   rir: z.int().min(0).max(10),
   isWarmup: z.boolean(),
+  /** Missing on a set queued before there were drop sets. */
+  isDropSet: z.boolean().optional(),
   /** When the set was actually finished, which may be well before it reaches the server. */
   completedAt: z.coerce.date(),
 })

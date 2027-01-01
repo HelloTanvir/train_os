@@ -52,6 +52,7 @@ export async function getTrendPoints(
       AND s."status" = 'COMPLETED'
       AND l."exerciseId" = ANY(${[...exerciseIds]}::text[])
       AND l."isWarmup" = false
+      AND l."isDropSet" = false
     GROUP BY l."exerciseId", l."sessionId", s."startedAt"
     ORDER BY l."exerciseId", s."startedAt"
   `
@@ -103,6 +104,7 @@ export async function getActualVolume(
   const sets = await db().setLog.findMany({
     where: {
       isWarmup: false,
+      isDropSet: false,
       session: { userId, status: 'COMPLETED', startedAt: { gte: since } },
     },
     select: { exercise: { select: { primaryMuscle: true, secondaryMuscles: true } } },

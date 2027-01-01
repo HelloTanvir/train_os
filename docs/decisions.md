@@ -1073,6 +1073,32 @@ shows the superset.
 Rejected: combined sets, two lifts in a row for the same muscle. The same review found clearly less work
 gets done that way.
 
+### 2027-01-01 — Drop sets are an extra, and never counted
+
+The plan form can turn on drop sets: up to two smaller lifts a day end with a lighter set and no rest.
+
+**What the evidence says.** Drop sets build about as much muscle as normal sets in less time, and have
+not been shown to build more ([2023 review](https://pmc.ncbi.nlm.nih.gov/articles/PMC10390395/)). So they
+are off by default and the form says so. Two a day, weeks 3 to 5, a quarter less weight, and only lifts
+that are quick to change are product choices.
+
+**On top of the normal sets, not in place of them.** Replacing sets was simulated on plans from the real
+library and gained no lift, because supersets already save that time. They are placed before an
+experienced lifter's extra sets, which would take all the spare time: 16 of 20 workouts at 60 minutes
+then have room, and 6 of 20 at 45.
+
+**Not counted anywhere.** A drop follows a hard set, so it says nothing about strength. Counted, it would
+read as a missed set and lower the next weight. `SetLog` and `ImportedSet` mark it, and every query that
+judges training leaves it out. A drop set imported from Hevy before this is still stored as a normal set;
+importing the file again corrects it.
+
+**On the phone a drop is a slot of its own** (`drop-slots.ts`), which gives it the same saving, undo and
+second device as a set, and keeps it out of everything that counts a slot's sets. The server never sees
+that id. The reps are asked and the effort is not, because going until no good rep is left is what a drop
+set is.
+
+A lift that hurt last time gets none, and neither does a shortened workout.
+
 ### 2027-01-01 — A guest demo is a second installation
 
 A demo needs a way in without an account. It runs as its own copy, with its own database, and

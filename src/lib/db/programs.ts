@@ -103,6 +103,7 @@ export interface StoredSlot {
   repRangeHigh: number
   restSeconds: number
   supersetGroup: string | null
+  hasDropSet: boolean
   exercise: CatalogueExercise
 }
 
@@ -181,6 +182,7 @@ export async function getActiveProgram(userId: string): Promise<StoredProgram | 
                 repRangeHigh: slot.repRangeHigh,
                 restSeconds: slot.restSeconds,
                 supersetGroup: slot.supersetGroup,
+                hasDropSet: slot.hasDropSet,
                 exercise: { ...slot.exercise, movementPattern: slot.exercise.movementPattern },
               },
             ]

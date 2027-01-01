@@ -39,7 +39,7 @@ export async function getCarriedSets(
       select: {
         weekIndex: true,
         feedback: { select: { pump: true, soreness: true, jointPain: true, workload: true } },
-        setLogs: { where: { isWarmup: false }, select: { programSlotId: true } },
+        setLogs: { where: { isWarmup: false, isDropSet: false }, select: { programSlotId: true } },
         programDay: {
           select: {
             dayIndex: true,

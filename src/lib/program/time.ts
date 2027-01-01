@@ -13,10 +13,14 @@ export const UNILATERAL_WORK_SECONDS_PER_SET = 75
 /** Warming up the first heavy lift. Later exercises inherit most of it. */
 export const SESSION_WARMUP_SECONDS = 300
 
+/** Two drops: a moment to change the weight, and a short set. */
+export const DROP_SET_SECONDS = 70
+
 export interface TimedSlot {
   targetSets: number
   restSeconds: number
   supersetGroup: string | null
+  hasDropSet?: boolean
   exercise: { isUnilateral: boolean }
 }
 
@@ -53,7 +57,8 @@ function pairSeconds(first: TimedSlot, second: TimedSlot): number {
 export function estimateSessionSeconds(slots: readonly TimedSlot[]): number {
   if (slots.length === 0) return 0
 
-  let total = SESSION_WARMUP_SECONDS
+  let total =
+    SESSION_WARMUP_SECONDS + slots.filter((slot) => slot.hasDropSet).length * DROP_SET_SECONDS
   const consumed = new Set<number>()
 
   slots.forEach((slot, index) => {

@@ -16,6 +16,7 @@ const BASE: Constraints = {
   priorityMuscles: [],
   experience: 'INTERMEDIATE',
   supersets: true,
+  dropSets: false,
   excludedExerciseIds: [],
 }
 

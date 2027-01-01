@@ -7,11 +7,13 @@ import {
   type StartingLoadFit,
   type StartingLoadTarget,
 } from '@/lib/program/starting-load'
+import { dropLoad } from '@/lib/program/drop-sets'
 import { isPersonalRecord, type WorkingSet } from '@/lib/training/e1rm'
 import { isOfflineCopy } from '@/lib/offline/copies'
 import { volumeLoad } from '@/lib/training/volume'
 import type { Equipment } from '@/lib/validation/domain'
-import { setLogInputSchema } from '@/lib/validation/session'
+import { setLogInputSchema, type SetLogInput } from '@/lib/validation/session'
+import { dropSlotId, isDropSlot } from './drop-slots'
 import { isExtraSlot } from './extra-lifts'
 import {
   enqueueDeletion,
@@ -118,7 +120,9 @@ export function previousSet(
 }
 
 /** Why a tick did not take, so the interface can say so instead of appearing broken. */
-export type CompleteResult = { ok: true } | { ok: false; reason: string }
+export type CompleteResult = { ok: true; weight: number } | { ok: false; reason: string }
+
+type PerformedSet = Omit<SetLogInput, 'isWarmup' | 'completedAt'> & { isPersonalRecord: boolean }
 
 export interface SuggestedSet {
   /** Undefined when only the lifter can say: the first set of a loaded lift with no history. */
@@ -204,6 +208,22 @@ export function suggestedSet(
     reps: fit === 'FITS' ? performed.reps : slot.repRangeLow,
     fit: isFindingLoad(slot) ? fit : null,
   }
+}
+
+/**
+ * The weight for a drop: lighter than the drop before it, or than the last set. Null when that was
+ * as light as this lift goes, and then there is no drop to do.
+ */
+export function suggestedDrop(
+  slot: SlotInput,
+  sets: readonly LoggedSet[],
+  drops: readonly LoggedSet[],
+  index: number,
+): number | null {
+  const before =
+    drops.slice(0, index).findLast((set) => set.done) ??
+    sets.findLast((set) => set.done && !isOtherLift(slot, set))
+  return before ? dropLoad(Number(before.weight), slot) : null
 }
 
 /**
@@ -445,6 +465,46 @@ export function useSessionLog(
     [persistDraft, slotsById],
   )
 
+  /** Ticks a row and queues it. Both, or neither when the numbers would be turned down. */
+  const record = useCallback(
+    (
+      slotId: string,
+      index: number,
+      { isPersonalRecord: beatsBest, ...numbers }: PerformedSet,
+    ): CompleteResult => {
+      const entry = setLogInputSchema.safeParse({
+        ...numbers,
+        isWarmup: false,
+        completedAt: new Date(),
+      })
+
+      // Validated here rather than only on the server, because a set that fails validation
+      // must not be ticked: the interface would say it was logged, and the value would sit in
+      // the queue being rejected on every drain.
+      if (!entry.success) {
+        return {
+          ok: false,
+          reason: entry.error.issues[0]?.message ?? 'Those numbers are outside what Ledger takes.',
+        }
+      }
+
+      const { exerciseId, weight, reps, rir } = entry.data
+      update(slotId, index, {
+        exerciseId,
+        weight: String(weight),
+        reps: String(reps),
+        rir: String(rir),
+        done: true,
+        isPersonalRecord: beatsBest,
+      })
+
+      void enqueueSet(sessionId, entry.data).then(() => drain())
+
+      return { ok: true, weight }
+    },
+    [drain, sessionId, update],
+  )
+
   /**
    * Completes a set. An empty weight or reps falls back to the number suggested on screen,
    * because the common case in a gym is doing what it says and typing it again is friction with
@@ -483,44 +543,53 @@ export function useSessionLog(
       }
 
       const performed: WorkingSet = { weight, reps, rir }
-      const beatsBest = slot.personalBest ? isPersonalRecord(performed, slot.personalBest) : false
-
-      const entry = setLogInputSchema.safeParse({
+      return record(slotId, index, {
+        ...performed,
         clientId: current.clientId,
         exerciseId: slot.exerciseId,
         programSlotId: isExtraSlot(slot.slotId) ? null : slot.slotId,
         setNumber: current.setNumber,
-        weight,
-        reps,
-        rir,
-        isWarmup: false,
-        completedAt: new Date(),
+        isPersonalRecord: slot.personalBest
+          ? isPersonalRecord(performed, slot.personalBest)
+          : false,
       })
+    },
+    [log, record, slotsById],
+  )
 
-      // Validated here rather than only on the server, because a set that fails validation
-      // must not be ticked: the interface would say it was logged, and the value would sit in
-      // the queue being rejected on every drain.
-      if (!entry.success) {
-        return {
-          ok: false,
-          reason: entry.error.issues[0]?.message ?? 'Those numbers are outside what Ledger takes.',
-        }
+  /**
+   * Completes a drop: the lift the slot is on now, lighter, until no good rep was left. That is
+   * what a drop set is, so reps left is not asked.
+   */
+  const completeDrop = useCallback(
+    (slotId: string, index: number, reps: number): CompleteResult => {
+      const planned = slotsById.get(slotId)
+      const main = log.find((entry) => entry.slotId === slotId)
+      const drops = log.find((entry) => entry.slotId === dropSlotId(slotId))
+      const current = drops?.sets[index]
+      if (!planned || !main || !current) {
+        return { ok: false, reason: 'That set is no longer here.' }
+      }
+      const slot = slotToday(planned, main)
+      const suggested = suggestedDrop(slot, main.sets, drops.sets, index)
+      if (current.weight === '' && suggested === null) {
+        return { ok: false, reason: 'Weight first.' }
       }
 
-      update(slotId, index, {
+      return record(drops.slotId, index, {
+        clientId: current.clientId,
         exerciseId: slot.exerciseId,
-        weight: String(weight),
-        reps: String(reps),
-        rir: String(rir),
-        done: true,
-        isPersonalRecord: beatsBest,
+        programSlotId: slotId,
+        // After the sets it follows, which is where the history lists it.
+        setNumber: main.sets.length + current.setNumber,
+        weight: Number(current.weight || suggested),
+        reps,
+        rir: 0,
+        isDropSet: true,
+        isPersonalRecord: false,
       })
-
-      void enqueueSet(sessionId, entry.data).then(() => drain())
-
-      return { ok: true }
     },
-    [drain, log, sessionId, slotsById, update],
+    [log, record, slotsById],
   )
 
   /**
@@ -635,8 +704,10 @@ export function useSessionLog(
     for (const entry of await readQueue(sessionId)) touched.current.add(entry.clientId)
   }, [sessionId])
 
-  const completed = log.flatMap((slotLog) => slotLog.sets.filter((set) => set.done))
-  const totalSets = log.reduce((total, slotLog) => total + slotLog.sets.length, 0)
+  // A drop goes on top of the planned sets, so it is not one of them.
+  const counted = log.filter((slotLog) => !isDropSlot(slotLog.slotId))
+  const completed = counted.flatMap((slotLog) => slotLog.sets.filter((set) => set.done))
+  const totalSets = counted.reduce((total, slotLog) => total + slotLog.sets.length, 0)
   const volume = volumeLoad(
     completed.map((set) => ({ weight: Number(set.weight || 0), reps: Number(set.reps || 0) })),
   )
@@ -659,6 +730,7 @@ export function useSessionLog(
     syncState,
     update,
     completeSet,
+    completeDrop,
     undoSet,
     swapLift,
     splitSuperset,

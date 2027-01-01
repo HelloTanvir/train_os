@@ -144,6 +144,7 @@ export async function recordSets(
         reps: set.reps,
         rir: set.rir,
         isWarmup: set.isWarmup,
+        isDropSet: set.isDropSet ?? false,
         completedAt: set.completedAt,
       },
       update: {
@@ -154,6 +155,7 @@ export async function recordSets(
         reps: set.reps,
         rir: set.rir,
         isWarmup: set.isWarmup,
+        isDropSet: set.isDropSet ?? false,
         completedAt: set.completedAt,
       },
     }),

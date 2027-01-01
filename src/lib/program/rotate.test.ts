@@ -1,3 +1,4 @@
+import { DEFAULT_CONSTRAINTS } from './defaults'
 import { describe, expect, it } from 'vitest'
 import { composeWeek } from './compose'
 import { estimateSessionMinutes } from './time'
@@ -11,6 +12,7 @@ describe('swapAccessories', () => {
   it('leaves every anchor exactly where it was', () => {
     const before = week()
     const after = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      ...DEFAULT_CONSTRAINTS,
       sessionMinutes: 90,
       supersets: true,
     }).days
@@ -26,6 +28,7 @@ describe('swapAccessories', () => {
   it('changes most of the accessories', () => {
     const before = week()
     const after = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      ...DEFAULT_CONSTRAINTS,
       sessionMinutes: 90,
       supersets: true,
     }).days
@@ -37,6 +40,7 @@ describe('swapAccessories', () => {
   it('keeps the slot count identical — rotation is not a cut', () => {
     const before = week()
     const after = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      ...DEFAULT_CONSTRAINTS,
       sessionMinutes: 90,
       supersets: true,
     }).days
@@ -46,6 +50,7 @@ describe('swapAccessories', () => {
   it('keeps every slot on the pattern it was built for', () => {
     const before = week()
     const after = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      ...DEFAULT_CONSTRAINTS,
       sessionMinutes: 90,
       supersets: true,
     }).days
@@ -66,13 +71,14 @@ describe('swapAccessories', () => {
       before,
       fullCatalogue(),
       selectionOptions({ equipment: ['MACHINE'] }),
-      { sessionMinutes: 90, supersets: true },
+      { ...DEFAULT_CONSTRAINTS, sessionMinutes: 90, supersets: true },
     ).days
     expect(after.every((day) => day.slots.every((slot) => slot.exercise.id))).toBe(true)
   })
 
   it('repairs the superset pairing around the new selection', () => {
     const after = swapAccessories(week(), fullCatalogue(), selectionOptions(), {
+      ...DEFAULT_CONSTRAINTS,
       sessionMinutes: 90,
       supersets: true,
     }).days
@@ -90,6 +96,7 @@ describe('swapAccessories', () => {
 
 it('does not bring supersets back for somebody who turned them off', () => {
   const { days } = swapAccessories(week(), fullCatalogue(), selectionOptions(), {
+    ...DEFAULT_CONSTRAINTS,
     sessionMinutes: 90,
     supersets: false,
   })
@@ -105,6 +112,7 @@ describe('swapAccessories and the clock', () => {
   it.each([45, 60, 90] as const)('keeps every session inside %i minutes', (minutes) => {
     const before = composeWeek(SPLIT_BY_DAYS[6].days, fullCatalogue(), selectionOptions()).days
     const { days } = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      ...DEFAULT_CONSTRAINTS,
       sessionMinutes: minutes,
       supersets: true,
     })
@@ -117,6 +125,7 @@ describe('swapAccessories and the clock', () => {
   it('reports what the clock took, so the caller can say so', () => {
     const before = composeWeek(SPLIT_BY_DAYS[6].days, fullCatalogue(), selectionOptions()).days
     const { trimmed } = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      ...DEFAULT_CONSTRAINTS,
       sessionMinutes: 45,
       supersets: true,
     })

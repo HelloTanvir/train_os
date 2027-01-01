@@ -107,7 +107,10 @@ export async function swapPainfulLifts(
     const slots = day.slots.map((slot) => ({ ...slot }))
     if (day.dayIndex === dayIndex) {
       for (const slot of slots) {
-        slot.exercise = swaps.find(({ from }) => from.id === slot.exercise.id)?.to ?? slot.exercise
+        const gentler = swaps.find(({ from }) => from.id === slot.exercise.id)?.to
+        if (!gentler) continue
+        slot.exercise = gentler
+        slot.hasDropSet = false
       }
       pairSupersets(slots, program.constraints.supersets)
     }

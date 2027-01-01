@@ -1,6 +1,7 @@
 import type { CatalogueExercise } from './catalogue'
 import type { Constraints } from './constraints'
 import { trimToTimeBudget, type ComposedDay, type TrimmedSlot } from './compose'
+import { placeDropSets } from './drop-sets'
 import { newSelectionState, selectForPattern, type SelectionOptions } from './select'
 
 /**
@@ -24,7 +25,7 @@ export function swapAccessories(
   days: readonly ComposedDay[],
   catalogue: readonly CatalogueExercise[],
   options: SelectionOptions,
-  limits: Pick<Constraints, 'sessionMinutes' | 'supersets'>,
+  limits: Constraints,
 ): { days: ComposedDay[]; trimmed: TrimmedSlot[] } {
   const state = newSelectionState()
 
@@ -61,7 +62,10 @@ export function swapAccessories(
     }),
   }))
 
+  // Taken off first, or the time they need could cost a lift.
+  for (const slot of rotated.flatMap((day) => day.slots)) slot.hasDropSet = false
   const trimmed = trimToTimeBudget(rotated, limits)
+  placeDropSets(rotated, limits)
   return { days: rotated, trimmed }
 }
 

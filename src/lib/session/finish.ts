@@ -31,7 +31,7 @@ export async function finishWorkout(
     where: { id: sessionId, userId, status: { not: 'ABANDONED' } },
     select: {
       weekIndex: true,
-      setLogs: { select: { programSlotId: true, exerciseId: true } },
+      setLogs: { select: { programSlotId: true, exerciseId: true, isDropSet: true } },
       programDay: {
         select: {
           dayIndex: true,
@@ -67,7 +67,8 @@ export async function finishWorkout(
     effectiveDay(session.programDay, session.weekIndex, earned).slots.map((slot) => ({
       muscle: slot.exercise.primaryMuscle,
       askedSets: slot.effectiveSets,
-      doneSets: session.setLogs.filter((set) => set.programSlotId === slot.id).length,
+      doneSets: session.setLogs.filter((set) => set.programSlotId === slot.id && !set.isDropSet)
+        .length,
     })),
   )
   const verdict = autoregulate(feedback, isComplete)

@@ -42,6 +42,9 @@ model SetLog {
   reps      Int
   rir       Int
   isWarmup  Boolean @default(false)
+  /// Done straight after a set, at a lighter weight. It is shown but never counted: progression,
+  /// records, trends and weekly sets all compare sets that started fresh.
+  isDropSet Boolean @default(false)
 
   completedAt DateTime
 
@@ -151,13 +154,14 @@ model ImportedSet {
   liftName   String
 
   /// Order within the workout.
-  position Int
+  position  Int
   /// In the user's unit at the time of the import, as in SetLog.
-  weight   Float
-  reps     Int
+  weight    Float
+  reps      Int
   /// Null when the other app did not record effort.
-  rir      Int?
-  isWarmup Boolean
+  rir       Int?
+  isWarmup  Boolean
+  isDropSet Boolean @default(false)
 
   @@unique([workoutId, position])
   @@index([exerciseId])

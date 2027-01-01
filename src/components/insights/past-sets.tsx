@@ -36,12 +36,13 @@ export function PastSets({
               <button
                 type="button"
                 aria-expanded={set === editing}
-                aria-label={`Set ${at + 1}, ${set.weight} ${unit.toLowerCase()} × ${set.reps}`}
+                aria-label={`${set.isDropSet ? 'Drop set' : `Set ${at + 1}`}, ${set.weight} ${unit.toLowerCase()} × ${set.reps}`}
                 onClick={() => setEditingId(set === editing ? null : set.clientId)}
                 className={`bg-raise min-h-11 rounded-lg border px-3 font-mono text-[13px] tabular-nums ${
                   set === editing ? 'border-signal' : 'border-line'
                 }`}
               >
+                {set.isDropSet && <span className="text-dim mr-1.5 font-sans">drop</span>}
                 {set.weight} × {set.reps}
               </button>
             </li>
@@ -51,7 +52,7 @@ export function PastSets({
           <CorrectSet
             key={editing.clientId}
             set={editing}
-            label={`${lift.name} set ${index + 1}`}
+            label={`${lift.name} ${editing.isDropSet ? 'drop set' : 'set'} ${index + 1}`}
             unit={unit}
             onSave={async (correction) => {
               const { error } = await correctSetAction(sessionId, editing.clientId, correction)

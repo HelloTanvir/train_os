@@ -58,6 +58,7 @@ export function parseHevy(text: string): HevyResult {
       reps: Number(read('reps')),
       rir: repsInReserve(read('rpe'), type),
       isWarmup: type === 'warmup',
+      isDropSet: type === 'dropset',
     })
     if (!set.success) {
       skippedSets += 1
@@ -154,10 +155,10 @@ export function formatHevy(
     const end = endedAt && formatTime(endedAt, clock)
     const counts = new Map<string, number>()
 
-    return sets.map(({ liftName, isWarmup, weight, reps, rir }) => {
+    return sets.map(({ liftName, isWarmup, isDropSet, weight, reps, rir }) => {
       const index = counts.get(liftName) ?? 0
       counts.set(liftName, index + 1)
-      const type = isWarmup ? 'warmup' : 'normal'
+      const type = isWarmup ? 'warmup' : isDropSet ? 'dropset' : 'normal'
       const rpe = rir === null ? null : 10 - rir
       return [
         ...[title, start, end, null, liftName, null, null, index, type],

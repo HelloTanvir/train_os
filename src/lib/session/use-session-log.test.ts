@@ -8,6 +8,7 @@ import { getPersonalBests } from '@/lib/db/sessions'
 import { deleteSet, finishSession, recordSets, startSession } from '@/lib/db/sessions-write'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { deleteSetAction, syncSetsAction } from './actions'
+import { dropSlotId, dropSlotOf } from './drop-slots'
 import { extraSlotId } from './extra-lifts'
 import { clearSession, readQueue } from './queue'
 import {
@@ -67,6 +68,7 @@ const serverSets = () =>
       weight: true,
       reps: true,
       rir: true,
+      isDropSet: true,
     },
   })
 const serverWeights = async () => (await serverSets()).map((set) => set.weight)
@@ -89,8 +91,9 @@ async function openSession(
   listed?: Awaited<ReturnType<typeof serverSets>>,
   lastTime: Pick<SlotInput, 'previous' | 'suggestedReps'> & Partial<SlotInput> = { previous: [] },
 ) {
-  const readSlots = async () => [
-    {
+  const readSlots = async () => {
+    const onServer = await serverSets()
+    const main = {
       slotId,
       exerciseId,
       targetSets: 3,
@@ -110,11 +113,13 @@ async function openSession(
       ...lastTime,
       personalBest: { weight: 102, reps: 5, rir: 2 },
       targetRir: 3,
-      logged: await serverSets(),
-    },
-  ]
+      logged: onServer.filter((set) => !set.isDropSet),
+    }
+    const loggedDrops = onServer.filter((set) => set.isDropSet)
+    return [main, dropSlotOf({ ...main, hasDropSet: true, loggedDrops })]
+  }
   let slots = await readSlots()
-  if (listed) slots = slots.map((slot) => ({ ...slot, logged: listed }))
+  if (listed) slots = slots.map((slot, index) => (index === 0 ? { ...slot, logged: listed } : slot))
   let hook!: ReturnType<typeof useSessionLog>
   function Screen() {
     hook = useSessionLog(sessionId, slots)
@@ -133,14 +138,23 @@ async function openSession(
     tick: async (index: number, weight: number, repsLeft = 2) => {
       await act(async () => hook.update(slotId, index, { weight: String(weight), reps: '5' }))
       await act(async () => {
-        expect(hook.completeSet(slotId, index, repsLeft)).toEqual({ ok: true })
+        expect(hook.completeSet(slotId, index, repsLeft)).toMatchObject({ ok: true })
       })
     },
     /** One tap on how many reps were left, with nothing typed. */
     tap: (index: number) =>
       act(async () => {
-        expect(hook.completeSet(slotId, index, 2)).toEqual({ ok: true })
+        expect(hook.completeSet(slotId, index, 2)).toMatchObject({ ok: true })
       }),
+    drop: (index: number, reps: number) =>
+      act(async () => {
+        expect(hook.completeDrop(slotId, index, reps)).toMatchObject({ ok: true })
+      }),
+    undoDrop: (index: number) => act(async () => hook.undoSet(dropSlotId(slotId), index)),
+    drops: () => hook.log[1]?.sets.map((set) => (set.done ? Number(set.weight) : null)),
+    resizeDrops: (sets: number) =>
+      act(async () => hook.resize(new Map([[dropSlotId(slotId), sets]]))),
+    stats: () => hook.stats,
     complete: (index: number) => hook.completeSet(slotId, index, 2),
     addSet: () => act(async () => hook.addSet(slotId)),
     resize: (sets: number) => act(async () => hook.resize(new Map([[slotId, sets]]))),
@@ -318,6 +332,71 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
   afterAll(async () => {
     vi.unstubAllGlobals()
     await deleteTestUsers()
+  })
+
+  it('logs a drop lighter than the last set, apart from the sets that are counted', async () => {
+    await screen.tick(0, 100)
+    await screen.drop(0, 7)
+    await saved(screen)
+
+    expect(screen.drops()).toEqual([75])
+    expect(screen.stats()).toMatchObject({ completed: 1, totalSets: 3, volume: 500 })
+    expect(await db().setLog.findMany({ where: { sessionId, isDropSet: true } })).toMatchObject([
+      { programSlotId: slotId, exerciseId, setNumber: 4, weight: 75, reps: 7, rir: 0 },
+    ])
+  })
+
+  it('keeps a drop logged with no signal through a reload, and sends it once', async () => {
+    await screen.tick(0, 100)
+    await saved(screen)
+    network = 'offline'
+    await screen.drop(0, 7)
+    await stuck(screen)
+    await reload()
+    expect(screen.drops()).toEqual([75])
+    expect(screen.ticked()).toEqual([100, null, null])
+
+    network = 'online'
+    await screen.drain()
+    await saved(screen)
+    await reload()
+    expect(screen.drops()).toEqual([75])
+    expect(await db().setLog.count({ where: { sessionId, isDropSet: true } })).toBe(1)
+  })
+
+  it('takes a second drop from the first, and takes one back', async () => {
+    await screen.tick(0, 100)
+    await screen.resizeDrops(2)
+    await screen.drop(0, 7)
+    await saved(screen)
+    await screen.drop(1, 6)
+    await saved(screen)
+    expect(screen.drops()).toEqual([75, 57.5])
+
+    await screen.undoDrop(1)
+    await saved(screen)
+    await reload()
+    expect(screen.drops()).toEqual([75, null])
+    expect(await serverWeights()).toEqual([100, 75])
+  })
+
+  it('remembers that a drop was skipped', async () => {
+    await screen.tick(0, 100)
+    await screen.resizeDrops(0)
+    await saved(screen)
+    await reload()
+    expect(screen.drops()).toEqual([])
+  })
+
+  it('logs a drop as the lift the slot was swapped to', async () => {
+    await screen.swap(standInId)
+    await screen.tick(0, 30)
+    await screen.drop(0, 7)
+    await saved(screen)
+    expect(await serverSets()).toMatchObject([
+      { exerciseId: standInId, isDropSet: false },
+      { exerciseId: standInId, isDropSet: true, weight: 22.5 },
+    ])
   })
 
   it('stores the reps left that were tapped, and the new answer when a set is changed', async () => {
