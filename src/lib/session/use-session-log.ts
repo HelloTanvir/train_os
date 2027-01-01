@@ -443,12 +443,13 @@ export function useSessionLog(
   )
 
   /**
-   * Completes a set. Empty fields fall back to what the user did last time, because the
-   * common case in a gym is repeating last session's numbers and typing them again is
-   * friction with no information in it.
+   * Completes a set. An empty weight or reps falls back to the number suggested on screen,
+   * because the common case in a gym is doing what it says and typing it again is friction with
+   * no information in it. Reps left has no fallback: only the lifter knows it, and a guess reads
+   * as strength gained or lost.
    */
   const completeSet = useCallback(
-    (slotId: string, index: number): CompleteResult => {
+    (slotId: string, index: number, rir: number): CompleteResult => {
       const planned = slotsById.get(slotId)
       const slotLog = log.find((entry) => entry.slotId === slotId)
       const current = slotLog?.sets[index]
@@ -464,7 +465,6 @@ export function useSessionLog(
       }
       const weight = Number(current.weight || suggested.weight)
       const reps = Number(current.reps || suggested.reps || 0)
-      const rir = Number(current.rir === '' ? slot.targetRir : current.rir)
 
       // Says why. A first exposure has no history to fall back on, so a tick with the reps
       // field empty used to do nothing at all — no tick, no timer, no message — and the

@@ -102,6 +102,8 @@ export function describeVerdict(
   painfulJoint: Joint | null,
   /** False when the user was not sure which lift hurt. */
   liftNamed: boolean,
+  /** Lifts with a set under the rep range today. */
+  missedLifts: readonly string[] = [],
 ): string {
   const readable = muscles.map((muscle) => muscle.toLowerCase().replaceAll('_', ' '))
   const list =
@@ -122,7 +124,9 @@ export function describeVerdict(
     const cut = Math.abs(verdict.setDelta)
     return `Cutting ${cut} set${cut > 1 ? 's' : ''} from ${list} next ${dayName}, and the weights stay the same.`
   }
-  return 'Same sets next time. Add weight or a rep where you can.'
+  return missedLifts.length > 0
+    ? 'Same sets next time.'
+    : 'Same sets next time. Add weight or a rep where you can.'
 }
 
 /** `LOWER_BACK` as it reads mid-sentence. */

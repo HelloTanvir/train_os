@@ -1,9 +1,8 @@
 'use client'
 
+import { useId, type Ref } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { Button } from '@/components/ledger/button'
 import { TickFeedback } from '@/components/ledger/tick-feedback'
-import { SegmentedField } from '@/components/program/choice-controls'
 import {
   isOtherLift,
   previousSet,
@@ -22,7 +21,8 @@ export const REPS_LEFT = [0, 1, 2, 3, 4, 5] as const
  *
  * Only the next set can be typed into, because this is used standing up with one hand and a wet
  * thumb, and twenty rows of small fields left the right one to be found every time. The numbers to
- * attempt are already on screen, so the common case, doing what it says, is one tap on the button.
+ * attempt are already on screen, so the common case, doing what it says, is one tap: how many reps
+ * were left. That tap is what logs the set, so an effort nobody gave is never stored.
  */
 export function SetEntry({
   slot,
@@ -31,6 +31,7 @@ export function SetEntry({
   liftNames,
   unit,
   refusal,
+  logRef,
   onChange,
   onComplete,
   onUndo,
@@ -41,10 +42,12 @@ export function SetEntry({
   /** Every lift this slot can be done as, by id. */
   liftNames: ReadonlyMap<string, string>
   unit: Unit
-  /** Why the last tap on the button did not take. */
+  /** Why the last tap did not log the set. */
   refusal: string | undefined
+  /** The buttons that log a set, so the screen can keep them in view. */
+  logRef: Ref<HTMLDivElement>
   onChange: (index: number, patch: Partial<LoggedSet>) => void
-  onComplete: (index: number) => void
+  onComplete: (index: number, repsLeft: number) => void
   onUndo: (index: number) => void
 }) {
   const index = sets.findIndex((set) => !set.done)
@@ -55,10 +58,10 @@ export function SetEntry({
       <DoneSets {...{ slot, sets, liftNames, unit, onUndo }} />
       {current && (
         <NextSet
-          {...{ slot, sets, index, exerciseName, unit, refusal }}
+          {...{ slot, sets, index, exerciseName, unit, refusal, logRef }}
           set={current}
           onChange={(patch) => onChange(index, patch)}
-          onComplete={() => onComplete(index)}
+          onComplete={(repsLeft) => onComplete(index, repsLeft)}
         />
       )}
     </div>
@@ -123,6 +126,7 @@ function NextSet({
   exerciseName,
   unit,
   refusal,
+  logRef,
   onChange,
   onComplete,
 }: {
@@ -133,8 +137,9 @@ function NextSet({
   exerciseName: string
   unit: Unit
   refusal: string | undefined
+  logRef: Ref<HTMLDivElement>
   onChange: (patch: Partial<LoggedSet>) => void
-  onComplete: () => void
+  onComplete: (repsLeft: number) => void
 }) {
   const last = previousSet(slot, sets, index)
   // What to attempt today, not always what was done last time, so following it is one tap.
@@ -188,26 +193,70 @@ function NextSet({
         </p>
       )}
 
-      <div className="mt-3">
-        <SegmentedField
-          legend="How many more reps could you have done?"
-          name={`reps-left-${set.clientId}`}
-          options={REPS_LEFT}
-          value={Number(set.rir === '' ? slot.targetRir : set.rir)}
-          onChange={(repsLeft) => onChange({ rir: String(repsLeft) })}
-          format={(repsLeft) => (repsLeft === 5 ? '5+' : String(repsLeft))}
-        />
-      </div>
-
       {refusal ? (
-        <p className="text-warn mb-2 text-[12px] leading-[1.4]" role="status">
+        <p className="text-warn mt-3 text-[12px] leading-[1.4]" role="status">
           {refusal}
         </p>
       ) : null}
 
-      <Button onClick={onComplete} className="min-h-14 text-[14px]">
-        Done, set {index + 1} of {sets.length}
-      </Button>
+      <LogSet
+        ref={logRef}
+        setNumber={index + 1}
+        setCount={sets.length}
+        answered={set.rir === '' ? undefined : Number(set.rir)}
+        onLog={onComplete}
+      />
+    </div>
+  )
+}
+
+/** The question that ends a set. Answering it logs the set. */
+function LogSet({
+  ref,
+  setNumber,
+  setCount,
+  answered,
+  onLog,
+}: {
+  ref: Ref<HTMLDivElement>
+  setNumber: number
+  setCount: number
+  /** What was answered before, on a set being changed. Never a guess. */
+  answered: number | undefined
+  onLog: (repsLeft: number) => void
+}) {
+  const questionId = useId()
+
+  return (
+    <div
+      ref={ref}
+      role="group"
+      aria-labelledby={questionId}
+      // The rest bar's height, which covers this much of the bottom of the screen.
+      className="mt-4 scroll-mb-18"
+    >
+      <p id={questionId} className="mb-2 text-[13.5px] leading-[1.4] font-semibold">
+        Set {setNumber} of {setCount} done? Tap how many more reps you could have done.
+      </p>
+      <div className="grid grid-cols-6 gap-1.5">
+        {REPS_LEFT.map((repsLeft) => {
+          const isAnswer = answered !== undefined && Math.min(answered, 5) === repsLeft
+          const text = repsLeft === 5 ? '5+' : String(repsLeft)
+          return (
+            <button
+              key={repsLeft}
+              type="button"
+              aria-label={`Log set ${setNumber}, ${text} ${repsLeft === 1 ? 'rep' : 'reps'} left${isAnswer ? ', your last answer' : ''}`}
+              onClick={() => onLog(repsLeft)}
+              className={`bg-signal text-signal-ink min-h-14 rounded-lg font-mono text-xl font-bold ${
+                isAnswer ? 'outline-bone outline-2 outline-offset-2' : ''
+              }`}
+            >
+              {text}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
