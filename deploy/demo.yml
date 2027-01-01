@@ -1,0 +1,33 @@
+# What makes the demo a second installation rather than the same one. Supabase's file names its
+# containers and Ledger's fixes its image and ports, so without this the demo would take over the
+# real ones. deploy/ledger.sh gives it a project name of its own, which covers volumes and networks.
+services:
+  ledger:
+    # The address is compiled in, so the two can never share an image.
+    image: ledger-demo
+    environment:
+      GUEST_DEMO: 'true'
+    ports: !override
+      - 127.0.0.1:3200:3000
+
+  api-gw:
+    container_name: !reset null
+    ports: !override
+      - 127.0.0.1:8200:8000
+
+  db:
+    container_name: !reset null
+
+  auth:
+    container_name: !reset null
+
+  storage:
+    container_name: !reset null
+
+  realtime:
+    container_name: !reset null
+    networks:
+      default:
+        # The gateway finds it by this name, which used to be the container's.
+        aliases:
+          - realtime-dev.supabase-realtime

@@ -1001,6 +1001,34 @@ between workouts, and it would double the numbers on a small screen.
 Accepted for now: a workout finished with no signal is missing until it has been sent, as it is from
 "Last time".
 
+### 2027-01-01 — A workout can be shortened for the day
+
+Somebody with 30 minutes had to guess what to skip. "Short on time?" in the workout now asks how long
+there is, and `shortenDay` fits what is left of it into that.
+
+**Sets go before lifts.** Dropping whole lifts, as `trimToTimeBudget` does, was tried first on 26
+generated workouts. At 30 minutes it left one lift on every day with two main ones, because a main
+lift with its rests and the warm-up takes 20. Cutting to two sets each kept three or four.
+
+- Evidence: a review found younger people keep strength and size for months on as little as one set per
+  exercise, if the weight stays up; older people may need two or three
+  ([Spiering 2021](https://pubmed.ncbi.nlm.nih.gov/33629972/)).
+- Product choices: two sets as the floor, the three times on offer, and the order of cuts.
+- Shorter rests were rejected. They make the same weight harder, so it stops comparing with last week.
+
+**Nothing is sent and there is no migration.** The draft on the phone already held sets added to a lift.
+A shortened one holds a negative number, and a set left out is simply one not logged. Progression
+already asks for the whole prescription before it adds weight, so a short day cannot earn an increase.
+
+**A workout with planned sets left out never adds sets.** Answering "Easy" after half a workout used to
+add sets to every muscle of the day, trained or not. Sets are now cut only from the muscles trained, and
+added only after a whole workout. This covers every unfinished workout, shortened or not, and
+`learnCarriedSets` already ignored "easy" from one.
+
+Accepted for now: a second device shows the whole workout, as it does with a swap. The block review
+counts the sets left out as not done, without saying why. "Too much" after a short day still counts
+against a muscle that was left out when the next block is built.
+
 ### 2027-01-01 — Training days say when, not which
 
 The user picked how many days a week and never which ones, so Today could not tell a rest day from a
@@ -1021,3 +1049,22 @@ Wednesday would drop the same muscles each time, and carrying on costs nothing t
   advice about recovery and not a rule.
 
 Accepted for now: moving the days in the middle of a gap can count a new day that had already gone by.
+
+### 2027-01-01 — A guest demo is a second installation
+
+A demo needs a way in without an account. It runs as its own copy, with its own database, and
+`GUEST_DEMO` turns its sign-in page into one button. A guest button on a real installation was
+rejected: guests would sit in the same database and backups as real training.
+
+Each visitor gets an account of their own, deleted after a day when the next guest arrives. One
+shared account was rejected, because a visitor would find whatever the last one changed, and only one
+workout can be open at a time. Supabase's anonymous sign-in was rejected too: it has no email, which
+every account here needs, and it is refused while sign-ups are closed.
+
+The sample training is made by replaying nine weeks through the code real workouts use, rather than
+loading a saved file. It cannot show something Ledger would not do, and it cannot fall behind the
+schema. `finishWorkout` was split from its server action so that both call it. The lifter's strength
+is invented (`src/lib/demo/lifter.ts`) and is not evidence about training.
+
+Accepted for now: nothing limits how many guests can be made, so the demo is for one machine until
+that exists. Guests cannot see the admin panel.

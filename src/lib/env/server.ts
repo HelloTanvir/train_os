@@ -12,6 +12,8 @@ const serverEnvSchema = z.object({
   /** Notifications on a locked phone. Without both, they are not offered. */
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
+  /** Lets anyone in as a guest. Only for an installation that holds nobody's real training. */
+  GUEST_DEMO: z.enum(['true', 'false']).optional(),
 })
 
 let cached: z.infer<typeof serverEnvSchema> | undefined

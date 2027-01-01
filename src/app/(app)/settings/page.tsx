@@ -13,6 +13,7 @@ import { AllowLift } from '@/components/library/avoid-lift'
 import { requireUser } from '@/lib/auth/guards'
 import { getGymWeights } from '@/lib/db/gym'
 import { getImportSummary } from '@/lib/db/history'
+import { isGuestEmail } from '@/lib/demo/guest-email'
 import { getAvoidedLifts } from '@/lib/db/lift-preferences'
 import { countWorkouts } from '@/lib/db/past-workouts'
 import { getRememberedLifts } from '@/lib/db/programs'
@@ -22,6 +23,7 @@ export const metadata: Metadata = { title: 'Settings · Ledger' }
 
 export default async function SettingsPage() {
   const user = await requireUser()
+  const isGuest = isGuestEmail(user.email)
   const publicKey = restPushKey()
   const [imported, painfulLifts, avoidedLifts, workouts, gym] = await Promise.all([
     getImportSummary(user.id),
@@ -33,7 +35,11 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <AppHeader eyebrow={user.email} title="Settings" action={<AccountSheet {...user} />} />
+      <AppHeader
+        eyebrow={isGuest ? 'Demo account' : user.email}
+        title="Settings"
+        action={<AccountSheet {...user} />}
+      />
 
       <Card className="mt-4">
         <CardLabel>Units</CardLabel>
@@ -86,10 +92,13 @@ export default async function SettingsPage() {
         </Card>
       )}
 
-      <Card className="mt-4">
-        <CardLabel>Password</CardLabel>
-        <PasswordForm email={user.email} />
-      </Card>
+      {/* A guest never had a password to change. */}
+      {!isGuest && (
+        <Card className="mt-4">
+          <CardLabel>Password</CardLabel>
+          <PasswordForm email={user.email} />
+        </Card>
+      )}
 
       <Card className="mt-4">
         <CardLabel>Start over</CardLabel>

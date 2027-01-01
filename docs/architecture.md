@@ -15,6 +15,7 @@ src/
     insights/     trend detection
     history/      reading and writing Hevy's file, matching its lifts to ours
     demonstrations/  the moving drawings of the hand-written exercises
+    demo/         guest accounts and their sample training
     db/           Prisma client and queries
     auth/         Supabase clients, session helpers, role guards
     validation/   Zod schemas shared by client and server

@@ -143,6 +143,7 @@ async function openSession(
       }),
     complete: (index: number) => hook.completeSet(slotId, index, 2),
     addSet: () => act(async () => hook.addSet(slotId)),
+    resize: (sets: number) => act(async () => hook.resize(new Map([[slotId, sets]]))),
     swap: (to: string) => act(async () => hook.swapLift(slotId, to)),
     /** The lift on the card, and the weight one tap on a row would log. */
     lift: () => slotToday(slots[0]!, hook.log[0]).exerciseId,
@@ -388,6 +389,62 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
           select: { exerciseId: true, programSlotId: true },
         }),
       ).toEqual([{ exerciseId, programSlotId: null }])
+    })
+  })
+
+  describe('shortened for the day', () => {
+    it('keeps fewer sets through a reload and a refresh, with no signal, and brings them back', async () => {
+      network = 'offline'
+      await screen.tick(0, 100)
+      await screen.resize(2)
+      expect(screen.ticked()).toEqual([100, null])
+      await reload()
+      expect(screen.ticked()).toEqual([100, null])
+
+      network = 'online'
+      await until(async () => expect(await screen.drain()).toBe(true))
+      await screen.refresh()
+      expect(screen.ticked()).toEqual([100, null])
+
+      await screen.resize(3)
+      expect(screen.ticked()).toEqual([100, null, null])
+      await reload()
+      expect(screen.ticked()).toEqual([100, null, null])
+    })
+
+    it('leaves a lift out, and still shows a set another device logs for it', async () => {
+      await screen.resize(0)
+      await reload()
+      expect(screen.ticked()).toEqual([])
+
+      await recordSets(userId, sessionId, [
+        {
+          clientId: crypto.randomUUID(),
+          exerciseId,
+          programSlotId: slotId,
+          setNumber: 1,
+          weight: 90,
+          reps: 5,
+          rir: 2,
+          isWarmup: false,
+          completedAt: new Date(),
+        },
+      ])
+      await screen.refresh()
+      await until(() => expect(screen.ticked()).toEqual([90]))
+    })
+
+    it('never takes away a set already done, and can grow by one again', async () => {
+      await screen.tick(0, 100)
+      await screen.tick(1, 100)
+      await screen.resize(1)
+      expect(screen.ticked()).toEqual([100, 100])
+      await screen.addSet()
+      // Otherwise a set can reach the server after the page was read and leave the queue before it
+      // is restored, and be in neither.
+      await saved(screen)
+      await reload()
+      expect(screen.ticked()).toEqual([100, 100, null])
     })
   })
 

@@ -23,7 +23,7 @@ import {
 } from '@/lib/program/progression'
 import { startingLoadFromHistory } from '@/lib/program/starting-load'
 import { warmupRamps, type WarmupRamp } from '@/lib/program/warmup'
-import type { JointLoads, MovementPattern, SlotRole, Unit } from '@/lib/validation/domain'
+import type { JointLoads, MovementPattern, Muscle, SlotRole, Unit } from '@/lib/validation/domain'
 import { exerciseGuideContentSchema, type ExerciseGuideContent } from '@/lib/validation/guide'
 import {
   EXTRA_LIFT_REST_SECONDS,
@@ -58,6 +58,10 @@ export interface LiftView extends LiftInput {
 }
 
 export interface SessionSlotView extends SlotInput, LiftView {
+  role: SlotRole
+  /** What the planned lift trains. A lift standing in for it trains the same. */
+  muscle: Muscle
+  isUnilateral: boolean
   restSeconds: number
   supersetGroup: string | null
   alternatives: LiftView[]
@@ -309,6 +313,9 @@ export async function getSessionSlots(
     liftView(index, slot.exercise.id).map((planned) => ({
       ...planned,
       slotId: slot.id,
+      role: slot.role,
+      muscle: slot.exercise.primaryMuscle,
+      isUnilateral: slot.exercise.isUnilateral,
       targetSets: slot.effectiveSets,
       repRangeLow: slot.repRangeLow,
       repRangeHigh: slot.repRangeHigh,

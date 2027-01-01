@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { provisionUser } from '@/lib/db/users'
+import { createGuest, deleteExpiredGuests, isGuestDemo } from '@/lib/demo/guest'
 import { clientEnv } from '@/lib/env/client'
 import { serverEnv } from '@/lib/env/server'
 import {
@@ -48,6 +49,24 @@ export async function signInAction(
   if (user.status === 'BLOCKED') {
     await supabase.auth.signOut()
     redirect(BLOCKED_PATH)
+  }
+
+  redirect(AFTER_SIGN_IN)
+}
+
+/** One tap into a demo. The sign-in page only offers it where GUEST_DEMO is on. */
+export async function signInAsGuestAction(): Promise<AuthFormState> {
+  if (!isGuestDemo()) return { error: 'There is no demo here.' }
+
+  try {
+    await deleteExpiredGuests()
+    const guest = await createGuest()
+    const supabase = await createSupabaseWriterClient()
+    const { error } = await supabase.auth.signInWithPassword(guest)
+    if (error) throw error
+  } catch (error) {
+    console.error('Could not set up a guest', error)
+    return { error: 'The demo did not open. Try again in a moment.' }
   }
 
   redirect(AFTER_SIGN_IN)

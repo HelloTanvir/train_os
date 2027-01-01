@@ -14,6 +14,7 @@ import { humanise } from '@/lib/format'
 import {
   autoregulate,
   describeVerdict,
+  workDone,
   type LiftSwapSummary,
   type SessionFeedbackScores,
 } from '@/lib/program/autoregulation'
@@ -23,12 +24,11 @@ import { forgetPage, isKept } from '@/lib/offline/copies'
 import { hasUnstoredEntries } from '@/lib/session/queue'
 import { sendFinish, type FinishOutcome } from '@/lib/session/send'
 import { keepWaiting } from '@/lib/session/waiting'
-import type { LiftView } from '@/lib/session/session-slots'
+import type { LiftView, SessionSlotView } from '@/lib/session/session-slots'
 import { cn } from '@/lib/utils'
 import {
   JOINT_ANSWERS,
   JOINT_LOAD_FIELD,
-  type BudgetedMuscle,
   type Experience,
   type JointAnswer,
 } from '@/lib/validation/domain'
@@ -37,9 +37,9 @@ type SessionLift = Pick<LiftView, 'exerciseId' | 'name' | 'joints'>
 
 /** One slot as the session left it. */
 interface FinishedSlot {
-  planned: SessionLift
+  planned: SessionLift & Pick<SessionSlotView, 'muscle' | 'targetSets'>
   alternatives: readonly SessionLift[]
-  /** The lifts its ticked sets were done as. */
+  /** The lift each ticked set was done as. */
   performedIds: readonly string[]
 }
 
@@ -83,7 +83,6 @@ export function FinishSheet({
   userId,
   dayName,
   summary,
-  muscles,
   slots,
   extraLifts,
   missedLifts,
@@ -99,7 +98,6 @@ export function FinishSheet({
   dayName: string
   /** How much was done, so leaving sets out is a choice and not a surprise. */
   summary: string
-  muscles: BudgetedMuscle[]
   slots: readonly FinishedSlot[]
   /** Lifts done on top of the plan. */
   extraLifts: readonly SessionLift[]
@@ -137,7 +135,14 @@ export function FinishSheet({
   const painfulJoint = hurts && where && where !== 'UNSURE' ? where : null
   const painfulExerciseIds = hurts ? (hurtIds ?? []) : []
   const feedback = { ...(answers as SessionFeedbackScores), painfulJoint, painfulExerciseIds }
-  const verdict = complete ? autoregulate(feedback) : null
+  const { isComplete, muscles } = workDone(
+    slots.map(({ planned, performedIds }) => ({
+      muscle: planned.muscle,
+      askedSets: planned.targetSets,
+      doneSets: performedIds.length,
+    })),
+  )
+  const verdict = complete ? autoregulate(feedback, isComplete) : null
   const plan = jointPainPlans?.[painfulJoint ?? 'UNSURE']
   const swaps = plan
     ? swapsFor(
