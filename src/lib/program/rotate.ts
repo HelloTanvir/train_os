@@ -1,7 +1,7 @@
 import type { CatalogueExercise } from './catalogue'
+import type { Constraints } from './constraints'
 import { trimToTimeBudget, type ComposedDay, type TrimmedSlot } from './compose'
 import { newSelectionState, selectForPattern, type SelectionOptions } from './select'
-import { pairSupersets } from './supersets'
 
 /**
  * Keeps the anchors, replaces everything else.
@@ -24,7 +24,7 @@ export function swapAccessories(
   days: readonly ComposedDay[],
   catalogue: readonly CatalogueExercise[],
   options: SelectionOptions,
-  sessionMinutes: number,
+  limits: Pick<Constraints, 'sessionMinutes' | 'supersets'>,
 ): { days: ComposedDay[]; trimmed: TrimmedSlot[] } {
   const state = newSelectionState()
 
@@ -61,9 +61,7 @@ export function swapAccessories(
     }),
   }))
 
-  for (const day of rotated) pairSupersets(day.slots)
-
-  const trimmed = trimToTimeBudget(rotated, sessionMinutes)
+  const trimmed = trimToTimeBudget(rotated, limits)
   return { days: rotated, trimmed }
 }
 

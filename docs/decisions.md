@@ -1050,6 +1050,29 @@ Wednesday would drop the same muscles each time, and carrying on costs nothing t
 
 Accepted for now: moving the days in the middle of a gap can count a new day that had already gone by.
 
+### 2027-01-01 — Supersets have a name and a switch
+
+Ledger has always joined smaller lifts that do not tire each other, but the screens said "paired". The
+person this was built for asked why the app had no supersets. Today, the plan and the workout now say
+"superset", and the plan form can turn them off.
+
+**What they are for is time.** A review of 19 studies found similar strength and size in about 37% less
+time, with a higher sense of effort; only three of the studies measured long-term results
+([2025 review](https://pmc.ncbi.nlm.nih.gov/articles/PMC12011898/)). So the form says what turning them
+off costs. On plans from the real library for experienced lifters, averaged over 2 to 6 days a week, it
+is two lifts a week at 60 minutes (24.2 to 22.2), 1.6 at 45, and none at 90.
+
+**`pairSupersets` takes the choice as a required argument.** It runs after a plan is built, after the
+smaller lifts rotate, after a lift is taken out and after a pain swap. An optional argument would let
+any of those quietly bring supersets back.
+
+**"One at a time today"** is for a gym where two stations cannot be held. It changes the order and the
+rests and nothing that is logged, so it stays in the phone's draft like a shortened day. A second device
+shows the superset.
+
+Rejected: combined sets, two lifts in a row for the same muscle. The same review found clearly less work
+gets done that way.
+
 ### 2027-01-01 — A guest demo is a second installation
 
 A demo needs a way in without an account. It runs as its own copy, with its own database, and

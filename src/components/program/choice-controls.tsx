@@ -23,6 +23,7 @@ export function SegmentedField<T extends string | number>({
   value,
   onChange,
   format = String,
+  hint,
 }: {
   legend: string
   name: string
@@ -30,6 +31,7 @@ export function SegmentedField<T extends string | number>({
   value: T
   onChange: (value: T) => void
   format?: (value: T) => string
+  hint?: React.ReactNode
 }) {
   return (
     <fieldset className="mb-3.5">
@@ -51,6 +53,7 @@ export function SegmentedField<T extends string | number>({
           </label>
         ))}
       </div>
+      {hint && <p className="text-dim mt-1.5 text-[11.5px] leading-[1.5]">{hint}</p>}
     </fieldset>
   )
 }

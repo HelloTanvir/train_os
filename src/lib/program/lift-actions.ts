@@ -54,6 +54,7 @@ async function dropFromPlan(
     lift.id,
     catalogue.filter(({ id }) => !unwanted.has(id)),
     new Set(program.constraints.availableEquipment),
+    program.constraints.supersets,
     program.constraints.experience,
   )
   if (!replacement && !removed) {

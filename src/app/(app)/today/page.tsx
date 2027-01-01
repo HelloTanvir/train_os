@@ -154,7 +154,7 @@ export default async function TodayPage() {
           </ul>
           {today.slots.some((slot) => slot.supersetGroup) && (
             <p className="text-ok mt-2 text-[11.5px] leading-[1.5]">
-              Lifts joined by a green line are a pair. Take turns, one set of each.
+              Lifts joined by a green line are a superset. Do one set of each in turn, then rest.
             </p>
           )}
         </Card>

@@ -70,6 +70,7 @@ export async function generateProgramAction(
     availableEquipment: formData.getAll('availableEquipment'),
     priorityMuscles: formData.getAll('priorityMuscles'),
     experience: formData.get('experience'),
+    supersets: formData.get('supersets') !== 'off',
     excludedExerciseIds: formData.getAll('excludedExerciseIds'),
   })
 
@@ -157,7 +158,7 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
       painfulIds: new Set(painfulIds),
       experience: program.constraints.experience,
     },
-    program.constraints.sessionMinutes,
+    program.constraints,
   )
 
   const rotated = countRotated(before, after)

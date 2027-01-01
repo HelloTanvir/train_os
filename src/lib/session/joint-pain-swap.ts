@@ -109,7 +109,7 @@ export async function swapPainfulLifts(
       for (const slot of slots) {
         slot.exercise = swaps.find(({ from }) => from.id === slot.exercise.id)?.to ?? slot.exercise
       }
-      pairSupersets(slots)
+      pairSupersets(slots, program.constraints.supersets)
     }
     return { key: day.name, name: day.name, dayIndex: day.dayIndex, slots }
   })

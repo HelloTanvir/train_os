@@ -10,7 +10,10 @@ const week = () => composeWeek(SPLIT_BY_DAYS[4].days, fullCatalogue(), selection
 describe('swapAccessories', () => {
   it('leaves every anchor exactly where it was', () => {
     const before = week()
-    const after = swapAccessories(before, fullCatalogue(), selectionOptions(), 90).days
+    const after = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      sessionMinutes: 90,
+      supersets: true,
+    }).days
 
     before.forEach((day, dayIndex) => {
       day.slots.forEach((slot, slotIndex) => {
@@ -22,7 +25,10 @@ describe('swapAccessories', () => {
 
   it('changes most of the accessories', () => {
     const before = week()
-    const after = swapAccessories(before, fullCatalogue(), selectionOptions(), 90).days
+    const after = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      sessionMinutes: 90,
+      supersets: true,
+    }).days
     const accessories = before.flatMap((day) => day.slots.filter((s) => s.role !== 'ANCHOR')).length
 
     expect(countRotated(before, after)).toBeGreaterThan(accessories / 2)
@@ -30,13 +36,19 @@ describe('swapAccessories', () => {
 
   it('keeps the slot count identical — rotation is not a cut', () => {
     const before = week()
-    const after = swapAccessories(before, fullCatalogue(), selectionOptions(), 90).days
+    const after = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      sessionMinutes: 90,
+      supersets: true,
+    }).days
     expect(after.map((day) => day.slots.length)).toEqual(before.map((day) => day.slots.length))
   })
 
   it('keeps every slot on the pattern it was built for', () => {
     const before = week()
-    const after = swapAccessories(before, fullCatalogue(), selectionOptions(), 90).days
+    const after = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      sessionMinutes: 90,
+      supersets: true,
+    }).days
 
     before.forEach((day, dayIndex) => {
       day.slots.forEach((slot, slotIndex) => {
@@ -54,13 +66,16 @@ describe('swapAccessories', () => {
       before,
       fullCatalogue(),
       selectionOptions({ equipment: ['MACHINE'] }),
-      90,
+      { sessionMinutes: 90, supersets: true },
     ).days
     expect(after.every((day) => day.slots.every((slot) => slot.exercise.id))).toBe(true)
   })
 
   it('repairs the superset pairing around the new selection', () => {
-    const after = swapAccessories(week(), fullCatalogue(), selectionOptions(), 90).days
+    const after = swapAccessories(week(), fullCatalogue(), selectionOptions(), {
+      sessionMinutes: 90,
+      supersets: true,
+    }).days
 
     for (const day of after) {
       const groups = new Map<string, number>()
@@ -73,6 +88,14 @@ describe('swapAccessories', () => {
   })
 })
 
+it('does not bring supersets back for somebody who turned them off', () => {
+  const { days } = swapAccessories(week(), fullCatalogue(), selectionOptions(), {
+    sessionMinutes: 90,
+    supersets: false,
+  })
+  expect(days.flatMap((day) => day.slots).some((slot) => slot.supersetGroup)).toBe(false)
+})
+
 describe('swapAccessories and the clock', () => {
   /**
    * A unilateral replacement costs close to double the time of the bilateral lift it
@@ -81,7 +104,10 @@ describe('swapAccessories and the clock', () => {
    */
   it.each([45, 60, 90] as const)('keeps every session inside %i minutes', (minutes) => {
     const before = composeWeek(SPLIT_BY_DAYS[6].days, fullCatalogue(), selectionOptions()).days
-    const { days } = swapAccessories(before, fullCatalogue(), selectionOptions(), minutes)
+    const { days } = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      sessionMinutes: minutes,
+      supersets: true,
+    })
 
     for (const day of days) {
       expect(estimateSessionMinutes(day.slots)).toBeLessThanOrEqual(minutes)
@@ -90,7 +116,10 @@ describe('swapAccessories and the clock', () => {
 
   it('reports what the clock took, so the caller can say so', () => {
     const before = composeWeek(SPLIT_BY_DAYS[6].days, fullCatalogue(), selectionOptions()).days
-    const { trimmed } = swapAccessories(before, fullCatalogue(), selectionOptions(), 45)
+    const { trimmed } = swapAccessories(before, fullCatalogue(), selectionOptions(), {
+      sessionMinutes: 45,
+      supersets: true,
+    })
 
     expect(trimmed.every((slot) => slot.role !== 'ANCHOR')).toBe(true)
   })

@@ -57,6 +57,7 @@ export function ConstraintsForm({
   )
   const [sessionMinutes, setSessionMinutes] = useState(initial.sessionMinutes)
   const [experience, setExperience] = useState(initial.experience)
+  const [supersets, setSupersets] = useState(initial.supersets)
   const [equipment, setEquipment] = useState<ProgrammableEquipment[]>([
     ...initial.availableEquipment,
   ])
@@ -69,6 +70,7 @@ export function ConstraintsForm({
     availableEquipment: equipment.length > 0 ? equipment : ['BODYWEIGHT'],
     priorityMuscles: priorities,
     experience,
+    supersets,
     excludedExerciseIds: initial.excludedExerciseIds,
   }
 
@@ -76,7 +78,17 @@ export function ConstraintsForm({
     () => generateProgram({ constraints, catalogue, budgets, previous: replacing?.block }),
     // The constraints object is rebuilt every render, so the primitives are the real deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [daysPerWeek, sessionMinutes, experience, equipment, priorities, catalogue, budgets, replacing],
+    [
+      daysPerWeek,
+      sessionMinutes,
+      experience,
+      supersets,
+      equipment,
+      priorities,
+      catalogue,
+      budgets,
+      replacing,
+    ],
   )
 
   const hasSomeDays = trainingDays.length > 0 && trainingDays.length < daysPerWeek
@@ -139,6 +151,15 @@ export function ConstraintsForm({
             value={experience}
             onChange={setExperience}
             format={(level) => EXPERIENCE_LABEL[level]}
+          />
+          <SegmentedField
+            legend="Supersets"
+            name="supersets"
+            options={['on', 'off']}
+            value={supersets ? 'on' : 'off'}
+            onChange={(choice) => setSupersets(choice === 'on')}
+            format={humanise}
+            hint="Two smaller lifts for different muscles, one set of each in turn. Without them, fewer lifts fit in the same time."
           />
           <PillField
             legend="Equipment you have"

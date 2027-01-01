@@ -73,6 +73,8 @@ export interface SlotLog {
   exerciseId?: string | undefined
   /** Sets asked for here on top of the plan, or below zero when today was shortened. */
   extraSets?: number | undefined
+  /** Today this is done by itself, although the plan has it in a superset. */
+  isSplit?: boolean | undefined
   sets: LoggedSet[]
 }
 
@@ -392,6 +394,7 @@ export function useSessionLog(
             return {
               slotId: slotLog.slotId,
               extraSets,
+              isSplit: slotLog.isSplit ?? saved?.isSplit,
               // A pick made before the draft was read is the newer one.
               exerciseId: slotLog.exerciseId ?? saved?.exerciseId,
               sets: buildSets({ ...slot, targetSets, logged }, drafted).map((set) =>
@@ -559,6 +562,23 @@ export function useSessionLog(
     [persistDraft],
   )
 
+  /**
+   * Does the lifts of a superset one at a time today, or joins them again. Nothing is sent: it
+   * changes the order and the rest, and not what is logged.
+   */
+  const splitSuperset = useCallback(
+    (slotIds: readonly string[], isSplit: boolean) => {
+      setLog((current) => {
+        const next = current.map((slotLog) =>
+          slotIds.includes(slotLog.slotId) ? { ...slotLog, isSplit } : slotLog,
+        )
+        persistDraft(next)
+        return next
+      })
+    },
+    [persistDraft],
+  )
+
   /** One more set than the plan asks for, today only. */
   const addSet = useCallback(
     (slotId: string) => {
@@ -641,6 +661,7 @@ export function useSessionLog(
     completeSet,
     undoSet,
     swapLift,
+    splitSuperset,
     addSet,
     resize,
     drain,

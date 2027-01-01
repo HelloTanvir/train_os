@@ -88,6 +88,7 @@ export function SessionScreen({
     completeSet,
     undoSet,
     swapLift,
+    splitSuperset,
     addSet,
     resize,
     drain,
@@ -162,7 +163,12 @@ export function SessionScreen({
 
   const today = slots.map((planned) => {
     const slotLog = log.find((entry) => entry.slotId === planned.slotId)
-    return { planned, slot: slotToday(planned, slotLog), sets: slotLog?.sets ?? [] }
+    const slot = slotToday(planned, slotLog)
+    return {
+      planned,
+      slot: slotLog?.isSplit ? { ...slot, supersetGroup: null } : slot,
+      sets: slotLog?.sets ?? [],
+    }
   })
   // A shortened workout leaves some lifts without a set to do.
   const shown = today.filter(({ sets }) => sets.length > 0)
@@ -274,8 +280,7 @@ export function SessionScreen({
           </p>
         )}
         <ShortDaySheet lifts={wholeWorkout} onPick={shorten} />
-        {shown.map(({ planned, slot, sets }, position) => {
-          const paired = slot.supersetGroup !== null
+        {shown.map(({ planned, slot, sets }) => {
           if (slot.slotId !== openId) {
             return (
               <LiftRow
@@ -288,9 +293,12 @@ export function SessionScreen({
 
           const swapped = slot.exerciseId !== planned.exerciseId
           const partner = shown.find(
-            (other, at) =>
-              paired && at !== position && other.slot.supersetGroup === slot.supersetGroup,
+            (other) =>
+              planned.supersetGroup !== null &&
+              other.planned !== planned &&
+              other.planned.supersetGroup === planned.supersetGroup,
           )
+          const isSplit = slot.supersetGroup === null
           const index = sets.findIndex((set) => !set.done)
 
           return (
@@ -310,7 +318,9 @@ export function SessionScreen({
               </p>
               {partner && (
                 <p className="text-ok mt-1 text-[11.5px] leading-[1.45]">
-                  Take turns with {partner.slot.name}.
+                  {isSplit
+                    ? `One at a time today, not as a superset with ${partner.slot.name}.`
+                    : `Superset with ${partner.slot.name}. One set of each in turn, then rest.`}
                 </p>
               )}
               {isExtraSlot(slot.slotId) && (
@@ -325,6 +335,19 @@ export function SessionScreen({
               <div className="my-3 flex flex-wrap gap-2 *:w-auto *:flex-auto">
                 <ExerciseSheet guide={slot.guide} />
                 <LiftHistory lift={slot} unit={unit} />
+                {partner && (
+                  <Button
+                    variant="quiet"
+                    size="chip"
+                    className="min-h-11 text-[12.5px]"
+                    onClick={() => {
+                      setOpenedId(slot.slotId)
+                      splitSuperset([slot.slotId, partner.slot.slotId], !isSplit)
+                    }}
+                  >
+                    {isSplit ? 'Back to superset' : 'One at a time today'}
+                  </Button>
+                )}
                 {!isExtraSlot(slot.slotId) && (
                   <SwapSheet
                     current={slot}
@@ -524,6 +547,7 @@ function LiftRow({
         {slot.name}
         <span className="text-dim block text-[11.5px] font-normal">
           {Math.min(slot.targetSets, sets.length)} × {slot.repRangeLow}-{slot.repRangeHigh}
+          {slot.supersetGroup ? ' · superset' : ''}
         </span>
       </span>
       <span

@@ -3,7 +3,7 @@ import { BUDGETED_MUSCLES, experienceSchema, type BudgetedMuscle } from '@/lib/v
 import { MAX_SETS_PER_SLOT, MIN_SETS_PER_SLOT, previousBlockOf } from './compose'
 import { SHORTFALL_TOLERANCE_SETS } from './ledger'
 import { REQUIRED_WEEKLY_PATTERNS } from './patterns'
-import type { Constraints } from './constraints'
+import { constraintsSchema, type Constraints } from './constraints'
 import { BLOCK_WEEKS, generateProgram } from './generate'
 import { canPair } from './supersets'
 import { estimateSessionMinutes, estimateSessionSeconds } from './time'
@@ -15,6 +15,7 @@ const BASE: Constraints = {
   availableEquipment: ['BARBELL', 'DUMBBELL', 'MACHINE', 'CABLE', 'BODYWEIGHT'],
   priorityMuscles: [],
   experience: 'INTERMEDIATE',
+  supersets: true,
   excludedExerciseIds: [],
 }
 
@@ -52,6 +53,23 @@ describe('generateProgram', () => {
         expect(estimateSessionMinutes(day.slots)).toBeLessThanOrEqual(sessionMinutes)
       }
     }
+  })
+
+  it.each(LENGTHS)('can do without supersets, and still fits %i minutes', (sessionMinutes) => {
+    for (const daysPerWeek of DAY_COUNTS) {
+      for (const experience of experienceSchema.options) {
+        const { days } = generate({ daysPerWeek, sessionMinutes, experience, supersets: false })
+        for (const day of days) {
+          expect(day.slots.every((slot) => slot.supersetGroup === null)).toBe(true)
+          expect(estimateSessionMinutes(day.slots)).toBeLessThanOrEqual(sessionMinutes)
+        }
+      }
+    }
+  })
+
+  it('reads a plan from before supersets were a choice as having them', () => {
+    const older = { ...BASE, supersets: undefined }
+    expect(constraintsSchema.parse(older).supersets).toBe(true)
   })
 
   it('never puts an isolation lift in front of a compound', () => {

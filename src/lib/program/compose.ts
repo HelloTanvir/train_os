@@ -1,6 +1,7 @@
 import type { BudgetedMuscle, Experience, MovementPattern, SlotRole } from '@/lib/validation/domain'
 import type { Carried } from './carry'
 import type { CatalogueExercise } from './catalogue'
+import type { Constraints } from './constraints'
 import { EXPERIENCE_RULES, isTooHard } from './experience'
 import { PATTERN_MUSCLES, ROLE_PRESCRIPTION } from './patterns'
 import { fitsAnchorReps } from './rep-range'
@@ -369,13 +370,16 @@ export interface TrimmedSlot {
  * removing a slot can free its partner to pair with something else — and a pair that fits
  * is a slot that does not have to be cut.
  */
-export function trimToTimeBudget(days: ComposedDay[], sessionMinutes: number): TrimmedSlot[] {
+export function trimToTimeBudget(
+  days: ComposedDay[],
+  { sessionMinutes, supersets }: Pick<Constraints, 'sessionMinutes' | 'supersets'>,
+): TrimmedSlot[] {
   const budgetSeconds = sessionMinutes * 60
   const trimmed: TrimmedSlot[] = []
 
   for (const day of days) {
     for (;;) {
-      pairSupersets(day.slots)
+      pairSupersets(day.slots, supersets)
       if (estimateSessionSeconds(day.slots) <= budgetSeconds) break
 
       const reversed = [...day.slots].reverse()

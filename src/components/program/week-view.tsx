@@ -77,7 +77,7 @@ export function WeekView({
                     <div className="text-dim mt-0.5 text-[11px]">
                       {slot.role === 'ANCHOR' ? 'Main lift · ' : ''}
                       {humanise(slot.exercise.primaryMuscle)}
-                      {slot.supersetGroup ? ' · paired' : ''}
+                      {slot.supersetGroup ? ' · superset' : ''}
                     </div>
                   </div>
                   <div className="text-dim font-mono text-[10.5px]">
