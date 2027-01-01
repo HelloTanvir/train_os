@@ -85,6 +85,7 @@ export function FinishSheet({
   summary,
   slots,
   extraLifts,
+  missedLifts,
   jointPainPlans,
   weekIndex,
   totalWeeks,
@@ -100,6 +101,8 @@ export function FinishSheet({
   slots: readonly FinishedSlot[]
   /** Lifts done on top of the plan. */
   extraLifts: readonly SessionLift[]
+  /** Names of the lifts with a set under the rep range. */
+  missedLifts: readonly string[]
   /** What pain in each joint would do to them. Null when the block has no later session. */
   jointPainPlans: Record<JointAnswer, JointPainPlan<LiftSwapSummary>> | null
   weekIndex: number
@@ -287,10 +290,17 @@ export function FinishSheet({
                   swaps,
                   painfulJoint,
                   painfulExerciseIds.length > 0,
+                  missedLifts,
                 )}
               </p>
+              {missedLifts.length > 0 && (
+                <p className="mt-1.5 text-[12.5px] leading-[1.55]">
+                  Reps came in under the range on {missedLifts.join(', ')}.
+                  {nextWeek && !nextWeek.isDeload && ' The next weight takes that into account.'}
+                </p>
+              )}
               <p className="text-dim mt-1.5 text-[11px] leading-[1.5]">
-                Based on: {verdict.reasons.join(', ') || 'a clean session'}.
+                Based on: {verdict.reasons.join(', ') || 'your answers, which ask for no change'}.
                 {nextWeek
                   ? ` In week ${weekIndex + 1}, ${effortText(nextWeek).toLowerCase()}.`
                   : ' That is the last session of the block — the next one brings in some new lifts.'}

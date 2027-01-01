@@ -204,6 +204,12 @@ describe('describeVerdict', () => {
       'Add weight or a rep',
     )
   })
+
+  it('does not ask for more weight after a set under the rep range', () => {
+    expect(describeVerdict(feedback(), ['CHEST'], 'Push A', [], null, false, ['Bench Press'])).toBe(
+      'Same sets next time.',
+    )
+  })
 })
 
 describe('a workout with planned sets left out', () => {

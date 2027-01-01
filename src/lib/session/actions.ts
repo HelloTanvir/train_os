@@ -241,7 +241,7 @@ export async function finishSessionAction(
       : muscles.map((muscle) => ({
           muscle,
           setDelta: verdict.setDelta,
-          reason: verdict.reasons.join(', ') || 'a clean session',
+          reason: verdict.reasons.join(', '),
         }))
 
   // One transaction: the session, its feedback and what the feedback means for next week are

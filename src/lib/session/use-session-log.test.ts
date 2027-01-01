@@ -129,18 +129,18 @@ async function openSession(
     ticked: () => hook.log[0]?.sets.map((set) => (set.done ? Number(set.weight) : null)),
     typed: () => hook.log[0]?.sets.map((set) => set.weight),
     syncState: () => hook.syncState,
-    tick: async (index: number, weight: number, rir = '2') => {
-      await act(async () => hook.update(slotId, index, { weight: String(weight), reps: '5', rir }))
+    tick: async (index: number, weight: number, repsLeft = 2) => {
+      await act(async () => hook.update(slotId, index, { weight: String(weight), reps: '5' }))
       await act(async () => {
-        expect(hook.completeSet(slotId, index)).toEqual({ ok: true })
+        expect(hook.completeSet(slotId, index, repsLeft)).toEqual({ ok: true })
       })
     },
-    /** One tap on the tick, with nothing typed. */
+    /** One tap on how many reps were left, with nothing typed. */
     tap: (index: number) =>
       act(async () => {
-        expect(hook.completeSet(slotId, index)).toEqual({ ok: true })
+        expect(hook.completeSet(slotId, index, 2)).toEqual({ ok: true })
       }),
-    complete: (index: number) => hook.completeSet(slotId, index),
+    complete: (index: number) => hook.completeSet(slotId, index, 2),
     addSet: () => act(async () => hook.addSet(slotId)),
     resize: (sets: number) => act(async () => hook.resize(new Map([[slotId, sets]]))),
     swap: (to: string) => act(async () => hook.swapLift(slotId, to)),
@@ -316,10 +316,15 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
     await deleteTestUsers()
   })
 
-  it('logs this week’s effort target when the RIR field is left empty', async () => {
-    await screen.tick(0, 100, '')
+  it('stores the reps left that were tapped, and the new answer when a set is changed', async () => {
+    await screen.tick(0, 100, 0)
     await saved(screen)
-    expect((await serverSets()).map((set) => set.rir)).toEqual([3])
+    expect((await serverSets()).map((set) => set.rir)).toEqual([0])
+
+    await screen.undo(0)
+    await screen.tap(0)
+    await saved(screen)
+    expect((await serverSets()).map((set) => set.rir)).toEqual([2])
   })
 
   it('repeats the last set’s weight for a set that last session did not have', async () => {
@@ -542,7 +547,7 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
     it('sizes the next set from the first, offline too', async () => {
       network = 'offline'
       // Five reps with ten left is far too light for 5-8: 60 x 1.5 is a max of 90.
-      await screen.tick(0, 60, '10')
+      await screen.tick(0, 60, 10)
       await stuck(screen)
       await screen.tap(1)
 
@@ -574,7 +579,7 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
       await screen.reps(0, '5')
       await screen.tap(0)
       await saved(screen)
-      await screen.tick(1, 60, '10')
+      await screen.tick(1, 60, 10)
       await saved(screen)
       await screen.tap(2)
       await saved(screen)
