@@ -165,7 +165,13 @@ export type ExerciseSource = z.infer<typeof exerciseSourceSchema>
 export const mediaKindSchema = z.enum(['LOOP', 'VIDEO', 'IMAGE'])
 export type MediaKind = z.infer<typeof mediaKindSchema>
 
-export const splitSchema = z.enum(['FULL_BODY_3', 'UPPER_LOWER_4', 'UPPER_LOWER_PPL_5', 'PPL_6'])
+export const splitSchema = z.enum([
+  'FULL_BODY_2',
+  'FULL_BODY_3',
+  'UPPER_LOWER_4',
+  'UPPER_LOWER_PPL_5',
+  'PPL_6',
+])
 export type Split = z.infer<typeof splitSchema>
 
 export const programStatusSchema = z.enum(['ACTIVE', 'ARCHIVED', 'COMPLETED'])

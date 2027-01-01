@@ -181,7 +181,7 @@ describe('building a block on what was carried', () => {
   })
 
   it.each(
-    ([3, 4, 5, 6] as const).flatMap((daysPerWeek) =>
+    ([2, 3, 4, 5, 6] as const).flatMap((daysPerWeek) =>
       ([45, 60, 90] as const).flatMap((sessionMinutes) =>
         [4, -4].map((sets) => ({ daysPerWeek, sessionMinutes, sets })),
       ),

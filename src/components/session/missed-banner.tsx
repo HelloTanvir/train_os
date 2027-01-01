@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ledger/button'
 import { restartWeekAction, skipDayAction } from '@/lib/session/actions'
 import { useWaiting } from '@/lib/session/use-waiting'
-import type { MissedSessionAdvice } from '@/lib/program/missed'
+import { adviseOnMissedSessions } from '@/lib/program/missed'
+import { useMissedCount } from '@/lib/program/use-training-days'
 
 /**
  * The missed-session policy, on the Today screen.
@@ -19,12 +20,17 @@ import type { MissedSessionAdvice } from '@/lib/program/missed'
  * already in the workout below, so a new plan is offered and not required.
  */
 export function MissedBanner({
-  advice,
+  gap,
+  trainingDays,
+  trainingSince,
   programDayId,
   weekIndex,
   userId,
 }: {
-  advice: MissedSessionAdvice
+  gap: Parameters<typeof adviseOnMissedSessions>[0]
+  /** With days chosen, those are counted instead of the rate in `gap`. */
+  trainingDays: readonly number[]
+  trainingSince?: string | undefined
   programDayId: string
   weekIndex: number
   userId: string
@@ -33,6 +39,8 @@ export function MissedBanner({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const waiting = useWaiting(userId)
+  const consecutiveMissed = useMissedCount(trainingDays, trainingSince, gap.consecutiveMissed)
+  const advice = adviseOnMissedSessions({ ...gap, consecutiveMissed })
 
   // With a workout waiting on this phone, the advice was given before it.
   if (advice.kind === 'NONE' || waiting?.length) return null
