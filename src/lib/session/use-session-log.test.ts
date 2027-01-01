@@ -438,6 +438,9 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
       await screen.resize(1)
       expect(screen.ticked()).toEqual([100, 100])
       await screen.addSet()
+      // Otherwise a set can reach the server after the page was read and leave the queue before it
+      // is restored, and be in neither.
+      await saved(screen)
       await reload()
       expect(screen.ticked()).toEqual([100, 100, null])
     })
