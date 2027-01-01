@@ -21,7 +21,7 @@ const BASE: Constraints = {
 const generate = (overrides: Partial<Constraints> = {}, catalogue = fullCatalogue()) =>
   generateProgram({ constraints: { ...BASE, ...overrides }, catalogue })
 
-const DAY_COUNTS = [3, 4, 5, 6] as const
+const DAY_COUNTS = [2, 3, 4, 5, 6] as const
 const LENGTHS = [45, 60, 90] as const
 
 describe('generateProgram', () => {
@@ -518,5 +518,18 @@ describe('the lifts that anchor a block', () => {
 
   it('leave the back extension at its own reps when bodyweight is all there is', () => {
     expect(hinge({ availableEquipment: ['BODYWEIGHT'] })).toEqual(['back-extension', 10, 15])
+  })
+})
+
+describe('two days a week', () => {
+  it('trains every muscle inside an hour', () => {
+    const { rows } = generate({ daysPerWeek: 2 }).ledger
+    expect(rows.filter((row) => row.total === 0)).toEqual([])
+  })
+
+  it('says a third day would help', () => {
+    const { shortfalls } = generate({ daysPerWeek: 2, sessionMinutes: 90 }).ledger
+    const dayBound = shortfalls.filter((entry) => entry.reason === 'DAYS')
+    expect(dayBound[0]?.options).toContain('Train 3 days a week.')
   })
 })

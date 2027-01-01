@@ -21,6 +21,39 @@ const isolation = (pattern: MovementPattern): TemplateSlot => ({ pattern, role: 
  * the following compound by 10-30% while buying no extra hypertrophy for the isolation.
  */
 const DAY_TEMPLATES = {
+  // Two days have to hold the whole week, so these are longer than an hour and the clock cuts them.
+  twiceA: {
+    key: 'twiceA',
+    name: 'Full body A',
+    slots: [
+      anchor('SQUAT'),
+      anchor('HORIZONTAL_PRESS'),
+      secondary('HORIZONTAL_PULL'),
+      secondary('KNEE_FLEXION'),
+      isolation('LATERAL_RAISE'),
+      isolation('CALF'),
+      isolation('ABS'),
+      isolation('CURL'),
+      isolation('TRICEPS_STRETCH'),
+      isolation('REAR_DELT'),
+    ],
+  },
+  twiceB: {
+    key: 'twiceB',
+    name: 'Full body B',
+    slots: [
+      anchor('HINGE'),
+      anchor('VERTICAL_PRESS'),
+      secondary('VERTICAL_PULL'),
+      secondary('INCLINE_PRESS'),
+      isolation('KNEE_EXTENSION'),
+      isolation('ABS'),
+      isolation('LATERAL_RAISE'),
+      isolation('CALF'),
+      isolation('CURL_STRETCH'),
+      isolation('TRICEPS_PRESS'),
+    ],
+  },
   fullA: {
     key: 'fullA',
     name: 'Full body A',
@@ -199,7 +232,14 @@ export interface SplitDefinition {
   rationale: string
 }
 
-export const SPLIT_BY_DAYS: Record<3 | 4 | 5 | 6, SplitDefinition> = {
+export const SPLIT_BY_DAYS: Record<2 | 3 | 4 | 5 | 6, SplitDefinition> = {
+  2: {
+    split: 'FULL_BODY_2',
+    name: 'Full body ×2',
+    days: ['twiceA', 'twiceB'],
+    rationale:
+      'With two days, both have to train the whole body, or something would wait a week. It is enough to get stronger, but most muscles get fewer sets than a longer week gives them.',
+  },
   3: {
     split: 'FULL_BODY_3',
     name: 'Full body ×3',

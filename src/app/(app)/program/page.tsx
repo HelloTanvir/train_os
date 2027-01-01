@@ -5,6 +5,7 @@ import { AppHeader } from '@/components/app/app-header'
 import { Card, CardLabel } from '@/components/ledger/card'
 import { ChangeProgramSheet } from '@/components/program/change-sheet'
 import { ConstraintsForm } from '@/components/program/constraints-form'
+import { TrainingDaysSheet } from '@/components/program/training-days-sheet'
 import { WeekStrip } from '@/components/program/week-strip'
 import { WeekView } from '@/components/program/week-view'
 import { WhyThisPlan } from '@/components/program/why-this-plan'
@@ -46,6 +47,7 @@ export default async function ProgramPage() {
             catalogue={catalogue}
             budgets={budgets}
             initial={{ ...DEFAULT_CONSTRAINTS, excludedExerciseIds }}
+            initialTrainingDays={user.trainingDays}
           />
         </div>
       </>
@@ -81,10 +83,11 @@ export default async function ProgramPage() {
         <Card>
           <WeekView
             days={program.days}
-            restDays={7 - program.days.length}
+            trainingDays={user.trainingDays}
             minutesPerDay={report?.estimatedMinutesPerDay}
             todayIndex={next?.dayIndex}
           />
+          <TrainingDaysSheet count={program.days.length} current={user.trainingDays} />
         </Card>
 
         {report && (

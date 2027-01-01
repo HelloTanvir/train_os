@@ -11,7 +11,7 @@ import {
 } from './short-day'
 import { estimateSessionMinutes } from './time'
 
-const DAYS = ([3, 4, 5, 6] as const).flatMap((daysPerWeek) =>
+const DAYS = ([2, 3, 4, 5, 6] as const).flatMap((daysPerWeek) =>
   ([45, 60, 90] as const).flatMap((sessionMinutes) =>
     generateProgram({
       constraints: {

@@ -1,5 +1,6 @@
 import { CardLabel } from '@/components/ledger/card'
-import { humanise } from '@/lib/format'
+import { humanise, joinNames } from '@/lib/format'
+import { inWeekOrder, weekdayName } from '@/lib/program/training-days'
 import type { SlotRole } from '@/lib/validation/domain'
 
 export interface ViewSlot {
@@ -26,15 +27,18 @@ export interface ViewDay {
  */
 export function WeekView({
   days,
-  restDays,
+  trainingDays,
   todayIndex,
   minutesPerDay,
 }: {
   days: readonly ViewDay[]
-  restDays: number
+  /** Weekdays, Sunday as 0. Empty when the user trains whenever it suits them. */
+  trainingDays: readonly number[]
   todayIndex?: number
   minutesPerDay?: readonly number[]
 }) {
+  const restDays = 7 - days.length
+
   return (
     <div>
       <CardLabel>Your week. Tap a day to see its lifts</CardLabel>
@@ -86,11 +90,11 @@ export function WeekView({
         )
       })}
 
-      {restDays > 0 && (
-        <p className="text-dim pt-3 text-[12.5px]">
-          {restDays} rest {restDays === 1 ? 'day' : 'days'}, wherever they suit you.
-        </p>
-      )}
+      <p className="text-dim pt-3 text-[12.5px]">
+        {trainingDays.length > 0
+          ? `You train on ${joinNames(inWeekOrder(trainingDays).map(weekdayName))}.`
+          : `${restDays} rest ${restDays === 1 ? 'day' : 'days'}, wherever they suit you.`}
+      </p>
     </div>
   )
 }

@@ -127,6 +127,7 @@ enum MediaKind {
 }
 
 enum Split {
+  FULL_BODY_2
   FULL_BODY_3
   UPPER_LOWER_4
   UPPER_LOWER_PPL_5

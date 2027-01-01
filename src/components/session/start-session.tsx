@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button, button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
+import { weekdayName } from '@/lib/program/training-days'
+import { useNextTrainingDay } from '@/lib/program/use-training-days'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { useStart } from '@/lib/session/use-start'
 import { useWaiting } from '@/lib/session/use-waiting'
@@ -23,6 +25,7 @@ export function StartSessionButton({
   dayName,
   weekIndex,
   lastSessionAt,
+  trainingDays,
   openSessionId,
   userId,
 }: {
@@ -31,6 +34,8 @@ export function StartSessionButton({
   weekIndex: number
   /** When the last finished workout started. */
   lastSessionAt?: string | undefined
+  /** Weekdays, Sunday as 0. Empty when any day is a training day. */
+  trainingDays: readonly number[]
   openSessionId?: string | undefined
   userId: string
 }) {
@@ -42,6 +47,9 @@ export function StartSessionButton({
 
   const waiting = useWaiting(userId)
   const trainedToday = useIsToday(lastSessionAt)
+  const nextTrainingDay = useNextTrainingDay(trainingDays)
+  const nextDayName = nextTrainingDay && weekdayName(nextTrainingDay.day)
+  const isDueToday = !trainedToday && !nextTrainingDay?.isDayOff
 
   // The day above is the one just finished, and TodayOffline says so at the top of the screen.
   if (waiting?.some((workout) => workout.finish)) return null
@@ -67,16 +75,25 @@ export function StartSessionButton({
         <Card role="status">
           <h2 className="text-ok text-[15px] font-bold">✓ Done for today</h2>
           <p className="text-dim mt-1 text-[12.5px] leading-[1.5]">
-            Your workout is saved. {dayName} is next, and it can wait for another day.
+            Your workout is saved. {dayName} is next, and it can wait for{' '}
+            {nextDayName ?? 'another day'}.
+          </p>
+        </Card>
+      )}
+      {!trainedToday && nextTrainingDay?.isDayOff && (
+        <Card role="status">
+          <h2 className="text-[15px] font-bold">Rest day</h2>
+          <p className="text-dim mt-1 text-[12.5px] leading-[1.5]">
+            {dayName} is next, on {nextDayName}. You can also do it today.
           </p>
         </Card>
       )}
       <Button
-        variant={trainedToday ? 'ghost' : 'primary'}
+        variant={isDueToday ? 'primary' : 'ghost'}
         disabled={pending || !waiting}
         onClick={() => start(programDayId, weekIndex)}
       >
-        {pending ? 'Opening' : trainedToday ? `Start ${dayName} now` : 'Start workout'}
+        {pending ? 'Opening' : isDueToday ? 'Start workout' : `Start ${dayName} now`}
       </Button>
       <p className="text-warn mt-2 text-[11.5px] empty:hidden" role="status">
         {error}
