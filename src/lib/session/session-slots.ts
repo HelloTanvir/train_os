@@ -8,6 +8,7 @@ import {
   getProgrammableCatalogue,
   JOINT_LOAD_SELECT,
 } from '@/lib/db/programs'
+import { getGymWeights } from '@/lib/db/gym'
 import { getLiftNotes } from '@/lib/db/lift-preferences'
 import { getPersonalBests, getPreviousPerformance } from '@/lib/db/sessions'
 import { humanise } from '@/lib/format'
@@ -220,13 +221,14 @@ export async function getSessionSlots(
   })
 
   const liftIds = [...new Set([...plannedIds, ...alternativeIds.flat()])]
-  const [lifts, previous, imported, bests, notes, history] = await Promise.all([
+  const [lifts, previous, imported, bests, notes, history, gym] = await Promise.all([
     db().exercise.findMany({ where: { id: { in: liftIds } }, select: LIFT_SELECT }),
     getPreviousPerformance(user.id, liftIds),
     getImportedPerformance(user.id, liftIds),
     getPersonalBests(user.id, liftIds),
     getLiftNotes(user.id, liftIds),
     getLiftSessions(user.id, liftIds),
+    getGymWeights(user.id, user.unitPreference),
   ])
   const byId = new Map(lifts.map((lift) => [lift.id, lift]))
   const week = weekPrescription(weekIndex, constraints.experience)
@@ -250,6 +252,7 @@ export async function getSessionSlots(
           week,
           equipment: lift.equipment,
           unit: user.unitPreference,
+          gym,
         })
       : null
     const startingLoad = last
@@ -260,6 +263,7 @@ export async function getSessionSlots(
           targetRir: week.rirHigh,
           equipment: lift.equipment,
           unit: user.unitPreference,
+          gym,
         })
     const { kneeLoad, hipLoad, lowerBackLoad, shoulderLoad, elbowLoad, wristLoad } = lift
     const content = exerciseGuideContentSchema.parse({
@@ -317,6 +321,7 @@ export async function getSessionSlots(
       repRangeHigh: slot.repRangeHigh,
       targetRir: week.rirHigh,
       unit: user.unitPreference,
+      gym,
       restSeconds: slot.restSeconds,
       supersetGroup: slot.supersetGroup,
       logged: logged

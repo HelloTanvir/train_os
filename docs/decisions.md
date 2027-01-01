@@ -536,6 +536,33 @@ a migration and an admin screen.
   lifter's ab lifts are topped up to target where there is time, or the plan would call the abs short.
 - Plans already built are frozen and do not change until the next one.
 
+### 2027-01-01 — Suggested weights are ones the gym has
+
+Ledger assumed dumbbells every 2.5 kg and a 1.25 kg plate everywhere, so it suggested weights some
+gyms cannot make. Settings now takes the dumbbells and plate sizes, and every suggestion for those
+lifts comes from them: the next workout, the next set, warm-ups, and the plus and minus buttons. With
+nothing entered every number is what it was.
+
+**With a list entered, filling the rep range no longer always adds weight.** The next dumbbell can be
+half as heavy again. `nextLoad` takes the heaviest weight, up to the usual step, that the weakest set
+says allows the bottom of the range. Until one does, the weight stays and the reps go past the range,
+up to 30. At the heaviest dumbbell the same happens.
+
+- Simulated before building, 500 lifters over 48 workouts at 3 × 8-12 with steps of 5 kg: always going
+  up left 21% of sets under the range, waiting left 1%. The model gives both rules the same gains, so
+  it shows fewer failed sets and not faster progress. Waiting means somewhat lighter sets.
+- The usual steps keep the old rule. Waiting would help there too, but it would change everyone's
+  progression without being asked.
+- `GymEquipment` has a row per unit, because weights are never converted. Rejected: keeping it on the
+  phone, since the server works out the next workout's weights, and a single smallest step, since real
+  racks change step part way up.
+- A weight being repeated only ever moves down to the list, so a lift held for pain cannot go up.
+
+Accepted for now: any size listed is taken as plentiful, so a home gym with one pair of 20s is told
+more than it has. Machines, cables and kettlebells keep the usual steps. The bar is chosen on the
+phone, so without 1.25 kg plates a lift on a 7.5 kg bar can be suggested a weight one step off; the
+plates line shows what it makes.
+
 ### 2027-01-01 — A two-day plan
 
 The shortest plan was three days. Two days is now two full-body workouts, each with two main lifts, and

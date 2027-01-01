@@ -36,7 +36,8 @@ export function LoadGuide({
   exerciseName: string
   ramp: WarmupRamp
 }) {
-  const { equipment, unit } = slot
+  const { equipment, unit, gym } = slot
+  const plates = gym?.plates
   const [bar, setBar] = useBar(slot.exerciseId, unit)
 
   const next = sets.findIndex((set) => !set.done)
@@ -48,7 +49,7 @@ export function LoadGuide({
 
   const isBarbell = equipment === 'BARBELL'
   const started = sets.some((set) => set.done)
-  const warmups = started ? [] : warmupSets(ramp, weight, { equipment, unit, bar })
+  const warmups = started ? [] : warmupSets(ramp, weight, { equipment, unit, gym, bar })
   if (!isBarbell && warmups.length === 0) return null
 
   const lines = (
@@ -63,7 +64,7 @@ export function LoadGuide({
       )}
       {isBarbell && (
         <span className={LINE}>
-          Each side <span className={NUMBERS}>{describePlates(weight, bar, unit)}</span>
+          Each side <span className={NUMBERS}>{describePlates(weight, bar, unit, plates)}</span>
           {' · '}
           <span className="underline decoration-dotted underline-offset-2">
             {bar} {unit.toLowerCase()} bar
@@ -96,10 +97,10 @@ export function LoadGuide({
               <PlateRow
                 key={set.weight}
                 label={`Warm up × ${set.reps}`}
-                {...{ weight: set.weight, bar, unit }}
+                {...{ weight: set.weight, bar, unit, plates }}
               />
             ))}
-            <PlateRow label={`Set ${next + 1}`} {...{ weight, bar, unit }} />
+            <PlateRow label={`Set ${next + 1}`} {...{ weight, bar, unit, plates }} />
           </ul>
 
           <SegmentedField
@@ -110,7 +111,8 @@ export function LoadGuide({
             onChange={setBar}
           />
           <p className="text-faint text-[11px] leading-[1.5]">
-            Remembered on this phone. An EZ bar is usually one of the lighter ones.
+            Remembered on this phone. An EZ bar is usually one of the lighter ones. Set the plates
+            your gym has in Settings.
           </p>
         </div>
       </SheetContent>
@@ -123,11 +125,13 @@ function PlateRow({
   weight,
   bar,
   unit,
+  plates,
 }: {
   label: string
   weight: number
   bar: number
   unit: Unit
+  plates: readonly number[] | undefined
 }) {
   return (
     <li className="border-line flex items-baseline gap-3 border-b py-2 text-[12.5px] last:border-b-0">
@@ -135,13 +139,18 @@ function PlateRow({
       <b className="w-16 flex-none font-mono tabular-nums">
         {weight} {unit.toLowerCase()}
       </b>
-      <span className="font-mono tabular-nums">{describePlates(weight, bar, unit)}</span>
+      <span className="font-mono tabular-nums">{describePlates(weight, bar, unit, plates)}</span>
     </li>
   )
 }
 
-function describePlates(weight: number, bar: number, unit: Unit): string {
-  const load = platesFor(weight, bar, unit)
+function describePlates(
+  weight: number,
+  bar: number,
+  unit: Unit,
+  sizes: readonly number[] | undefined,
+): string {
+  const load = platesFor(weight, bar, unit, sizes)
   if (!load) return 'lighter than the bar'
 
   const plates = load.perSide.length > 0 ? load.perSide.join(' + ') : 'no plates'

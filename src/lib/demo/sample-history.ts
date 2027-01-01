@@ -141,6 +141,7 @@ async function train(
           week,
           equipment: exercise.equipment,
           unit: 'KG',
+          gym: null,
         })
       : null
     const performed = performLift(

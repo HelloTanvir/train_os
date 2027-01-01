@@ -60,6 +60,10 @@ bottom of the range, the load comes down to one the estimated max says will fit.
 named as painful in its last session never goes up, and nor does one that may have been the cause.
 The next block carries on from the last normal week, not from the deload.
 
+**The gym's own weights.** Once the user lists their dumbbells and plate sizes, every suggested weight
+comes from that list. The load then goes up only to a weight the weakest set says allows the bottom of
+the range; until there is one, the reps go past the top of it.
+
 **Starting weights.** Nothing suggests a weight for a lift with no history: a figure converted from
 another lift or from body weight would still need a set to correct it. The first set does that. Each
 set logged sizes the next, staying put when it landed in the range and otherwise moving to a weight

@@ -74,7 +74,8 @@ server, and the badge says "Not saved" rather than "Saved on this phone" while t
 
 Above the grid, heavy lifts list their warm-up sets and barbell lifts the plates for each side.
 Both follow the weight on screen and neither is logged. The logged weight includes the bar; which
-bar a lift uses is remembered on the phone.
+bar a lift uses is remembered on the phone. The dumbbells and plates the gym has are on the server
+and come with the page.
 
 When rest ends the phone beeps, vibrates where the browser can, and the timer bar changes colour.
 The screen stays on while resting, because a locked phone stops the page's timer. The beep plays

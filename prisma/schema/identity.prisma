@@ -18,6 +18,7 @@ model User {
   bodyMetrics      BodyMetric[]
   importedWorkouts ImportedWorkout[]
   liftPreferences  LiftPreference[]
+  gymEquipment     GymEquipment[]
 
   // Sign-up is open, so the people list needs to sort by age to find spam accounts.
   @@index([createdAt])

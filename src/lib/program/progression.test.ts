@@ -70,6 +70,7 @@ function progress(sets: PerformedSet[], overrides: Partial<ProgressionInput> = {
     week: weekPrescription(2, 'INTERMEDIATE'),
     equipment: 'BARBELL',
     unit: 'KG',
+    gym: null,
     ...overrides,
   })
 }
@@ -381,5 +382,72 @@ describe('three blocks of following the plan', () => {
   it('never changes the load going into a deload', () => {
     const loads = train({ start: 80, fade: 0.5 })
     for (const deload of [5, 11, 17]) expect(loads[deload]).toBe(loads[deload - 1])
+  })
+})
+
+describe('with the weights the gym has', () => {
+  const gym = { dumbbells: [5, 10, 15, 20], plates: [20, 10, 5, 2.5] }
+  const dumbbells = { equipment: 'DUMBBELL', repRangeLow: 8, repRangeHigh: 12, gym } as const
+  const three = (weight: number, reps: number, rir = 2) => [
+    set(weight, reps, rir),
+    set(weight, reps, rir),
+    set(weight, reps, rir),
+  ]
+
+  it('asks for more reps while the next one is too big a jump, and says why', () => {
+    const verdict = progress(three(10, 12), dumbbells)
+    expect(verdict).toMatchObject({ action: 'ADD_REPS', nextRepTarget: 13 })
+    expect(verdict.nextWeight).toBeUndefined()
+    expect(verdict.reason).toContain('15 kg')
+  })
+
+  it('goes up once the sets say the next one fits', () => {
+    expect(progress(three(10, 28), dumbbells)).toMatchObject({
+      action: 'ADD_LOAD',
+      nextWeight: 15,
+      nextRepTarget: 8,
+    })
+  })
+
+  it('keeps adding reps at the heaviest there is, up to a limit', () => {
+    expect(progress(three(20, 12), dumbbells)).toMatchObject({
+      action: 'ADD_REPS',
+      nextRepTarget: 13,
+      reason: expect.stringContaining('heaviest'),
+    })
+    expect(progress(three(20, 31), dumbbells)).toMatchObject({ action: 'HOLD', nextRepTarget: 30 })
+  })
+
+  it('comes down to a weight on the list', () => {
+    expect(progress(three(15, 6, 0), dumbbells)).toMatchObject({
+      action: 'LOWER_LOAD',
+      nextWeight: 10,
+    })
+  })
+
+  it('moves a weight that is not on the list down to one that is', () => {
+    expect(progress(three(12.5, 9), dumbbells)).toMatchObject({
+      action: 'HOLD',
+      nextWeight: 10,
+      reason: 'Your gym has no 12.5 kg, so this is the next one down.',
+    })
+    expect(progress(three(12.5, 9), { ...dumbbells, painLastTime: 'NAMED' })).toMatchObject({
+      nextWeight: 10,
+      reason: expect.stringContaining('hurt'),
+    })
+    expect(progress(three(42.5, 6), { gym })).toMatchObject({ nextWeight: 40 })
+  })
+
+  it('comes back from a break on a weight from the list', () => {
+    expect(progress(three(20, 12), { ...dumbbells, daysAway: 60 })).toMatchObject({
+      action: 'LOWER_LOAD',
+      nextWeight: 15,
+    })
+  })
+
+  it('never raises a lift that hurt, even to reach the list', () => {
+    const verdict = progress(three(3, 12), { ...dumbbells, painLastTime: 'NAMED' })
+    expect(verdict.action).toBe('HOLD')
+    expect(verdict.nextWeight ?? 3).toBe(3)
   })
 })

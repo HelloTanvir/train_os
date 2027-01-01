@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { AccountSheet } from '@/components/app/account-sheet'
 import { AppHeader } from '@/components/app/app-header'
+import { GymWeightsForm } from '@/components/app/gym-weights-form'
 import { PainfulLifts } from '@/components/app/painful-lifts'
 import { PasswordForm } from '@/components/app/password-form'
 import { RestPushToggle } from '@/components/app/rest-push-toggle'
@@ -10,6 +11,7 @@ import { UnitForm } from '@/components/app/unit-form'
 import { Card, CardLabel } from '@/components/ledger/card'
 import { AllowLift } from '@/components/library/avoid-lift'
 import { requireUser } from '@/lib/auth/guards'
+import { getGymWeights } from '@/lib/db/gym'
 import { getImportSummary } from '@/lib/db/history'
 import { isGuestEmail } from '@/lib/demo/guest-email'
 import { getAvoidedLifts } from '@/lib/db/lift-preferences'
@@ -23,11 +25,12 @@ export default async function SettingsPage() {
   const user = await requireUser()
   const isGuest = isGuestEmail(user.email)
   const publicKey = restPushKey()
-  const [imported, painfulLifts, avoidedLifts, workouts] = await Promise.all([
+  const [imported, painfulLifts, avoidedLifts, workouts, gym] = await Promise.all([
     getImportSummary(user.id),
     getRememberedLifts(user.id),
     getAvoidedLifts(user.id),
     countWorkouts(user.id),
+    getGymWeights(user.id, user.unitPreference),
   ])
 
   return (
@@ -43,6 +46,11 @@ export default async function SettingsPage() {
         <div className="mt-3">
           <UnitForm current={user.unitPreference} />
         </div>
+      </Card>
+
+      <Card id="gym-weights" className="mt-4">
+        <CardLabel>Your gym’s weights</CardLabel>
+        <GymWeightsForm key={user.unitPreference} saved={gym} unit={user.unitPreference} />
       </Card>
 
       <Card id="painful-lifts" className="mt-4">
