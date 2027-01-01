@@ -90,6 +90,28 @@ cd ~/ledger/supabase && sh update.sh
 cd - && deploy/ledger.sh deploy
 ```
 
+## A guest demo
+
+A second copy of Ledger that anyone can open with one tap, with its own database, secrets and
+containers. It needs the same checkout and Docker, but not Tailscale or `setup`.
+
+```bash
+deploy/ledger.sh demo start     # build, start, then open http://localhost:3200
+deploy/ledger.sh demo stop
+```
+
+The first start takes a few minutes. After an update, `demo start` builds the demo again from the
+new code. Only this machine can open it: the address is `localhost`.
+
+**Try the demo** makes an account with nine weeks of made-up training. Every visitor gets their own,
+and it is deleted when someone opens the demo a day or more later.
+
+Its data lives in `~/ledger-demo` (or `LEDGER_DEMO_HOME`), never in `~/ledger`, and is not backed up.
+To remove it, run `deploy/ledger.sh demo compose down --volumes`, then delete `~/ledger-demo`.
+
+Before putting a demo on a public address, limit how many guests can be made: each one is an account
+and about 800 rows.
+
 ## Google sign-in
 
 Not set up here. Email and password is enough for one person.

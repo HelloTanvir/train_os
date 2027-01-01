@@ -1022,3 +1022,22 @@ Wednesday would drop the same muscles each time, and carrying on costs nothing t
   advice about recovery and not a rule.
 
 Accepted for now: moving the days in the middle of a gap can count a new day that had already gone by.
+
+### 2027-01-01 — A guest demo is a second installation
+
+A demo needs a way in without an account. It runs as its own copy, with its own database, and
+`GUEST_DEMO` turns its sign-in page into one button. A guest button on a real installation was
+rejected: guests would sit in the same database and backups as real training.
+
+Each visitor gets an account of their own, deleted after a day when the next guest arrives. One
+shared account was rejected, because a visitor would find whatever the last one changed, and only one
+workout can be open at a time. Supabase's anonymous sign-in was rejected too: it has no email, which
+every account here needs, and it is refused while sign-ups are closed.
+
+The sample training is made by replaying nine weeks through the code real workouts use, rather than
+loading a saved file. It cannot show something Ledger would not do, and it cannot fall behind the
+schema. `finishWorkout` was split from its server action so that both call it. The lifter's strength
+is invented (`src/lib/demo/lifter.ts`) and is not evidence about training.
+
+Accepted for now: nothing limits how many guests can be made, so the demo is for one machine until
+that exists. Guests cannot see the admin panel.

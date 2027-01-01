@@ -16,17 +16,22 @@ import { programLineage } from './sessions'
 export async function getBlockToReplace(
   userId: string,
   program: StoredProgram,
+  at: Date = new Date(),
 ): Promise<PreviousBlock> {
   const [block, sets] = await Promise.all([
     getPreviousBlock(userId, program),
-    getCarriedSets(userId, program),
+    getCarriedSets(userId, program, at),
   ])
   const { priorityMuscles, experience } = program.constraints
   return { ...block, carried: { sets, priorityMuscles, experience } }
 }
 
 /** Worked out from the log each time, so a workout that arrives late from a phone still counts. */
-export async function getCarriedSets(userId: string, program: StoredProgram): Promise<CarriedSets> {
+export async function getCarriedSets(
+  userId: string,
+  program: StoredProgram,
+  at: Date = new Date(),
+): Promise<CarriedSets> {
   const inBlock = { programDay: { program: programLineage(userId, program.rootProgramId) } }
   const [sessions, adjustments, lastSession] = await Promise.all([
     db().session.findMany({
@@ -90,7 +95,6 @@ export async function getCarriedSets(userId: string, program: StoredProgram): Pr
     carried: program.report?.carried ?? {},
     workouts,
     days: program.days,
-    isLongBreak:
-      lastSession !== null && daysBetween(lastSession.startedAt, new Date()) > LONG_ABSENCE_DAYS,
+    isLongBreak: lastSession !== null && daysBetween(lastSession.startedAt, at) > LONG_ABSENCE_DAYS,
   })
 }

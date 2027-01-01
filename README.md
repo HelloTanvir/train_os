@@ -80,6 +80,15 @@ One command updates it: pull, build while the old version keeps serving, back up
 workout in progress is safe, because the phone keeps its sets and sends them afterwards. The same
 script handles the first install, backups and restores. See [self-hosting](docs/self-hosting.md).
 
+## Try it with sample training
+
+With Docker running, this starts a separate demo at `http://localhost:3200`. One tap opens an account
+with nine weeks of made-up training, and no Supabase project is needed.
+
+```bash
+deploy/ledger.sh demo start
+```
+
 ## Built with AI, directed by me
 
 Most of the code was written with AI, from the first version on. I decide what gets built, set the
