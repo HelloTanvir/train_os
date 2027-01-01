@@ -7,6 +7,7 @@ import {
   getFullHistory,
   getImportedPerformance,
   getImportSummary,
+  getLiftSessions,
   importWorkouts,
 } from './history'
 import { getActiveProgram, type StoredProgram } from './programs'
@@ -39,9 +40,9 @@ const bring = (workouts: ImportedWorkoutInput[], overrides: Partial<HistoryImpor
 const suggested = async () => (await getImportedPerformance(user.id, [bench])).get(bench)
 
 /** Trains the first lift of the plan in Ledger itself. */
-async function train(weight: number, painful = false): Promise<string> {
+async function train(weight: number, painful = false, week = 1): Promise<string> {
   const day = program.days[0]!
-  const sessionId = await startSession(user.id, day.id, 1)
+  const sessionId = await startSession(user.id, day.id, week)
   await recordSets(user.id, sessionId, [
     {
       clientId: crypto.randomUUID(),
@@ -214,5 +215,74 @@ describe.skipIf(!hasDatabase).sequential('imported history', () => {
     expect(
       exercises.filter(({ id, name }) => matches[name] !== id).map(({ name }) => name),
     ).toEqual(['Face Pull', 'Triceps Pushdown'])
+  })
+})
+
+describe.skipIf(!hasDatabase).sequential('the history of a lift', () => {
+  beforeEach(async () => {
+    await deleteTestUsers()
+    user = await createTestUser('looker')
+    await giveUserAProgram(user.id)
+    program = (await getActiveProgram(user.id))!
+    bench = program.days[0]!.slots[0]!.exercise.id
+  }, 60_000)
+
+  afterAll(deleteTestUsers)
+
+  const sessions = async () => (await getLiftSessions(user.id, [bench])).get(bench)
+  const weights = async () =>
+    (await sessions())?.map((session) => session.sets.map((set) => set.weight))
+
+  it('lists workouts newest first, imported ones included and warm-ups left out', async () => {
+    await bring([
+      workout(daysAgo(9), 90),
+      workout(daysAgo(2), 95),
+      workout(daysAgo(1), 40, { isWarmup: true }),
+    ])
+    await train(100)
+    expect(await weights()).toEqual([[100], [95], [90]])
+  })
+
+  it('says which workout was an easy week', async () => {
+    await train(100, false, 5)
+    await train(60, false, 6)
+    expect((await sessions())?.map((session) => session.isDeload)).toEqual([true, false])
+  })
+
+  it('keeps the sets of a workout in the order they were done', async () => {
+    const day = program.days[0]!
+    const sessionId = await startSession(user.id, day.id, 1)
+    await recordSets(
+      user.id,
+      sessionId,
+      // Across two slots, so the set numbers repeat and only the time tells them apart.
+      [100, 90, 50].map((weight, index) => ({
+        clientId: crypto.randomUUID(),
+        exerciseId: bench,
+        programSlotId: index < 2 ? day.slots[0]!.id : day.slots[1]!.id,
+        setNumber: index < 2 ? index + 1 : 1,
+        weight,
+        reps: 5,
+        rir: 2,
+        isWarmup: false,
+        completedAt: new Date(Date.now() + index * 60_000),
+      })),
+    )
+    // Not finished, so it is today's workout and not history.
+    expect(await sessions()).toBeUndefined()
+
+    await finishSession(user.id, sessionId, CLEAN)
+    expect(await weights()).toEqual([[100, 90, 50]])
+  })
+
+  it('stops at the last ten', async () => {
+    await bring(Array.from({ length: 12 }, (_, index) => workout(daysAgo(index + 1), 100 - index)))
+    expect(await weights()).toEqual(Array.from({ length: 10 }, (_, index) => [100 - index]))
+  })
+
+  it('never shows what someone else lifted', async () => {
+    await train(100)
+    const other = await createTestUser('someone-else')
+    expect((await getLiftSessions(other.id, [bench])).size).toBe(0)
   })
 })

@@ -917,3 +917,20 @@ weight alone and says so.
   for one's size.
 - The lifts are a short list. Push-ups and leg raises also use body weight, but only a part of it.
 - Entries are in the user's unit and are not converted when it changes, like every logged weight.
+
+### 2027-01-01 — A lift's history, during the workout
+
+The open lift showed last time's set and nothing before it. Checking how a lift had been going meant
+leaving the workout for Progress, which needs signal. A History button now opens the last ten
+workouts with that lift over the workout, newest first, with the best set above them.
+
+It is loaded with the page, for stand-ins too, as the guides are: the question comes up in a gym,
+where signal is worst. Fetching it on tap was rejected for that reason. A lift added with no signal
+says its history is not loaded, because "none" might not be true.
+
+Imported workouts are in the list, since they are what the user lifted. Easy weeks are marked, or the
+drop would look like lost strength. Reps left is not shown: weight and reps are what the eye compares
+between workouts, and it would double the numbers on a small screen.
+
+Accepted for now: a workout finished with no signal is missing until it has been sent, as it is from
+"Last time".

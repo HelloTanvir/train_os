@@ -1,7 +1,7 @@
 import 'server-only'
 import { db } from '@/lib/db/client'
 import { MEDIA_SELECT, mediaView, type ExerciseMediaView } from '@/lib/db/exercises'
-import { getImportedPerformance } from '@/lib/db/history'
+import { getImportedPerformance, getLiftSessions, type LiftSession } from '@/lib/db/history'
 import {
   CATALOGUE_SELECT,
   getNamedPainfulLifts,
@@ -38,6 +38,8 @@ export interface LiftView extends LiftInput {
   joints: JointLoads
   /** The user's own words about it. */
   note: string | null
+  /** Its last workouts, newest first. Null until the server has been asked, which needs signal. */
+  history: LiftSession[] | null
   warmup: WarmupRamp
   guide: {
     name: string
@@ -214,12 +216,13 @@ export async function getSessionSlots(
   })
 
   const liftIds = [...new Set([...plannedIds, ...alternativeIds.flat()])]
-  const [lifts, previous, imported, bests, notes] = await Promise.all([
+  const [lifts, previous, imported, bests, notes, history] = await Promise.all([
     db().exercise.findMany({ where: { id: { in: liftIds } }, select: LIFT_SELECT }),
     getPreviousPerformance(user.id, liftIds),
     getImportedPerformance(user.id, liftIds),
     getPersonalBests(user.id, liftIds),
     getLiftNotes(user.id, liftIds),
+    getLiftSessions(user.id, liftIds),
   ])
   const byId = new Map(lifts.map((lift) => [lift.id, lift]))
   const week = weekPrescription(weekIndex, constraints.experience)
@@ -267,6 +270,7 @@ export async function getSessionSlots(
         exerciseId,
         name: lift.name,
         note: notes.get(exerciseId) ?? null,
+        history: history.get(exerciseId) ?? [],
         equipment: lift.equipment,
         joints: { kneeLoad, hipLoad, lowerBackLoad, shoulderLoad, elbowLoad, wristLoad },
         previous: last?.sets ?? [],
