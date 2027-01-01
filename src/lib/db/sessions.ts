@@ -65,6 +65,7 @@ export async function getPreviousPerformance(
         AND s."status" = 'COMPLETED'
         AND l."exerciseId" = ANY(${[...exerciseIds]}::text[])
         AND l."isWarmup" = false
+        AND l."isDropSet" = false
       ORDER BY
         l."exerciseId",
         (s."weekIndex" = ANY(${DELOAD_WEEKS}::int[])),
@@ -74,7 +75,7 @@ export async function getPreviousPerformance(
     FROM "SetLog" l
     JOIN "Session" s ON s."id" = l."sessionId"
     JOIN latest ON latest."sessionId" = l."sessionId" AND latest."exerciseId" = l."exerciseId"
-    WHERE l."isWarmup" = false
+    WHERE l."isWarmup" = false AND l."isDropSet" = false
     ORDER BY l."exerciseId", l."setNumber"
   `
 
@@ -295,6 +296,7 @@ export async function getPersonalBests(
         AND s."status" = 'COMPLETED'
         AND logged."exerciseId" = ANY($2::text[])
         AND logged."isWarmup" = false
+        AND logged."isDropSet" = false
       UNION ALL
       SELECT i."exerciseId", i."weight", i."reps", COALESCE(i."rir", 0)
       FROM "ImportedSet" i
@@ -302,6 +304,7 @@ export async function getPersonalBests(
       WHERE w."userId" = $1
         AND i."exerciseId" = ANY($2::text[])
         AND i."isWarmup" = false
+        AND i."isDropSet" = false
     ) l
     ORDER BY l."exerciseId", ${E1RM_SQL} DESC, (l."reps" + l."rir") DESC
   `,

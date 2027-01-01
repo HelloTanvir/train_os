@@ -10,6 +10,7 @@ export const importedSetSchema = z.object({
   /** Null when the other app did not record effort, which is not the same as none left. */
   rir: z.int().min(0).max(10).nullable(),
   isWarmup: z.boolean(),
+  isDropSet: z.boolean().optional(),
 })
 
 export const importedWorkoutSchema = z.object({

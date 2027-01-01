@@ -2,6 +2,7 @@ import type { Experience } from '@/lib/validation/domain'
 import { alternativesFor } from './adjust'
 import type { CatalogueExercise } from './catalogue'
 import type { ComposedDay, ComposedSlot } from './compose'
+import { isDroppable } from './drop-sets'
 import { isTooHard } from './experience'
 import { pairSupersets } from './supersets'
 
@@ -49,7 +50,8 @@ export function withoutLift(
       const exercise = pick(slot, day)
       if (exercise) {
         replacement = exercise
-        return [{ ...slot, exercise }]
+        const hasDropSet = slot.hasDropSet && isDroppable(exercise.equipment)
+        return [{ ...slot, exercise, hasDropSet }]
       }
       if (day.slots.length === 1) return [{ ...slot }]
       removed = true

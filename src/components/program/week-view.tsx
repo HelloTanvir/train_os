@@ -9,6 +9,7 @@ export interface ViewSlot {
   repRangeLow: number
   repRangeHigh: number
   supersetGroup: string | null
+  hasDropSet: boolean
   exercise: { slug: string; name: string; primaryMuscle: string; movementPattern: string | null }
 }
 
@@ -78,6 +79,7 @@ export function WeekView({
                       {slot.role === 'ANCHOR' ? 'Main lift · ' : ''}
                       {humanise(slot.exercise.primaryMuscle)}
                       {slot.supersetGroup ? ' · superset' : ''}
+                      {slot.hasDropSet ? ' · drop set' : ''}
                     </div>
                   </div>
                   <div className="text-dim font-mono text-[10.5px]">

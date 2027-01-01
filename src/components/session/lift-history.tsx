@@ -55,7 +55,10 @@ export function LiftHistory({ lift, unit }: { lift: LiftView; unit: Unit }) {
                   </p>
                   <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[13px] tabular-nums">
                     {sets.map((set, at) => (
-                      <li key={at}>{formatSet(set, unit)}</li>
+                      <li key={at}>
+                        {set.isDropSet && <span className="text-dim font-sans">drop </span>}
+                        {formatSet(set, unit)}
+                      </li>
                     ))}
                   </ul>
                 </li>

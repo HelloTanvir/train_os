@@ -87,7 +87,7 @@ export async function getBlock(userId: string, rootProgramId: string): Promise<S
         startedAt: true,
         programDay: { select: { dayIndex: true, programId: true } },
         setLogs: {
-          where: { isWarmup: false },
+          where: { isWarmup: false, isDropSet: false },
           orderBy: { setNumber: 'asc' },
           select: {
             exerciseId: true,

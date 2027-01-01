@@ -132,6 +132,7 @@ describe('a stand-in for a new lifter', () => {
         repRangeHigh: 12,
         restSeconds: 120,
         supersetGroup: null,
+        hasDropSet: false,
       },
     ],
   }

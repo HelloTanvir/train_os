@@ -23,7 +23,7 @@ export async function listWorkouts(userId: string, take: number): Promise<PastWo
       id: true,
       startedAt: true,
       programDay: { select: { name: true } },
-      setLogs: { where: { isWarmup: false }, select: { exerciseId: true } },
+      setLogs: { where: { isWarmup: false, isDropSet: false }, select: { exerciseId: true } },
     },
   })
   return rows.map(({ id, startedAt, programDay, setLogs }) => ({
@@ -85,7 +85,7 @@ export interface PastWorkout {
   lifts: {
     exerciseId: string
     name: string
-    sets: { clientId: string; weight: number; reps: number; rir: number }[]
+    sets: { clientId: string; weight: number; reps: number; rir: number; isDropSet: boolean }[]
   }[]
   /** Whether deleting it puts its day back on Today. */
   comesBack: boolean
@@ -109,6 +109,7 @@ export async function getWorkout(userId: string, id: string): Promise<PastWorkou
         weight: true,
         reps: true,
         rir: true,
+        isDropSet: true,
         exercise: { select: { name: true } },
       },
     }),

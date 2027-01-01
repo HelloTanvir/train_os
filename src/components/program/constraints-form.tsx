@@ -6,6 +6,7 @@ import { Card, CardLabel } from '@/components/ledger/card'
 import { PillField, SegmentedField, WeekdayField } from '@/components/program/choice-controls'
 import { WeekView } from '@/components/program/week-view'
 import { WhyThisPlan } from '@/components/program/why-this-plan'
+import { canChooseDropSets } from '@/lib/program/drop-sets'
 import { EXPERIENCE_LABEL } from '@/lib/program/experience'
 import { carriedKey } from '@/lib/program/carry'
 import type { MuscleBudget } from '@/lib/program/budget'
@@ -58,6 +59,7 @@ export function ConstraintsForm({
   const [sessionMinutes, setSessionMinutes] = useState(initial.sessionMinutes)
   const [experience, setExperience] = useState(initial.experience)
   const [supersets, setSupersets] = useState(initial.supersets)
+  const [dropSets, setDropSets] = useState(initial.dropSets)
   const [equipment, setEquipment] = useState<ProgrammableEquipment[]>([
     ...initial.availableEquipment,
   ])
@@ -71,6 +73,7 @@ export function ConstraintsForm({
     priorityMuscles: priorities,
     experience,
     supersets,
+    dropSets: dropSets && canChooseDropSets(experience),
     excludedExerciseIds: initial.excludedExerciseIds,
   }
 
@@ -83,6 +86,7 @@ export function ConstraintsForm({
       sessionMinutes,
       experience,
       supersets,
+      dropSets,
       equipment,
       priorities,
       catalogue,
@@ -161,6 +165,17 @@ export function ConstraintsForm({
             format={humanise}
             hint="Two smaller lifts for different muscles, one set of each in turn. Without them, fewer lifts fit in the same time."
           />
+          {canChooseDropSets(experience) && (
+            <SegmentedField
+              legend="Drop sets"
+              name="dropSets"
+              options={['on', 'off']}
+              value={dropSets ? 'on' : 'off'}
+              onChange={(choice) => setDropSets(choice === 'on')}
+              format={humanise}
+              hint="Up to two small lifts a day end with a lighter set and no rest, in weeks 3 to 5. Extra work in little time, not proven to build more muscle."
+            />
+          )}
           <PillField
             legend="Equipment you have"
             name="availableEquipment"

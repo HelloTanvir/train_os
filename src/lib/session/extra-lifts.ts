@@ -47,6 +47,9 @@ export function bareExtraSlot(
     targetSets: EXTRA_LIFT_SETS,
     restSeconds: EXTRA_LIFT_REST_SECONDS,
     supersetGroup: null,
+    hasDropSet: false,
+    loggedDrops: [],
+    canDrop: false,
     joints: {
       kneeLoad: null,
       hipLoad: null,

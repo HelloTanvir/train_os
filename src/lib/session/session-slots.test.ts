@@ -89,7 +89,9 @@ describe.skipIf(!hasDatabase).sequential('the lifts offered for one day', () => 
     )
     await finishSession(user.id, sessionId, CLEAN)
 
-    const slots = await firstDay({ logged: [{ ...row, clientId: 'one', weight: 62.5 }] })
+    const slots = await firstDay({
+      logged: [{ ...row, clientId: 'one', weight: 62.5, isDropSet: false }],
+    })
     expect(slots.slice(0, -1)).toEqual(planned)
     expect(slots.at(-1)).toMatchObject({
       slotId: extraSlotId(added),
@@ -174,7 +176,9 @@ describe.skipIf(!hasDatabase).sequential('the lifts offered for one day', () => 
       progression: { action: 'HOLD' },
       suggestedWeight: undefined,
     })
-    expect(press?.history?.map((session) => session.sets)).toEqual([[{ weight: 40, reps: 8 }]])
+    expect(press?.history?.map((session) => session.sets)).toEqual([
+      [{ weight: 40, reps: 8, isDropSet: false }],
+    ])
     expect(slot!.previous).toEqual([])
     expect(slot!.history).toEqual([])
     expect(slot!.progression).toBeNull()
@@ -218,6 +222,7 @@ describe.skipIf(!hasDatabase).sequential('the lifts offered for one day', () => 
           weight: 30,
           reps: 8,
           rir: 2,
+          isDropSet: false,
         },
       ],
     })

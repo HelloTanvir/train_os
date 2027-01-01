@@ -89,6 +89,7 @@ describe('reading a Hevy export', () => {
   it('marks warm-ups, and takes no weight as none added', () => {
     expect(firstSet({ type: 'warmup' }).isWarmup).toBe(true)
     expect(firstSet({ type: 'dropset' }).isWarmup).toBe(false)
+    expect(firstSet({ type: 'dropset' }).isDropSet).toBe(true)
     expect(firstSet({ weight: '' }).weight).toBe(0)
   })
 
@@ -117,8 +118,9 @@ describe('writing the same layout', () => {
       startedAt: new Date('2026-09-05T23:30:00Z'),
       endedAt: null,
       sets: [
-        { liftName: 'Bench', weight: 40, reps: 8, rir: null, isWarmup: true },
-        { liftName: 'Bench', weight: 102.5, reps: 5, rir: 2, isWarmup: false },
+        { liftName: 'Bench', weight: 40, reps: 8, rir: null, isWarmup: true, isDropSet: false },
+        { liftName: 'Bench', weight: 102.5, reps: 5, rir: 2, isWarmup: false, isDropSet: false },
+        { liftName: 'Bench', weight: 77.5, reps: 6, rir: 0, isWarmup: false, isDropSet: true },
       ],
     },
   ]

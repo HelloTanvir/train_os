@@ -20,6 +20,7 @@ import {
   type UncoveredPattern,
 } from './compose'
 import { isShortSession, type Constraints } from './constraints'
+import { canChooseDropSets, placeDropSets } from './drop-sets'
 import { EXPERIENCE_RULES } from './experience'
 import { addSetsWhereTimeAllows, tradeSetsForPriorities, weeklyTotals } from './fill'
 import { buildVolumeLedger, SHORTFALL_TOLERANCE_SETS, type VolumeLedger } from './ledger'
@@ -77,8 +78,9 @@ export interface GenerateInputs {
  * The order of the stages is the order the rules constrain each other in, and it cannot be
  * rearranged: the split decides the days, the days decide the slots, the cap moves volume
  * between days, the clock removes what still does not fit, a new lifter's abs are topped up,
- * priority muscles take sets from the rest, an experienced lifter's extra sets take whatever time is left, and what the last block
- * taught adjusts the result. Only then can the ledger say what the user actually ended up with.
+ * priority muscles take sets from the rest, drop sets go where there is time, an experienced
+ * lifter's extra sets take whatever time is left, and what the last block taught adjusts the
+ * result. Only then can the ledger say what the user actually ended up with.
  * Reporting before trimming would report a plan that
  * was never going to happen.
  *
@@ -126,6 +128,8 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
 
   const beforeTrade = { totals: weeklyTotals(days), sets: accessorySets(days) }
   tradeSetsForPriorities(days, standard, constraints.sessionMinutes)
+  // Ahead of an experienced lifter's extra sets, which would take all the time there is.
+  placeDropSets(days, constraints)
   if (extraWeeklySets > 0) fill(BUDGETED_MUSCLES, extraWeeklySets)
   const afterTrade = { totals: weeklyTotals(days), sets: accessorySets(days) }
 
@@ -165,7 +169,13 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
         setsTaken(beforeTrade.sets, afterTrade.sets),
       ),
       ...(fromFeedback ? [{ kind: 'CARRIED' as const, text: fromFeedback }] : []),
-      ...buildNotes({ constraints, ledger, redistributed, uncovered }),
+      ...buildNotes({
+        constraints,
+        ledger,
+        redistributed,
+        uncovered,
+        hasDropSets: days.some((day) => day.slots.some((slot) => slot.hasDropSet)),
+      }),
       ...painNotes(inputs.previous?.painfulIds ?? [], days, catalogue),
     ],
     uncovered,
@@ -180,6 +190,7 @@ function buildNotes(input: {
   ledger: VolumeLedger
   redistributed: readonly RedistributedSet[]
   uncovered: readonly UncoveredPattern[]
+  hasDropSets: boolean
 }): EngineNote[] {
   const notes: EngineNote[] = []
   const { constraints, ledger, redistributed } = input
@@ -213,6 +224,13 @@ function buildNotes(input: {
   }
 
   notes.push(...shortfallNotes(ledger))
+
+  if (constraints.dropSets && canChooseDropSets(constraints.experience) && !input.hasDropSets) {
+    notes.push({
+      kind: 'UNCOVERED',
+      text: `No drop sets: none of your workouts has both time for one inside ${constraints.sessionMinutes} minutes and a small dumbbell, cable or machine lift to end with it.`,
+    })
+  }
 
   if (notes.length === 0) {
     notes.push({

@@ -25,6 +25,7 @@ export interface ComposedSlot {
   repRangeHigh: number
   restSeconds: number
   supersetGroup: string | null
+  hasDropSet: boolean
 }
 
 export interface ComposedDay {
@@ -160,6 +161,7 @@ export function composeDay(
       repRangeHigh: keepsOwnReps ? exercise.defaultRepHigh : prescription.repHigh,
       restSeconds: prescription.restSeconds,
       supersetGroup: null,
+      hasDropSet: false,
     })
   }
 

@@ -44,6 +44,11 @@ movement families. Anchors never pair: a superset raises perceived exertion and 
 and the anchor is the lift the block's progression is measured by.
 The user can turn supersets off, which usually means fewer lifts in the same time.
 
+**Drop sets.** Off unless asked for, and never offered to somebody in their first months. Up to two
+smaller lifts a day end with a lighter set straight after the last one, in weeks 3 to 5 only. They need a
+dumbbell, cable or machine, go on top of the normal sets, and are planned only where the day has 70
+seconds to spare. They are saved and shown, and left out of progression, records, trends and weekly sets.
+
 **The clock.** A session over its time budget loses slots from the bottom, isolation first,
 never an anchor. Pairing is recomputed on every pass, because a pair that fits is a slot that
 does not have to be cut.

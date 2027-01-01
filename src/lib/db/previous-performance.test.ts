@@ -3,7 +3,7 @@ import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixture
 import type { Joint } from '@/lib/validation/domain'
 import { db } from './client'
 import { getActiveProgram, type StoredProgram } from './programs'
-import { getPreviousPerformance } from './sessions'
+import { getPersonalBests, getPreviousPerformance } from './sessions'
 import { finishSession, recordSets, startSession } from './sessions-write'
 
 const hasDatabase = Boolean(process.env.DATABASE_URL)
@@ -53,6 +53,28 @@ describe.skipIf(!hasDatabase).sequential('what last time is judged by', () => {
   afterAll(deleteTestUsers)
 
   const anchor = () => program.days[0]!.slots.find((slot) => slot.role === 'ANCHOR')!
+
+  it('leaves out a drop set, for last time and for records', async () => {
+    const slot = anchor()
+    const sessionId = await startSession(userId, program.days[0]!.id, 3)
+    const set = {
+      exerciseId: slot.exercise.id,
+      programSlotId: slot.id,
+      reps: 8,
+      rir: 2,
+      isWarmup: false,
+      completedAt: new Date(),
+    }
+    await recordSets(userId, sessionId, [
+      { ...set, clientId: crypto.randomUUID(), setNumber: 1, weight: 100 },
+      { ...set, clientId: crypto.randomUUID(), setNumber: 2, weight: 120, isDropSet: true },
+    ])
+    await finishSession(userId, sessionId, CLEAN)
+
+    expect((await lastTime(slot.exercise.id))?.sets).toMatchObject([{ weight: 100 }])
+    const bests = await getPersonalBests(userId, [slot.exercise.id])
+    expect(bests.get(slot.exercise.id)?.weight).toBe(100)
+  })
 
   it('passes over the deload for the last normal week', async () => {
     await train(anchor(), { week: 5, weight: 105 })

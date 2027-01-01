@@ -6,6 +6,7 @@ import { TodayOffline } from '@/components/app/offline-copy'
 import { Card, CardLabel } from '@/components/ledger/card'
 import { MissedBanner } from '@/components/session/missed-banner'
 import { StartSessionButton } from '@/components/session/start-session'
+import { joinNames } from '@/lib/format'
 import { requireUser } from '@/lib/auth/guards'
 import { getActiveProgram, getBlockBuiltAt } from '@/lib/db/programs'
 import {
@@ -15,6 +16,7 @@ import {
   getVolumeAdjustments,
 } from '@/lib/db/sessions'
 import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
+import { hasDropSetsIn } from '@/lib/program/drop-sets'
 import { effortText, weekPrescription } from '@/lib/program/progression'
 import {
   daysBetween,
@@ -152,6 +154,14 @@ export default async function TodayPage() {
               </li>
             ))}
           </ul>
+          {hasDropSetsIn(next.weekIndex) && today.slots.some((slot) => slot.hasDropSet) && (
+            <p className="text-dim mt-2 text-[11.5px] leading-[1.5]">
+              {joinNames(
+                today.slots.filter((slot) => slot.hasDropSet).map((slot) => slot.exercise.name),
+              )}{' '}
+              can end with a drop set.
+            </p>
+          )}
           {today.slots.some((slot) => slot.supersetGroup) && (
             <p className="text-ok mt-2 text-[11.5px] leading-[1.5]">
               Lifts joined by a green line are a superset. Do one set of each in turn, then rest.

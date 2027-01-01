@@ -71,6 +71,7 @@ export async function generateProgramAction(
     priorityMuscles: formData.getAll('priorityMuscles'),
     experience: formData.get('experience'),
     supersets: formData.get('supersets') !== 'off',
+    dropSets: formData.get('dropSets') === 'on',
     excludedExerciseIds: formData.getAll('excludedExerciseIds'),
   })
 
@@ -309,6 +310,7 @@ function toComposedDays(program: StoredProgram) {
       repRangeHigh: slot.repRangeHigh,
       restSeconds: slot.restSeconds,
       supersetGroup: slot.supersetGroup,
+      hasDropSet: slot.hasDropSet,
     })),
   }))
 }

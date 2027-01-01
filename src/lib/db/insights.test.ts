@@ -39,6 +39,19 @@ describe.skipIf(!hasDatabase).sequential('insight queries', () => {
         isWarmup: false,
         completedAt: new Date(),
       },
+      // Everything below counts one set, so a drop that slipped through would show.
+      {
+        clientId: crypto.randomUUID(),
+        exerciseId: slot.exerciseId,
+        programSlotId: slot.id,
+        setNumber: 2,
+        weight: 75,
+        reps: 7,
+        rir: 0,
+        isWarmup: false,
+        isDropSet: true,
+        completedAt: new Date(),
+      },
     ])
     await finishSession(userId, sessionId, { pump: 1, soreness: 1, jointPain: 0, workload: 1 })
   }, 60_000)
