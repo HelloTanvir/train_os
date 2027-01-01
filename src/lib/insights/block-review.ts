@@ -418,6 +418,9 @@ function settingChanges(before: Constraints, after: Constraints): string[] {
   if (before.sessionMinutes !== after.sessionMinutes) {
     changes.push(`Minutes a session: ${before.sessionMinutes} to ${after.sessionMinutes}.`)
   }
+  if (before.supersets !== after.supersets) {
+    changes.push(`Supersets: turned ${after.supersets ? 'on' : 'off'}.`)
+  }
 
   const gained = lost(after.availableEquipment, before.availableEquipment)
   const gone = lost(before.availableEquipment, after.availableEquipment)

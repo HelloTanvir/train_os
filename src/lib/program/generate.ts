@@ -105,7 +105,7 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
   )
 
   const capped = capDirectSetsPerSession(days, BUDGETED_MUSCLES)
-  const trimmed = trimToTimeBudget(days, constraints.sessionMinutes)
+  const trimmed = trimToTimeBudget(days, constraints)
   // The cap chose destinations before the clock had its turn, and the clock deletes slots.
   const redistributed = reconcileRedistribution(days, capped)
 

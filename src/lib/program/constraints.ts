@@ -16,6 +16,8 @@ export const constraintsSchema = z.object({
     .max(2, 'Two priorities at most — a third means none of them are priorities.')
     .refine(unique, 'Duplicate priority muscle.'),
   experience: experienceSchema,
+  /** Plans from before the choice existed always had them. */
+  supersets: z.boolean().default(true),
   excludedExerciseIds: z.array(z.string().min(1)).refine(unique, 'Duplicate exclusion.'),
 })
 

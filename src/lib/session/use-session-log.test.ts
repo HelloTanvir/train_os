@@ -144,6 +144,8 @@ async function openSession(
     complete: (index: number) => hook.completeSet(slotId, index, 2),
     addSet: () => act(async () => hook.addSet(slotId)),
     resize: (sets: number) => act(async () => hook.resize(new Map([[slotId, sets]]))),
+    split: (isSplit: boolean) => act(async () => hook.splitSuperset([slotId], isSplit)),
+    isSplit: () => hook.log[0]?.isSplit,
     swap: (to: string) => act(async () => hook.swapLift(slotId, to)),
     /** The lift on the card, and the weight one tap on a row would log. */
     lift: () => slotToday(slots[0]!, hook.log[0]).exerciseId,
@@ -410,6 +412,18 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
       expect(screen.ticked()).toEqual([100, null, null])
       await reload()
       expect(screen.ticked()).toEqual([100, null, null])
+    })
+
+    it('remembers a superset done one at a time through a reload and a refresh', async () => {
+      await screen.split(true)
+      await reload()
+      expect(screen.isSplit()).toBe(true)
+      await screen.refresh()
+      expect(screen.isSplit()).toBe(true)
+
+      await screen.split(false)
+      await reload()
+      expect(screen.isSplit()).toBe(false)
     })
 
     it('leaves a lift out, and still shows a set another device logs for it', async () => {

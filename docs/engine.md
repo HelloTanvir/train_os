@@ -42,6 +42,7 @@ exposure in the week; surplus with nowhere to go is reported rather than silentl
 **Supersets.** Two consecutive non-anchor slots pair only when they share no muscle and cross
 movement families. Anchors never pair: a superset raises perceived exertion and muscle damage,
 and the anchor is the lift the block's progression is measured by.
+The user can turn supersets off, which usually means fewer lifts in the same time.
 
 **The clock.** A session over its time budget loses slots from the bottom, isolation first,
 never an anchor. Pairing is recomputed on every pass, because a pair that fits is a slot that

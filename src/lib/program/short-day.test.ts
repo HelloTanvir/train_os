@@ -20,6 +20,7 @@ const DAYS = ([2, 3, 4, 5, 6] as const).flatMap((daysPerWeek) =>
         availableEquipment: [...PROGRAMMABLE_EQUIPMENT],
         priorityMuscles: [],
         experience: 'INTERMEDIATE',
+        supersets: true,
         excludedExerciseIds: [],
       },
       catalogue: fullCatalogue(),

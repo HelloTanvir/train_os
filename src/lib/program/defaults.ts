@@ -13,5 +13,6 @@ export const DEFAULT_CONSTRAINTS: Constraints = {
   availableEquipment: ['BARBELL', 'DUMBBELL', 'MACHINE', 'CABLE', 'BODYWEIGHT'],
   priorityMuscles: [],
   experience: 'INTERMEDIATE',
+  supersets: true,
   excludedExerciseIds: [],
 }

@@ -345,6 +345,7 @@ describe('compareBlocks', () => {
           daysPerWeek: 3,
           experience: 'ADVANCED',
           sessionMinutes: 45,
+          supersets: false,
           availableEquipment: ['DUMBBELL', 'BODYWEIGHT'],
           priorityMuscles: ['SIDE_DELT'],
         },
@@ -355,6 +356,7 @@ describe('compareBlocks', () => {
       'Days a week: 4 to 3.',
       expect.stringMatching(/^Training experience: “6 months to 2 years” is now “/),
       'Minutes a session: 60 to 45.',
+      'Supersets: turned off.',
       'Equipment removed: barbell, machine, cable.',
       'Priority muscles: none to side delt.',
     ])

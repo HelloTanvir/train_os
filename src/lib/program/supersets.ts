@@ -74,9 +74,13 @@ export function canPair(first: PairableSlot, second: PairableSlot): boolean {
  * Greedy is correct here rather than merely convenient: the slot order encodes the session's
  * priority, so pairing the earliest eligible neighbours keeps the saving where the session
  * still has slots to lose.
+ *
+ * `isAllowed` is the user's choice. It is asked for here, and not by each caller, because every
+ * change to a day's lifts ends in this function and any of them could pair lifts again.
  */
-export function pairSupersets<T extends PairableSlot>(slots: T[]): T[] {
+export function pairSupersets<T extends PairableSlot>(slots: T[], isAllowed: boolean): T[] {
   for (const slot of slots) slot.supersetGroup = null
+  if (!isAllowed) return slots
 
   for (let index = 0; index < slots.length - 1; index += 1) {
     const first = slots[index]

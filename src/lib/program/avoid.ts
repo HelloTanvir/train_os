@@ -19,6 +19,7 @@ export function withoutLift(
   /** Lifts that may be chosen, so without ones that hurt or are unwanted. */
   candidates: readonly CatalogueExercise[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
+  supersets: boolean,
   experience?: Experience,
 ): { days: ComposedDay[]; replacement: CatalogueExercise | null; removed: boolean } {
   const inPlan = new Set(days.flatMap((day) => day.slots.map((slot) => slot.exercise.id)))
@@ -54,7 +55,7 @@ export function withoutLift(
       removed = true
       return []
     })
-    pairSupersets(slots)
+    pairSupersets(slots, supersets)
     return { ...day, slots }
   })
   return { days: changed, replacement, removed }

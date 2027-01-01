@@ -31,8 +31,8 @@ export function WhyThisPlan({
             <p className="text-dim mt-1.5 text-[12.5px] leading-[1.55]">{report.splitRationale}</p>
             <p className="text-dim mt-2 text-[12.5px] leading-[1.55]">
               Big lifts come first, while you are fresh, because whatever starts a workout gains the
-              most strength. Smaller lifts that do not tire each other are paired, which gives the
-              same work in less time.
+              most strength. Supersets join two smaller lifts that do not tire each other, which
+              gives the same work in less time.
             </p>
           </section>
           {children}

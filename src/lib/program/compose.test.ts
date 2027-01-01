@@ -132,7 +132,7 @@ describe('trimToTimeBudget', () => {
   it.each([45, 60, 90] as const)('brings every session inside %i minutes', (minutes) => {
     const { days } = composeWeek(SPLIT_BY_DAYS[4].days, fullCatalogue(), selectionOptions())
     capDirectSetsPerSession(days, BUDGETED_MUSCLES)
-    trimToTimeBudget(days, minutes)
+    trimToTimeBudget(days, { sessionMinutes: minutes, supersets: true })
 
     for (const day of days) {
       expect(estimateSessionMinutes(day.slots)).toBeLessThanOrEqual(minutes)
@@ -143,7 +143,7 @@ describe('trimToTimeBudget', () => {
     const { days } = composeWeek(SPLIT_BY_DAYS[4].days, fullCatalogue(), selectionOptions())
     const anchorsBefore = days.flatMap((d) => d.slots.filter((s) => s.role === 'ANCHOR')).length
 
-    trimToTimeBudget(days, 45)
+    trimToTimeBudget(days, { sessionMinutes: 45, supersets: true })
 
     const anchorsAfter = days.flatMap((d) => d.slots.filter((s) => s.role === 'ANCHOR')).length
     expect(anchorsAfter).toBe(anchorsBefore)
@@ -151,7 +151,7 @@ describe('trimToTimeBudget', () => {
 
   it('takes isolation before secondary, within each session', () => {
     const { days } = composeWeek(SPLIT_BY_DAYS[4].days, fullCatalogue(), selectionOptions())
-    const removed = trimToTimeBudget(days, 45)
+    const removed = trimToTimeBudget(days, { sessionMinutes: 45, supersets: true })
 
     for (const day of days) {
       const roles = removed.filter((slot) => slot.dayIndex === day.dayIndex).map((s) => s.role)
@@ -167,6 +167,6 @@ describe('trimToTimeBudget', () => {
   it('leaves a ninety-minute session alone', () => {
     const { days } = composeWeek(SPLIT_BY_DAYS[4].days, fullCatalogue(), selectionOptions())
     capDirectSetsPerSession(days, BUDGETED_MUSCLES)
-    expect(trimToTimeBudget(days, 90)).toEqual([])
+    expect(trimToTimeBudget(days, { sessionMinutes: 90, supersets: true })).toEqual([])
   })
 })

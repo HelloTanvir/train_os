@@ -199,6 +199,17 @@ describe.skipIf(!hasDatabase).sequential('earned set changes across a swap', () 
     expect((await adjustmentsFor(0)).size).toBe(0)
   })
 
+  it('does not bring supersets back for somebody who turned them off', async () => {
+    await giveUserAProgram(caller.id, { supersets: false })
+    const before = anchorIds(await activeProgram(), 0)
+    await finish(await openSession(0), PAIN)
+
+    const after = await activeProgram()
+    expect(anchorIds(after, 0)).not.toEqual(before)
+    expect(after.constraints.supersets).toBe(false)
+    expect(after.days.flatMap((day) => day.slots).every((slot) => !slot.supersetGroup)).toBe(true)
+  })
+
   it('does not swap twice when a joint-pain finish is retried', async () => {
     // Upper A: its barbell row still has a gentler lift to fall to after the first swap.
     const sessionId = await openSession(0)

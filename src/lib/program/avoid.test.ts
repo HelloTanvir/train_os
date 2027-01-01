@@ -102,12 +102,12 @@ describe.skipIf(!hasDatabase).sequential('a lift the user never wants', () => {
     const days: ComposedDay[] = program.days.map((day) => ({ ...day, key: day.name }))
     const day = days.find((entry) => entry.slots.some((slot) => slot.exercise.id === exercise.id))!
 
-    const without = withoutLift([day], exercise.id, [], new Set())
+    const without = withoutLift([day], exercise.id, [], new Set(), true)
     expect(without).toMatchObject({ replacement: null, removed: true })
     expect(without.days[0]!.slots).toHaveLength(day.slots.length - 1)
 
     const only = { ...day, slots: day.slots.filter((slot) => slot.exercise.id === exercise.id) }
-    expect(withoutLift([only], exercise.id, [], new Set())).toMatchObject({
+    expect(withoutLift([only], exercise.id, [], new Set(), true)).toMatchObject({
       removed: false,
       days: [{ slots: [{ exercise: { id: exercise.id } }] }],
     })
@@ -136,7 +136,7 @@ describe('a stand-in for a new lifter', () => {
     ],
   }
   const standIn = (candidates: typeof library) =>
-    withoutLift([day], unwanted.id, candidates, new Set(['BODYWEIGHT', 'CABLE']), 'BEGINNER')
+    withoutLift([day], unwanted.id, candidates, new Set(['BODYWEIGHT', 'CABLE']), true, 'BEGINNER')
       .replacement?.slug
 
   it('is an easier lift where there is one, and a hard one where there is not', () => {

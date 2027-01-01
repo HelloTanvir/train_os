@@ -182,6 +182,8 @@ export const sessionDraftSchema = z.object({
       exerciseId: z.string().optional(),
       /** Sets the user asked for on top of the plan, or below zero when today was shortened. */
       extraSets: z.number().int().optional(),
+      /** The user is doing this half of a superset by itself today. */
+      isSplit: z.boolean().optional(),
       sets: z.array(
         z.object({
           clientId: z.string(),
