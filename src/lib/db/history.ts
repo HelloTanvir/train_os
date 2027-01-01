@@ -1,6 +1,8 @@
 import 'server-only'
+import { z } from 'zod'
 import type { HistoryImport, ImportedWorkoutInput } from '@/lib/validation/history'
 import { matchLifts } from '@/lib/history/match'
+import { isDeloadWeek } from '@/lib/program/progression'
 import { convertLoad } from '@/lib/training/load'
 import type { Unit } from '@/lib/validation/domain'
 import { db } from './client'
@@ -223,4 +225,80 @@ export async function getFullHistory(userId: string): Promise<ImportedWorkoutInp
     sets: setLogs.map(({ exercise, ...set }) => ({ ...set, liftName: exercise.name })),
   }))
   return [...imported, ...logged].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
+}
+
+/** More than a whole block of a lift done once a week, and still a short scroll. */
+const SESSIONS_SHOWN = 10
+
+export interface LiftSession {
+  /** When it started, as an ISO string: the phone formats it for where it is. */
+  startedAt: string
+  isDeload: boolean
+  sets: { weight: number; reps: number }[]
+}
+
+const liftSetRowSchema = z.object({
+  exerciseId: z.string(),
+  workoutId: z.string(),
+  startedAt: z.date(),
+  weekIndex: z.number().int().nullable(),
+  weight: z.number(),
+  reps: z.number().int(),
+})
+
+/**
+ * The last workouts with each lift, newest first, imported ones included.
+ *
+ * For reading, not for working anything out: progression has its own rules for which session counts
+ * as last time. Ranked in the database, for the reason getPreviousPerformance is.
+ */
+export async function getLiftSessions(
+  userId: string,
+  exerciseIds: readonly string[],
+): Promise<Map<string, LiftSession[]>> {
+  if (exerciseIds.length === 0) return new Map()
+
+  const rows = await db().$queryRaw`
+    WITH performed AS (
+      SELECT l."exerciseId", s."id" AS "workoutId", s."startedAt", s."weekIndex",
+        l."weight", l."reps", l."completedAt" AS "doneAt", l."setNumber" AS "position"
+      FROM "SetLog" l
+      JOIN "Session" s ON s."id" = l."sessionId"
+      WHERE s."userId" = ${userId}
+        AND s."status" = 'COMPLETED'
+        AND l."exerciseId" = ANY(${[...exerciseIds]}::text[])
+        AND l."isWarmup" = false
+      UNION ALL
+      SELECT i."exerciseId", w."id", w."startedAt", NULL,
+        i."weight", i."reps", w."startedAt", i."position"
+      FROM "ImportedSet" i
+      JOIN "ImportedWorkout" w ON w."id" = i."workoutId"
+      WHERE w."userId" = ${userId}
+        AND i."exerciseId" = ANY(${[...exerciseIds]}::text[])
+        AND i."isWarmup" = false
+    ), ranked AS (
+      SELECT *, DENSE_RANK() OVER (
+        PARTITION BY "exerciseId" ORDER BY "startedAt" DESC, "workoutId"
+      ) AS "recency"
+      FROM performed
+    )
+    SELECT "exerciseId", "workoutId", "startedAt", "weekIndex", "weight", "reps"
+    FROM ranked
+    WHERE "recency" <= ${SESSIONS_SHOWN}
+    ORDER BY "exerciseId", "recency", "doneAt", "position"
+  `
+
+  const byLift = new Map<string, Map<string, LiftSession>>()
+  for (const row of z.array(liftSetRowSchema).parse(rows)) {
+    const sessions = byLift.get(row.exerciseId) ?? new Map<string, LiftSession>()
+    const session = sessions.get(row.workoutId) ?? {
+      startedAt: row.startedAt.toISOString(),
+      isDeload: row.weekIndex !== null && isDeloadWeek(row.weekIndex),
+      sets: [],
+    }
+    session.sets.push({ weight: row.weight, reps: row.reps })
+    sessions.set(row.workoutId, session)
+    byLift.set(row.exerciseId, sessions)
+  }
+  return new Map([...byLift].map(([id, sessions]) => [id, [...sessions.values()]]))
 }
