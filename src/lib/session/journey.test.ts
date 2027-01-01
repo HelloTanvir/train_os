@@ -97,7 +97,7 @@ describe.skipIf(!hasDatabase).sequential('a block from start to adjustment', () 
     const program = await getActiveProgram(userId)
     const day = program!.days[0]!
 
-    const verdict = autoregulate({ pump: 0, soreness: 0, jointPain: 0, workload: 0 })
+    const verdict = autoregulate({ pump: 0, soreness: 0, jointPain: 0, workload: 0 }, true)
     expect(verdict.setDelta).toBe(2)
 
     const muscles = [

@@ -1,9 +1,10 @@
 import 'server-only'
 import { db } from '@/lib/db/client'
+import { getVolumeAdjustments } from '@/lib/db/sessions'
 import { finishSession } from '@/lib/db/sessions-write'
 import { replacedLifts } from '@/lib/program/adjust'
-import { autoregulate } from '@/lib/program/autoregulation'
-import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
+import { autoregulate, workDone } from '@/lib/program/autoregulation'
+import { effectiveDay } from '@/lib/program/effective'
 import type { SessionFeedbackInput } from '@/lib/validation/session'
 import { findJointPainSwap, swapPainfulLifts } from './joint-pain-swap'
 
@@ -38,7 +39,9 @@ export async function finishWorkout(
           slots: {
             select: {
               id: true,
+              order: true,
               role: true,
+              targetSets: true,
               exercise: { select: { id: true, primaryMuscle: true } },
             },
           },
@@ -56,12 +59,23 @@ export async function finishWorkout(
     return 'That lift is not part of this session.'
   }
 
-  const verdict = autoregulate(feedback)
+  const { dayIndex, program } = session.programDay
+  const position = { dayIndex, weekIndex: session.weekIndex }
+  const rootProgramId = program.rootProgramId ?? program.id
+  const earned = await getVolumeAdjustments(userId, rootProgramId, position)
+  const { isComplete, muscles } = workDone(
+    effectiveDay(session.programDay, session.weekIndex, earned).slots.map((slot) => ({
+      muscle: slot.exercise.primaryMuscle,
+      askedSets: slot.effectiveSets,
+      doneSets: session.setLogs.filter((set) => set.programSlotId === slot.id).length,
+    })),
+  )
+  const verdict = autoregulate(feedback, isComplete)
 
   const adjustments =
     verdict.volumeHeld || verdict.setDelta === 0
       ? []
-      : trainedMuscles(session.programDay.slots).map((muscle) => ({
+      : muscles.map((muscle) => ({
           muscle,
           setDelta: verdict.setDelta,
           reason: verdict.reasons.join(', '),
@@ -72,13 +86,7 @@ export async function finishWorkout(
   await finishSession(userId, sessionId, feedback, adjustments, endedAt)
 
   if (verdict.volumeHeld) {
-    const { dayIndex, program } = session.programDay
-    const swap = await findJointPainSwap(userId, {
-      rootProgramId: program.rootProgramId ?? program.id,
-      dayIndex,
-      weekIndex: session.weekIndex,
-      exerciseIds,
-    })
+    const swap = await findJointPainSwap(userId, { rootProgramId, ...position, exerciseIds })
     if (swap) {
       const replacedIds = replacedLifts(
         session.programDay.slots.map((slot) => ({
@@ -93,17 +101,4 @@ export async function finishWorkout(
   }
 
   return null
-}
-
-function trainedMuscles(
-  slots: readonly { role: string; exercise: { primaryMuscle: string } }[],
-): BudgetedMuscle[] {
-  const budgeted = new Set<string>(BUDGETED_MUSCLES)
-  return [
-    ...new Set(
-      slots
-        .filter((slot) => budgeted.has(slot.exercise.primaryMuscle))
-        .map((slot) => slot.exercise.primaryMuscle as BudgetedMuscle),
-    ),
-  ]
 }

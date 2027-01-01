@@ -13,12 +13,7 @@ import { constraintsSchema } from '@/lib/program/constraints'
 import { effectiveDay } from '@/lib/program/effective'
 import { findJointPainSwap } from '@/lib/session/joint-pain-swap'
 import { getLiftOptions, getSessionSlots } from '@/lib/session/session-slots'
-import {
-  BUDGETED_MUSCLES,
-  JOINT_ANSWERS,
-  type BudgetedMuscle,
-  type JointAnswer,
-} from '@/lib/validation/domain'
+import { JOINT_ANSWERS, type JointAnswer } from '@/lib/validation/domain'
 
 export const metadata: Metadata = { title: 'Session · Ledger' }
 
@@ -132,15 +127,6 @@ export default async function SessionPage({
     getLiftOptions(user.id, constraints),
   ])
 
-  const budgeted = new Set<string>(BUDGETED_MUSCLES)
-  const muscles = [
-    ...new Set(
-      session.programDay.slots
-        .map((slot) => slot.exercise.primaryMuscle)
-        .filter((muscle): muscle is BudgetedMuscle => budgeted.has(muscle)),
-    ),
-  ]
-
   return (
     <SessionScreen
       // One screen per session. It is not remounted when the server's sets change, because that
@@ -154,7 +140,6 @@ export default async function SessionPage({
       experience={constraints.experience}
       plannedSlots={slots}
       liftOptions={liftOptions}
-      muscles={muscles}
       jointPainPlans={jointPainSwap && summarisePlans(jointPainSwap.plans)}
       unit={user.unitPreference}
     />

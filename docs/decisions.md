@@ -974,6 +974,34 @@ between workouts, and it would double the numbers on a small screen.
 Accepted for now: a workout finished with no signal is missing until it has been sent, as it is from
 "Last time".
 
+### 2027-01-01 — A workout can be shortened for the day
+
+Somebody with 30 minutes had to guess what to skip. "Short on time?" in the workout now asks how long
+there is, and `shortenDay` fits what is left of it into that.
+
+**Sets go before lifts.** Dropping whole lifts, as `trimToTimeBudget` does, was tried first on 26
+generated workouts. At 30 minutes it left one lift on every day with two main ones, because a main
+lift with its rests and the warm-up takes 20. Cutting to two sets each kept three or four.
+
+- Evidence: a review found younger people keep strength and size for months on as little as one set per
+  exercise, if the weight stays up; older people may need two or three
+  ([Spiering 2021](https://pubmed.ncbi.nlm.nih.gov/33629972/)).
+- Product choices: two sets as the floor, the three times on offer, and the order of cuts.
+- Shorter rests were rejected. They make the same weight harder, so it stops comparing with last week.
+
+**Nothing is sent and there is no migration.** The draft on the phone already held sets added to a lift.
+A shortened one holds a negative number, and a set left out is simply one not logged. Progression
+already asks for the whole prescription before it adds weight, so a short day cannot earn an increase.
+
+**A workout with planned sets left out never adds sets.** Answering "Easy" after half a workout used to
+add sets to every muscle of the day, trained or not. Sets are now cut only from the muscles trained, and
+added only after a whole workout. This covers every unfinished workout, shortened or not, and
+`learnCarriedSets` already ignored "easy" from one.
+
+Accepted for now: a second device shows the whole workout, as it does with a swap. The block review
+counts the sets left out as not done, without saying why. "Too much" after a short day still counts
+against a muscle that was left out when the next block is built.
+
 ### 2027-01-01 — Training days say when, not which
 
 The user picked how many days a week and never which ones, so Today could not tell a rest day from a

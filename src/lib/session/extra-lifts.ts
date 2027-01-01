@@ -1,11 +1,11 @@
-import type { Equipment, Unit } from '@/lib/validation/domain'
+import type { Equipment, Muscle, Unit } from '@/lib/validation/domain'
 import type { SessionSlotView } from './session-slots'
 
 /** A lift the user can add to a workout, with just enough to log it when there is no signal. */
 export interface LiftOption {
   id: string
   name: string
-  muscle: string
+  muscle: Muscle
   equipment: Equipment
   repRangeLow: number
   repRangeHigh: number
@@ -28,13 +28,16 @@ export function isExtraSlot(slotId: string): boolean {
 
 /** The lift with no history or guide, until the server fills them in. */
 export function bareExtraSlot(
-  { id, name, equipment, repRangeLow, repRangeHigh }: LiftOption,
+  { id, name, muscle, equipment, repRangeLow, repRangeHigh }: LiftOption,
   { targetRir, unit }: { targetRir: number; unit: Unit },
 ): SessionSlotView {
   return {
     slotId: extraSlotId(id),
     exerciseId: id,
     name,
+    role: 'ISOLATION',
+    muscle,
+    isUnilateral: false,
     equipment,
     repRangeLow,
     repRangeHigh,
