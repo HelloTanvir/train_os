@@ -918,6 +918,49 @@ weight alone and says so.
 - The lifts are a short list. Push-ups and leg raises also use body weight, but only a part of it.
 - Entries are in the user's unit and are not converted when it changes, like every logged weight.
 
+### 2027-01-01 — Saying how many reps were left is what logs a set
+
+The reps-left answer came pre-filled with the week's target, so a tap on Done stored an effort nobody
+had given. The target falls every week, so the same 40 × 8 for three weeks was saved as 3, 2 and 1
+left, and Progress reported a steady lift as going backwards.
+
+**Six buttons, 0 to 5+, replace Done.** Following the plan is still one tap, and every stored answer is
+the lifter's. Nothing is highlighted, because a marked target is an answer waiting to be agreed with.
+A wrong tap is fixed like any other set, by tapping the set, which then shows the answer it had.
+
+Rejected:
+
+- Keeping Done and storing "unknown". `SetLog.rir` would become nullable, and estimated strength,
+  records, trends and the next weight would each need a rule for sets with no effort.
+- Asking first and then enabling Done. Two taps for every set of every workout.
+
+Sets logged before this keep their stored answer. Nothing says which ones were given.
+
+**The log buttons stay above the rest bar.** The bar covers the bottom of the screen and the card grows
+with each set done, so late in a lift the button was underneath it. After every set the screen scrolls
+the lift to the top, or its buttons to just above the bar when a short phone cannot fit both.
+
+**Finishing no longer calls a workout "clean".** That text came from the four answers alone, which say
+nothing about reps. The sheet now names the lifts that came in under their range, and does not suggest
+adding weight after them. Reps still do not change the number of sets.
+
+### 2027-01-01 — A lift's history, during the workout
+
+The open lift showed last time's set and nothing before it. Checking how a lift had been going meant
+leaving the workout for Progress, which needs signal. A History button now opens the last ten
+workouts with that lift over the workout, newest first, with the best set above them.
+
+It is loaded with the page, for stand-ins too, as the guides are: the question comes up in a gym,
+where signal is worst. Fetching it on tap was rejected for that reason. A lift added with no signal
+says its history is not loaded, because "none" might not be true.
+
+Imported workouts are in the list, since they are what the user lifted. Easy weeks are marked, or the
+drop would look like lost strength. Reps left is not shown: weight and reps are what the eye compares
+between workouts, and it would double the numbers on a small screen.
+
+Accepted for now: a workout finished with no signal is missing until it has been sent, as it is from
+"Last time".
+
 ### 2027-01-01 — A guest demo is a second installation
 
 A demo needs a way in without an account. It runs as its own copy, with its own database, and

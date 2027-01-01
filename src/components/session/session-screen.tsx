@@ -9,6 +9,7 @@ import { AddLiftSheet } from '@/components/session/add-lift-sheet'
 import { CancelWorkout } from '@/components/session/cancel-workout'
 import { ExerciseSheet } from '@/components/session/exercise-sheet'
 import { FinishSheet } from '@/components/session/finish-sheet'
+import { LiftHistory } from '@/components/session/lift-history'
 import { LiftNote } from '@/components/session/lift-note'
 import { LoadGuide } from '@/components/session/load-guide'
 import { RestTimer, type RestState } from '@/components/session/rest-timer'
@@ -155,6 +156,7 @@ export function SessionScreen({
   // The lift open for logging. Null follows the workout: the first one with a set left.
   const [openedId, setOpenedId] = useState<string | null>(null)
   const openCard = useRef<HTMLDivElement>(null)
+  const logRow = useRef<HTMLDivElement>(null)
   const reduceMotion = useReducedMotion()
 
   const today = slots.map((planned) => {
@@ -166,13 +168,13 @@ export function SessionScreen({
 
   // The lift that opens can be off screen, and the one that closed took the focus with it.
   useEffect(() => {
-    if (!openedId) return
-    openCard.current?.focus({ preventScroll: true })
-    openCard.current?.scrollIntoView({
-      block: 'start',
-      behavior: reduceMotion ? 'auto' : 'smooth',
-    })
-  }, [openedId, reduceMotion])
+    if (openedId) openCard.current?.focus({ preventScroll: true })
+  }, [openedId])
+
+  // Every set can make the card taller and starts a rest, whose bar covers the bottom of the screen.
+  useEffect(() => {
+    if (openedId && openCard.current) showLift(openCard.current, logRow.current, reduceMotion)
+  }, [openedId, restId, reduceMotion])
 
   /** After a set: opens whatever comes next, and rests for as long as that needs. */
   const moveOn = (slotId: string, index: number) => {
@@ -200,6 +202,16 @@ export function SessionScreen({
       label: next === done ? `Rest, then ${next.name} again` : `Rest, then ${next.name}`,
     })
   }
+
+  const missedLifts = today.flatMap(({ planned, slot, sets }) =>
+    sets
+      .filter((set) => set.done && Number(set.reps) < slot.repRangeLow)
+      .map(
+        (set) =>
+          [planned, ...planned.alternatives].find((lift) => lift.exerciseId === set.exerciseId)
+            ?.name ?? slot.name,
+      ),
+  )
 
   const inUse = new Set(today.map(({ slot }) => slot.exerciseId))
 
@@ -283,8 +295,9 @@ export function SessionScreen({
                 </p>
               )}
 
-              <div className="my-3 flex gap-2">
+              <div className="my-3 flex flex-wrap gap-2 *:w-auto *:flex-auto">
                 <ExerciseSheet guide={slot.guide} />
+                <LiftHistory lift={slot} unit={unit} />
                 {!isExtraSlot(slot.slotId) && (
                   <SwapSheet
                     current={slot}
@@ -324,6 +337,7 @@ export function SessionScreen({
               <LoadGuide slot={slot} sets={sets} exerciseName={slot.name} ramp={slot.warmup} />
 
               <SetEntry
+                logRef={logRow}
                 slot={slot}
                 liftNames={
                   new Map(
@@ -335,8 +349,8 @@ export function SessionScreen({
                 unit={unit}
                 refusal={refusals[`${slot.slotId}:${index}`]}
                 onChange={(at, patch) => update(slot.slotId, at, patch)}
-                onComplete={(at) => {
-                  const result = completeSet(slot.slotId, at)
+                onComplete={(at, repsLeft) => {
+                  const result = completeSet(slot.slotId, at, repsLeft)
                   setRefusals((current) => ({
                     ...current,
                     [`${slot.slotId}:${at}`]: result.ok ? '' : result.reason,
@@ -413,6 +427,7 @@ export function SessionScreen({
         extraLifts={today
           .filter(({ slot, sets }) => isExtraSlot(slot.slotId) && sets.some((set) => set.done))
           .map(({ slot }) => slot)}
+        missedLifts={[...new Set(missedLifts)]}
         jointPainPlans={jointPainPlans}
         weekIndex={weekIndex}
         totalWeeks={totalWeeks}
@@ -420,6 +435,25 @@ export function SessionScreen({
       />
     </>
   )
+}
+
+/**
+ * Scrolls the open lift to the top, or its log buttons above the rest bar when both do not fit:
+ * logging the next set must never need a scroll first.
+ */
+function showLift(card: HTMLElement, logRow: HTMLElement | null, reduceMotion: boolean | null) {
+  const behavior = reduceMotion ? 'auto' : 'smooth'
+  const screen = card.closest('main')
+  if (logRow && screen) {
+    const headerHeight = parseFloat(getComputedStyle(screen).scrollPaddingTop)
+    const restBarHeight = parseFloat(getComputedStyle(logRow).scrollMarginBottom)
+    const needed = logRow.getBoundingClientRect().bottom - card.getBoundingClientRect().top
+    if (needed > screen.clientHeight - headerHeight - restBarHeight) {
+      logRow.scrollIntoView({ block: 'end', behavior })
+      return
+    }
+  }
+  card.scrollIntoView({ block: 'start', behavior })
 }
 
 /** A lift that is not open: its name, what it asks for and how far along it is. */
