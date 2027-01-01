@@ -62,7 +62,8 @@ times a week, frequently with no signal at all. The ordering is the feature.
 4. _Then_ the network is attempted, and its failure is a small line of text rather than a
    blocked interface.
 
-Empty fields fall back to last session's numbers, so repeating what you did is one tap and
+The tap that logs a set is the answer to how many reps were left, which has no default.
+An empty weight or reps falls back to last session's numbers, so repeating what you did is one tap and
 nothing typed. On a new lift they fall back to what the set before suggests, and a tick with no weight is refused. A `clientId` generated on the device makes replaying the queue idempotent —
 the database refuses the duplicate, so the client never has to remember what it already sent.
 Undo goes through the same queue: the latest intention for each `clientId` replaces the one

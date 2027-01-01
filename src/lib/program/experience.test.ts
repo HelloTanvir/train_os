@@ -22,7 +22,7 @@ const generate = (overrides: Partial<Constraints>) =>
     catalogue: fullCatalogue(),
   })
 
-const WEEKS = ([3, 4, 5, 6] as const).flatMap((daysPerWeek) =>
+const WEEKS = ([2, 3, 4, 5, 6] as const).flatMap((daysPerWeek) =>
   ([45, 60, 90] as const).map((sessionMinutes) => ({ daysPerWeek, sessionMinutes })),
 )
 

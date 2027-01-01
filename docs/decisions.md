@@ -563,6 +563,19 @@ more than it has. Machines, cables and kettlebells keep the usual steps. The bar
 phone, so without 1.25 kg plates a lift on a 7.5 kg bar can be suggested a weight one step off; the
 plates line shows what it makes.
 
+### 2027-01-01 — A two-day plan
+
+The shortest plan was three days. Two days is now two full-body workouts, each with two main lifts, and
+together they pass the same checks as every split: every muscle twice, every required movement once.
+
+- The day templates hold ten lifts, which fills ninety minutes, and the clock cuts them for shorter
+  ones. Abs sit above the second lateral raise, because at an hour the abs came out at zero.
+- Most muscles end under target, and the plan says so. Lower targets for two days were rejected: the
+  target is what a muscle needs, and the calendar does not change that.
+
+Accepted for now: at 45 minutes only the compounds fit, so abs, calves and side delts get nothing,
+much as they already do at three days.
+
 ## Joint pain
 
 ### 2026-12-24 — Joint-pain swaps step down one level
@@ -945,6 +958,32 @@ weight alone and says so.
 - The lifts are a short list. Push-ups and leg raises also use body weight, but only a part of it.
 - Entries are in the user's unit and are not converted when it changes, like every logged weight.
 
+### 2027-01-01 — Saying how many reps were left is what logs a set
+
+The reps-left answer came pre-filled with the week's target, so a tap on Done stored an effort nobody
+had given. The target falls every week, so the same 40 × 8 for three weeks was saved as 3, 2 and 1
+left, and Progress reported a steady lift as going backwards.
+
+**Six buttons, 0 to 5+, replace Done.** Following the plan is still one tap, and every stored answer is
+the lifter's. Nothing is highlighted, because a marked target is an answer waiting to be agreed with.
+A wrong tap is fixed like any other set, by tapping the set, which then shows the answer it had.
+
+Rejected:
+
+- Keeping Done and storing "unknown". `SetLog.rir` would become nullable, and estimated strength,
+  records, trends and the next weight would each need a rule for sets with no effort.
+- Asking first and then enabling Done. Two taps for every set of every workout.
+
+Sets logged before this keep their stored answer. Nothing says which ones were given.
+
+**The log buttons stay above the rest bar.** The bar covers the bottom of the screen and the card grows
+with each set done, so late in a lift the button was underneath it. After every set the screen scrolls
+the lift to the top, or its buttons to just above the bar when a short phone cannot fit both.
+
+**Finishing no longer calls a workout "clean".** That text came from the four answers alone, which say
+nothing about reps. The sheet now names the lifts that came in under their range, and does not suggest
+adding weight after them. Reps still do not change the number of sets.
+
 ### 2027-01-01 — A lift's history, during the workout
 
 The open lift showed last time's set and nothing before it. Checking how a lift had been going meant
@@ -961,3 +1000,24 @@ between workouts, and it would double the numbers on a small screen.
 
 Accepted for now: a workout finished with no signal is missing until it has been sent, as it is from
 "Last time".
+
+### 2027-01-01 — Training days say when, not which
+
+The user picked how many days a week and never which ones, so Today could not tell a rest day from a
+training day, and someone who trains Monday to Wednesday would be told every Monday that they had
+missed a workout.
+
+**Days are a schedule beside the plan.** Workouts stay in order, as they were, and the chosen weekdays
+only say when the next one is due. Tying each workout to a weekday was offered and not chosen: a missed
+Wednesday would drop the same muscles each time, and carrying on costs nothing today.
+
+- They live in `User.trainingDays`, not in the frozen program, so moving one does not end the block.
+  A different number of days is a different split and still takes a new plan.
+- It is as many days as the plan has, or none. None works as it did before.
+- A rest day never blocks a workout. Start is still there, only quieter.
+- A chosen day counts as missed once it is two days past, and a workout done the day before covers it.
+  The phone works it out, because the server does not know its time zone.
+- With two or three days the form mentions days that touch, since each workout is then full body. It is
+  advice about recovery and not a rule.
+
+Accepted for now: moving the days in the middle of a gap can count a new day that had already gone by.

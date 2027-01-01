@@ -5,7 +5,7 @@ const unique = <T>(values: readonly T[]) => new Set(values).size === values.leng
 
 /** Everything the user gets to decide, and nothing they should not have to. */
 export const constraintsSchema = z.object({
-  daysPerWeek: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
+  daysPerWeek: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
   sessionMinutes: z.union([z.literal(45), z.literal(60), z.literal(90)]),
   availableEquipment: z
     .array(z.enum(PROGRAMMABLE_EQUIPMENT))

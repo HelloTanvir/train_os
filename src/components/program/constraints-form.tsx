@@ -3,7 +3,7 @@
 import { useActionState, useMemo, useState } from 'react'
 import { Button } from '@/components/ledger/button'
 import { Card, CardLabel } from '@/components/ledger/card'
-import { PillField, SegmentedField } from '@/components/program/choice-controls'
+import { PillField, SegmentedField, WeekdayField } from '@/components/program/choice-controls'
 import { WeekView } from '@/components/program/week-view'
 import { WhyThisPlan } from '@/components/program/why-this-plan'
 import { EXPERIENCE_LABEL } from '@/lib/program/experience'
@@ -23,7 +23,7 @@ import {
   type ProgrammableEquipment,
 } from '@/lib/validation/domain'
 
-const DAYS = [3, 4, 5, 6] as const
+const DAYS = [2, 3, 4, 5, 6] as const
 const LENGTHS = [45, 60, 90] as const
 const MAX_PRIORITIES = 2
 
@@ -41,15 +41,20 @@ export function ConstraintsForm({
   catalogue,
   budgets,
   initial,
+  initialTrainingDays,
   replacing,
 }: {
   catalogue: CatalogueExercise[]
   budgets: Record<BudgetedMuscle, MuscleBudget>
   initial: Constraints
+  initialTrainingDays: number[]
   /** The active block, when there is one. The preview keeps its anchors and rotates the rest. */
   replacing?: { programId: string; block: PreviousBlock }
 }) {
   const [daysPerWeek, setDaysPerWeek] = useState(initial.daysPerWeek)
+  const [trainingDays, setTrainingDays] = useState(
+    initialTrainingDays.length === initial.daysPerWeek ? initialTrainingDays : [],
+  )
   const [sessionMinutes, setSessionMinutes] = useState(initial.sessionMinutes)
   const [experience, setExperience] = useState(initial.experience)
   const [equipment, setEquipment] = useState<ProgrammableEquipment[]>([
@@ -73,6 +78,13 @@ export function ConstraintsForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [daysPerWeek, sessionMinutes, experience, equipment, priorities, catalogue, budgets, replacing],
   )
+
+  const hasSomeDays = trainingDays.length > 0 && trainingDays.length < daysPerWeek
+
+  const changeDaysPerWeek = (count: Constraints['daysPerWeek']) => {
+    setDaysPerWeek(count)
+    if (trainingDays.length > count) setTrainingDays([])
+  }
 
   const toggleEquipment = (value: ProgrammableEquipment) =>
     setEquipment((current) =>
@@ -104,7 +116,13 @@ export function ConstraintsForm({
             name="daysPerWeek"
             options={DAYS}
             value={daysPerWeek}
-            onChange={setDaysPerWeek}
+            onChange={changeDaysPerWeek}
+          />
+          <WeekdayField
+            legend="Which days? (optional)"
+            count={daysPerWeek}
+            selected={trainingDays}
+            onChange={setTrainingDays}
           />
           <SegmentedField
             legend="Time for each workout"
@@ -145,17 +163,17 @@ export function ConstraintsForm({
       </Card>
 
       <p className="text-warn mb-2 text-[11.5px] empty:hidden" role="status" aria-live="polite">
-        {state.error}
+        {hasSomeDays ? `Pick ${daysPerWeek} training days, or leave them all empty.` : state.error}
       </p>
 
-      <Button type="submit" disabled={pending} className="mb-3">
+      <Button type="submit" disabled={pending || hasSomeDays} className="mb-3">
         {pending ? 'Building your plan' : 'Build this plan'}
       </Button>
 
       <Card>
         <WeekView
           days={preview.days}
-          restDays={7 - preview.days.length}
+          trainingDays={trainingDays.length === daysPerWeek ? trainingDays : []}
           minutesPerDay={preview.estimatedMinutesPerDay}
         />
       </Card>

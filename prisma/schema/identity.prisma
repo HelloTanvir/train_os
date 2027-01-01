@@ -7,6 +7,9 @@ model User {
   role           Role       @default(USER)
   status         UserStatus @default(ACTIVE)
   unitPreference Unit       @default(KG)
+  /// Weekdays they train on, Sunday as 0. Empty means whenever it suits them. Kept here and not in
+  /// the program, which is frozen: moving Wednesday to Thursday changes no lift.
+  trainingDays   Int[]      @default([])
   createdAt      DateTime   @default(now())
   lastSeenAt     DateTime   @default(now())
 

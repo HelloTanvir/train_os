@@ -47,7 +47,7 @@ describe('which lifts get a warm-up', () => {
   })
 
   it('never opens a generated day with an unprepared weighted main lift', () => {
-    for (const daysPerWeek of [3, 4, 5, 6] as const) {
+    for (const daysPerWeek of [2, 3, 4, 5, 6] as const) {
       const program = generateProgram({
         constraints: { ...DEFAULT_CONSTRAINTS, daysPerWeek },
         catalogue: fullCatalogue(),

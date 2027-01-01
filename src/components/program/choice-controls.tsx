@@ -1,6 +1,7 @@
 'use client'
 
 import type * as React from 'react'
+import { hasBackToBackDays, shortWeekday, WEEKDAYS } from '@/lib/program/training-days'
 
 const OPTION =
   'bg-raise border-line text-dim cursor-pointer rounded-lg border px-2 py-2.5 text-center font-mono text-[12.5px] peer-checked:border-signal peer-checked:text-signal peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-signal peer-disabled:opacity-30'
@@ -95,4 +96,62 @@ export function PillField<T extends string>({
       {hint}
     </fieldset>
   )
+}
+
+/**
+ * Which weekdays, for a week of `count` of them. All or none: with fewer picked than there are
+ * workouts, nobody could say when the rest are due.
+ */
+export function WeekdayField({
+  legend,
+  count,
+  selected,
+  onChange,
+}: {
+  legend: string
+  count: number
+  selected: readonly number[]
+  onChange: (days: number[]) => void
+}) {
+  const left = count - selected.length
+  const toggle = (day: number) =>
+    onChange(
+      selected.includes(day) ? selected.filter((entry) => entry !== day) : [...selected, day],
+    )
+
+  return (
+    <fieldset className="mb-3.5">
+      <legend className="text-faint mb-1.5 text-[11px]">{legend}</legend>
+      <div className="grid grid-cols-7 gap-1">
+        {WEEKDAYS.map((day) => (
+          <label key={day}>
+            <input
+              type="checkbox"
+              name="trainingDays"
+              value={day}
+              checked={selected.includes(day)}
+              disabled={left <= 0 && !selected.includes(day)}
+              onChange={() => toggle(day)}
+              className="peer sr-only"
+            />
+            <span className={`${OPTION} block px-0`}>{shortWeekday(day)}</span>
+          </label>
+        ))}
+      </div>
+      <p className="text-dim mt-1.5 text-[11.5px] leading-[1.5]" role="status">
+        {weekdayHint(count, selected)}
+      </p>
+    </fieldset>
+  )
+}
+
+function weekdayHint(count: number, selected: readonly number[]): string {
+  const left = count - selected.length
+  if (selected.length === 0) return 'Leave these empty to train whenever it suits you.'
+  if (left > 0) return `Pick ${left} more, or none.`
+  // Up to three days every workout is full body, so neighbours train the same muscles.
+  if (count <= 3 && hasBackToBackDays(selected)) {
+    return 'Two of these are back to back, and each workout trains your whole body. A day between them gives you longer to recover.'
+  }
+  return 'If you miss one, that workout is simply next.'
 }
