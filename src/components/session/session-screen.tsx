@@ -47,6 +47,8 @@ import { sessionPath } from '@/lib/session/waiting'
 import { MAX_DROPS } from '@/lib/program/drop-sets'
 import { groupSeries } from '@/lib/program/series'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
+import type { WorkingSet } from '@/lib/training/e1rm'
+import { restForEffort } from '@/lib/training/rest'
 import type { JointPainPlan } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import type { Experience, JointAnswer, Unit } from '@/lib/validation/domain'
@@ -206,6 +208,7 @@ export function SessionScreen({
     ...slot,
     // The first thing to go when time is short.
     hasDropSet: false,
+    restSeconds: restForEffort(slot.restSeconds, slot.targetRir),
     sets: Math.max(planned.targetSets, sets.length),
     done: sets.filter((set) => set.done).length,
   }))
@@ -223,10 +226,16 @@ export function SessionScreen({
   }, [openedId, restId, reduceMotion])
 
   /** After a set: opens whatever comes next, and rests for as long as that needs. */
-  const moveOn = (slotId: string, index: number, weight: number) => {
+  const moveOn = (slotId: string, index: number, { weight, reps, rir }: WorkingSet) => {
     const after = progress.map((slot) => {
       if (slot.slotId !== slotId) return slot
-      const logged = { done: true, exerciseId: slot.exerciseId, weight: String(weight) }
+      const logged = {
+        done: true,
+        exerciseId: slot.exerciseId,
+        weight: String(weight),
+        reps: String(reps),
+        rir: String(rir),
+      }
       return {
         ...slot,
         sets: slot.sets.map((set, at) => (at === index ? { ...set, ...logged } : set)),
@@ -391,7 +400,7 @@ export function SessionScreen({
                 {Math.min(slot.targetSets, sets.length)} sets of {slot.repRangeLow}-
                 {slot.repRangeHigh} reps. Stop with {slot.targetRir}{' '}
                 {slot.targetRir === 1 ? 'rep' : 'reps'} left.
-                {slot.supersetGroup === null && ` Rest ${formatDuration(slot.restSeconds)}.`}
+                {slot.supersetGroup === null && ` Rest about ${formatDuration(slot.restSeconds)}.`}
                 {slot.canDrop && index >= 0 && dropAt >= 0 && ' Then a drop set.'}
               </p>
               {partners.length > 0 && !isSplit && !dropDue && (
@@ -495,7 +504,7 @@ export function SessionScreen({
                     ...current,
                     [`${slot.slotId}:${at}`]: result.ok ? '' : result.reason,
                   }))
-                  if (result.ok) moveOn(slot.slotId, at, result.weight)
+                  if (result.ok) moveOn(slot.slotId, at, result.set)
                 }}
                 onUndo={(at) => {
                   setOpenedId(slot.slotId)
@@ -520,10 +529,16 @@ export function SessionScreen({
                   if (!result.ok) return
                   // The second drop, if one was asked for, goes on from this one.
                   const left = drops.map((set, at) =>
-                    at === dropAt ? { ...set, done: true, weight: String(result.weight) } : set,
+                    at === dropAt ? { ...set, done: true, weight: String(result.set.weight) } : set,
                   )
-                  if (isDropDue({ ...slot, sets, drops: left })) setOpenedId(slot.slotId)
-                  else leave(progress, slot.slotId)
+                  const after = { ...slot, sets, drops: left }
+                  if (isDropDue(after)) setOpenedId(slot.slotId)
+                  else {
+                    leave(
+                      progress.map((lift) => (lift.slotId === slot.slotId ? after : lift)),
+                      slot.slotId,
+                    )
+                  }
                 }}
                 onUndo={(at) => {
                   setOpenedId(slot.slotId)

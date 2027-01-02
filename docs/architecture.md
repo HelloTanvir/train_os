@@ -59,7 +59,7 @@ times a week, frequently with no signal at all. The ordering is the feature.
 
 1. React state updates.
 2. IndexedDB takes the set and the whole draft grid.
-3. The rest timer starts.
+3. The rest timer starts, for as long as that set's effort asks.
 4. _Then_ the network is attempted, and its failure is a small line of text rather than a
    blocked interface.
 

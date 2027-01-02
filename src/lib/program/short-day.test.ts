@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PROGRAMMABLE_EQUIPMENT } from '@/lib/validation/domain'
+import { restForEffort } from '@/lib/training/rest'
 import { fullCatalogue } from '@test/fixtures/catalogue'
 import { effectiveDay } from './effective'
 import { generateProgram } from './generate'
@@ -75,6 +76,18 @@ describe('shortening a day', () => {
         })
         expect(sets.every((count, index) => count <= slots[index]!.sets)).toBe(true)
         expect(sets[slots.findIndex((slot) => slot.role === 'ANCHOR')]).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('fits a hard week, when every rest is longer', () => {
+    for (const day of DAYS) {
+      const slots = slotsOf(day, 5).map((slot) => ({
+        ...slot,
+        restSeconds: restForEffort(slot.restSeconds, 1),
+      }))
+      for (const minutes of SHORT_DAY_MINUTES) {
+        expect(minutesOf(slots, shortenDay(slots, minutes))).toBeLessThanOrEqual(minutes)
       }
     }
   })

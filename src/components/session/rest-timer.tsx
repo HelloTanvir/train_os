@@ -101,6 +101,8 @@ export function RestTimer({
         {next && (isUp ? ` Next: ${next}` : `, then ${next}`)}
       </p>
 
+      {rest?.reason && !isUp && <p className="text-dim mt-0.5 text-[11px]">{rest.reason}</p>}
+
       {/* One message, at the one moment worth interrupting for. */}
       <p role="status" aria-live="polite" className="sr-only">
         {highlighted ? 'Rest is up.' : ''}
