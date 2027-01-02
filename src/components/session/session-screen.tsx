@@ -1,8 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { useRouter } from 'next/navigation'
-import { useReducedMotion } from 'framer-motion'
+import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
 import { SeriesFrame, SeriesMark } from '@/components/ledger/series'
@@ -39,6 +48,7 @@ import {
 import { nextSlot, restAfter } from '@/lib/session/next-set'
 import { isLoggedLate, LONGEST_WORKOUT_MINUTES } from '@/lib/session/late'
 import { prepareRestSound } from '@/lib/session/rest-alert'
+import { useGlide } from '@/lib/session/use-glide'
 import { useMinutesIn } from '@/lib/session/use-minutes-in'
 import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRest } from '@/lib/session/use-rest'
@@ -185,9 +195,10 @@ export function SessionScreen({
 
   // The lift open for logging. Null follows the workout: the first one with a set left.
   const [openedId, setOpenedId] = useState<string | null>(null)
+  // Closed by a tap, which leaves every lift closed until one is opened or a set moves on to it.
+  const [isClosed, setIsClosed] = useState(false)
   const openCard = useRef<HTMLDivElement>(null)
   const logRow = useRef<HTMLDivElement>(null)
-  const reduceMotion = useReducedMotion()
 
   const today = slots.map((planned) => {
     const slotLog = log.find((entry) => entry.slotId === planned.slotId)
@@ -215,15 +226,27 @@ export function SessionScreen({
   const progress = shown.map(({ slot, sets, drops }) => ({ ...slot, sets, drops }))
   const openId = openedId ?? (progress.find(isDropDue) ?? nextSlot(progress))?.slotId
 
-  // The lift that opens can be off screen, and the one that closed took the focus with it.
+  const openLift = (slotId: string | null) => {
+    setOpenedId(slotId)
+    setIsClosed(false)
+  }
+
+  // The lift that opens can be off screen, and the buttons that logged the last one are gone. A lift
+  // opened by its own name keeps the focus there.
   useEffect(() => {
-    if (openedId) openCard.current?.focus({ preventScroll: true })
-  }, [openedId])
+    const card = openCard.current
+    if (openedId && card && !card.contains(document.activeElement)) {
+      card.focus({ preventScroll: true })
+    }
+  }, [openedId, isClosed])
 
   // Every set can make the card taller and starts a rest, whose bar covers the bottom of the screen.
-  useEffect(() => {
-    if (openedId && openCard.current) showLift(openCard.current, logRow.current, reduceMotion)
-  }, [openedId, restId, reduceMotion])
+  useLayoutEffect(() => {
+    if (openedId && openCard.current) showLift(openCard.current, logRow.current)
+  }, [openedId, isClosed, restId])
+
+  // After the scroll above, so that both are one movement.
+  const glide = useGlide<HTMLDivElement>()
 
   /** After a set: opens whatever comes next, and rests for as long as that needs. */
   const moveOn = (slotId: string, index: number, { weight, reps, rir }: WorkingSet) => {
@@ -244,7 +267,7 @@ export function SessionScreen({
     const done = after.find((slot) => slot.slotId === slotId)
     // A drop follows its set straight away, so there is no rest before it.
     if (done && isDropDue(done)) {
-      setOpenedId(slotId)
+      openLift(slotId)
       setRest(null)
       setRestId((current) => current + 1)
       return
@@ -256,7 +279,7 @@ export function SessionScreen({
   const leave = (after: typeof progress, slotId: string) => {
     const done = after.find((slot) => slot.slotId === slotId)
     const next = nextSlot(after, slotId)
-    setOpenedId(next?.slotId ?? null)
+    openLift(next?.slotId ?? null)
     if (!done || !next) {
       setRest(null)
       return
@@ -336,12 +359,12 @@ export function SessionScreen({
         </div>
         <div
           aria-hidden
-          className="bg-signal absolute bottom-[-2px] left-0 h-[3px]"
+          className="bg-signal absolute bottom-[-2px] left-0 h-[3px] transition-[width] duration-300"
           style={{ width: `${(stats.completed / Math.max(stats.totalSets, 1)) * 100}%` }}
         />
       </div>
 
-      <div className="mt-4 pb-28">
+      <div {...glide} data-glide className="mt-4 pb-28">
         {syncState === 'blocked' && (
           <p className="text-warn mb-3 text-[11.5px] leading-[1.5]" role="status">
             Another workout is open on a different device. This one stays on this phone until you
@@ -355,16 +378,13 @@ export function SessionScreen({
         )}
         <ShortDaySheet lifts={wholeWorkout} onPick={(setsBySlot) => shorten(setsBySlot)} />
         {inSeries(shown, ({ planned, slot, sets, drops }, mark) => {
-          if (slot.slotId !== openId) {
-            return (
-              <LiftRow
-                key={slot.slotId}
-                {...{ slot, sets, mark }}
-                hasDrop={slot.canDrop && drops.length > 0}
-                onOpen={() => setOpenedId(slot.slotId)}
-              />
-            )
+          const isOpen = slot.slotId === openId && !isClosed
+          const header = {
+            ...{ slot, sets, mark, isOpen },
+            hasDrop: slot.canDrop && drops.length > 0,
+            onToggle: () => (isOpen ? setIsClosed(true) : openLift(slot.slotId)),
           }
+          if (!isOpen) return <LiftCard key={slot.slotId} {...header} />
 
           const swapped = slot.exerciseId !== planned.exerciseId
           const partners = shown
@@ -383,20 +403,9 @@ export function SessionScreen({
           const nextDrop = slot.canDrop ? dropAhead(slot, sets, drops) : null
 
           return (
-            <Card
-              key={slot.slotId}
-              ref={openCard}
-              tabIndex={-1}
-              aria-label={slot.name}
-              role="group"
-              className="border-signal outline-none"
-            >
-              <div className="flex items-baseline gap-1">
-                <SeriesMark mark={mark} />
-                <h2 className="text-[19px] leading-tight font-extrabold">{slot.name}</h2>
-              </div>
+            <LiftCard key={slot.slotId} {...header} ref={openCard}>
               {/* A drop has no rest to read or choose in, and its own instruction. */}
-              <p hidden={dropDue} className="text-dim mt-1 text-[12.5px] leading-[1.45]">
+              <p hidden={dropDue} className="text-dim text-[12.5px] leading-[1.45]">
                 {Math.min(slot.targetSets, sets.length)} sets of {slot.repRangeLow}-
                 {slot.repRangeHigh} reps. Stop with {slot.targetRir}{' '}
                 {slot.targetRir === 1 ? 'rep' : 'reps'} left.
@@ -433,7 +442,7 @@ export function SessionScreen({
                     size="chip"
                     className="min-h-11 text-[12.5px]"
                     onClick={() => {
-                      setOpenedId(slot.slotId)
+                      openLift(slot.slotId)
                       splitSuperset(
                         [slot, ...partners].map((lift) => lift.slotId),
                         !isSplit,
@@ -507,7 +516,7 @@ export function SessionScreen({
                   if (result.ok) moveOn(slot.slotId, at, result.set)
                 }}
                 onUndo={(at) => {
-                  setOpenedId(slot.slotId)
+                  openLift(slot.slotId)
                   undoSet(slot.slotId, at)
                 }}
               />
@@ -532,7 +541,7 @@ export function SessionScreen({
                     at === dropAt ? { ...set, done: true, weight: String(result.set.weight) } : set,
                   )
                   const after = { ...slot, sets, drops: left }
-                  if (isDropDue(after)) setOpenedId(slot.slotId)
+                  if (isDropDue(after)) openLift(slot.slotId)
                   else {
                     leave(
                       progress.map((lift) => (lift.slotId === slot.slotId ? after : lift)),
@@ -541,7 +550,7 @@ export function SessionScreen({
                   }
                 }}
                 onUndo={(at) => {
-                  setOpenedId(slot.slotId)
+                  openLift(slot.slotId)
                   setRest(null)
                   undoSet(dropId, at)
                 }}
@@ -550,7 +559,7 @@ export function SessionScreen({
                   leave(progress, slot.slotId)
                 }}
                 onSecond={(wanted) => {
-                  setOpenedId(slot.slotId)
+                  openLift(slot.slotId)
                   resize(new Map([[dropId, wanted ? MAX_DROPS : 1]]))
                 }}
               />
@@ -559,7 +568,7 @@ export function SessionScreen({
                   variant="ghost"
                   className="mt-2.5"
                   onClick={() => {
-                    setOpenedId(null)
+                    openLift(null)
                     removeLift(slot.exerciseId)
                   }}
                 >
@@ -571,7 +580,7 @@ export function SessionScreen({
                   variant="ghost"
                   className="mt-2.5"
                   onClick={() => {
-                    setOpenedId(slot.slotId)
+                    openLift(slot.slotId)
                     resize(new Map([[dropId, 1]]))
                   }}
                 >
@@ -583,14 +592,14 @@ export function SessionScreen({
                   variant="ghost"
                   className="mt-2.5"
                   onClick={() => {
-                    setOpenedId(slot.slotId)
+                    openLift(slot.slotId)
                     addSet(slot.slotId)
                   }}
                 >
                   Add a set
                 </Button>
               )}
-            </Card>
+            </LiftCard>
           )
         })}
 
@@ -615,7 +624,7 @@ export function SessionScreen({
         )}
         <AddLiftSheet
           options={liftOptions.filter((option) => !inUse.has(option.id))}
-          onAdd={(option) => setOpenedId(addLift(option))}
+          onAdd={(option) => openLift(addLift(option))}
         />
         <Button
           variant={stats.completed === stats.totalSets ? 'primary' : 'ghost'}
@@ -628,12 +637,7 @@ export function SessionScreen({
         </div>
       </div>
 
-      <RestTimer
-        key={rest?.startedAt}
-        rest={rest}
-        next={upNext && describeNext(upNext, unit)}
-        onChange={setRest}
-      />
+      <RestTimer rest={rest} next={upNext && describeNext(upNext, unit)} onChange={setRest} />
 
       <FinishSheet
         open={finishing}
@@ -684,10 +688,9 @@ function inSeries<
 /**
  * Scrolls the open lift's superset to the top so the lifts taking turns stay in view, or only the
  * lift when that is too tall, or its log buttons above the rest bar when neither fits: logging the
- * next set must never need a scroll first.
+ * next set must never need a scroll first. It jumps there, and `useGlide` draws the way.
  */
-function showLift(card: HTMLElement, logRow: HTMLElement | null, reduceMotion: boolean | null) {
-  const behavior = reduceMotion ? 'auto' : 'smooth'
+function showLift(card: HTMLElement, logRow: HTMLElement | null) {
   const screen = card.closest('main')
   const series = card.closest('[data-series]') ?? card
   if (logRow && screen) {
@@ -696,11 +699,11 @@ function showLift(card: HTMLElement, logRow: HTMLElement | null, reduceMotion: b
     const bottom = logRow.getBoundingClientRect().bottom
     const room = screen.clientHeight - headerHeight - restBarHeight
     const top = [series, card].find((part) => bottom - part.getBoundingClientRect().top <= room)
-    if (top) top.scrollIntoView({ block: 'start', behavior })
-    else logRow.scrollIntoView({ block: 'end', behavior })
+    if (top) top.scrollIntoView({ block: 'start' })
+    else logRow.scrollIntoView({ block: 'end' })
     return
   }
-  card.scrollIntoView({ block: 'start', behavior })
+  card.scrollIntoView({ block: 'start' })
 }
 
 /** The next set of a lift, so its weight can be loaded during the rest before it. */
@@ -728,43 +731,82 @@ function isDropDue(
   )
 }
 
-/** A lift that is not open: its name, what it asks for and how far along it is. */
-function LiftRow({
+/**
+ * One lift: its name, what it asks for and how far along it is, which a tap opens and another tap
+ * closes. The children are what an open lift shows.
+ */
+function LiftCard({
   slot,
   sets,
   mark,
   hasDrop,
-  onOpen,
+  isOpen,
+  onToggle,
+  ref,
+  children,
 }: {
   slot: SessionSlotView
   sets: readonly LoggedSet[]
   mark: string
   hasDrop: boolean
-  onOpen: () => void
+  isOpen: boolean
+  onToggle: () => void
+  ref?: Ref<HTMLDivElement>
+  children?: ReactNode
 }) {
   const done = sets.filter((set) => set.done).length
   const finished = done === sets.length
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="bg-surface border-line mb-2 flex min-h-14 w-full items-center gap-1 rounded-[10px] border px-4 py-2.5 text-left"
+    <Card
+      ref={ref}
+      data-glide
+      className={`relative p-0 transition-colors duration-300 outline-none ${isOpen ? 'border-signal' : 'mb-2'}`}
+      {...(isOpen && { 'data-open': true, role: 'group', 'aria-label': slot.name, tabIndex: -1 })}
     >
-      <SeriesMark mark={mark} />
-      <span className={`flex-1 text-[14.5px] font-semibold ${finished ? 'text-dim' : ''}`}>
-        {slot.name}
-        <span className="text-dim block text-[11.5px] font-normal">
-          {Math.min(slot.targetSets, sets.length)} × {slot.repRangeLow}-{slot.repRangeHigh}
-          {hasDrop ? ' · drop set' : ''}
-        </span>
-      </span>
-      <span
-        className={`flex-none font-mono text-[12.5px] ${finished ? 'text-signal' : 'text-dim'}`}
-      >
-        {finished ? '✓ done' : `${done} of ${sets.length}`}
-      </span>
-    </button>
+      <h2>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={onToggle}
+          className="flex min-h-14 w-full items-center gap-1 px-4 py-2.5 text-left"
+        >
+          <SeriesMark mark={mark} />
+          <span
+            className={`flex-1 ${
+              isOpen
+                ? 'text-[19px] leading-tight font-extrabold'
+                : `text-[14.5px] font-semibold ${finished ? 'text-dim' : ''}`
+            }`}
+          >
+            {slot.name}
+            {!isOpen && (
+              <span className="text-dim block text-[11.5px] font-normal">
+                {Math.min(slot.targetSets, sets.length)} × {slot.repRangeLow}-{slot.repRangeHigh}
+                {hasDrop ? ' · drop set' : ''}
+              </span>
+            )}
+          </span>
+          {!isOpen && (
+            <span
+              className={`flex-none font-mono text-[12.5px] ${finished ? 'text-signal' : 'text-dim'}`}
+            >
+              {finished ? '✓ done' : `${done} of ${sets.length}`}
+            </span>
+          )}
+          <ChevronDown
+            size={16}
+            aria-hidden
+            className={`text-dim ml-1 flex-none transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </h2>
+      {isOpen && (
+        <div data-glide className="px-4 pb-4">
+          {children}
+        </div>
+      )}
+    </Card>
   )
 }
 

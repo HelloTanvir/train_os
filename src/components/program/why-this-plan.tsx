@@ -17,10 +17,13 @@ export function WhyThisPlan({
 }) {
   return (
     <Card>
-      <details>
+      <details className="group">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[14.5px] font-semibold">
           Why this plan
-          <span aria-hidden className="text-dim">
+          <span
+            aria-hidden
+            className="text-dim transition-transform duration-300 group-open:rotate-45"
+          >
             +
           </span>
         </summary>

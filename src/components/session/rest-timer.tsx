@@ -18,9 +18,9 @@ const STEP_SECONDS = 15
  *
  * Counts down from a timestamp taken once, rather than by decrementing on every tick: a
  * phone screen locked in a gym stops firing intervals, and a decrementing timer would come
- * back showing a rest that had barely moved. The parent remounts this with a key for each
- * new rest, so the countdown resets without an effect reaching in to reset it, and the
- * current time is only ever read as the rest starts, in an effect or on a tap.
+ * back showing a rest that had barely moved. The time last read can be from before a new rest
+ * began, so it never counts as earlier than that start. Remounting for each rest also reset it, but
+ * the bar then appeared and vanished without its slide.
  *
  * The two step buttons move the end. Working the end out again when a button is tapped once
  * restarted the whole rest — a lifter at 0:10 asking for more got three and a half minutes.
@@ -46,7 +46,7 @@ export function RestTimer({
   const [muted, setMuted] = useRestAlertMuted()
   const resting = rest !== null
   const endsAt = rest ? rest.startedAt + rest.seconds * 1000 : 0
-  const remaining = Math.ceil((endsAt - now) / 1000)
+  const remaining = Math.ceil((endsAt - Math.max(now, rest?.startedAt ?? 0)) / 1000)
 
   useEffect(() => {
     if (!resting) return
