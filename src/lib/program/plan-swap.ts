@@ -1,7 +1,8 @@
 import { alternativesFor } from './adjust'
 import type { CatalogueExercise } from './catalogue'
-import type { ComposedDay } from './compose'
+import type { ComposedDay, ComposedSlot } from './compose'
 import { isDroppable } from './drop-sets'
+import { fitsAnchorReps, repsAfterSwap, type AnchorReps } from './rep-range'
 import { pairSupersets, type GroupingChoice } from './supersets'
 
 type Equipment = ReadonlySet<CatalogueExercise['equipment']>
@@ -26,7 +27,8 @@ export function planSwapOptions(
 
 /**
  * The plan with one lift in place of another, on every day that has it, or the new lift's progress
- * would be split from the old one's. Sets, reps and rest stay as they were.
+ * would be split from the old one's. Sets and rest stay as they were, and so do the reps, unless only
+ * one of the two is trained as heavy as the plan asks of its main lifts.
  *
  * A day that already has the new lift keeps the old one, as does one that asks for reps the new
  * lift is not for. Null when no day changes.
@@ -37,7 +39,13 @@ export function swapInPlan(
   to: CatalogueExercise,
   availableEquipment: Equipment,
   choice: GroupingChoice,
+  /** The plan's own reps for its main lifts, so that swapping back brings them back. */
+  anchorReps?: AnchorReps,
 ): ComposedDay[] | null {
+  const repsFor = (slot: ComposedSlot) =>
+    anchorReps && slot.role === 'ANCHOR' && fitsAnchorReps(to, anchorReps)
+      ? { repRangeLow: anchorReps.repLow, repRangeHigh: anchorReps.repHigh }
+      : repsAfterSwap(slot, to)
   let isChanged = false
   const changed = days.map((day) => {
     if (hasLift(day, to.id)) return day
@@ -46,7 +54,8 @@ export function swapInPlan(
         slot.exercise.id === fromId && alternativesFor(slot, [to], availableEquipment).length > 0
       if (!isSwapped) return { ...slot }
       isChanged = true
-      return { ...slot, exercise: to, hasDropSet: slot.hasDropSet && isDroppable(to.equipment) }
+      const hasDropSet = slot.hasDropSet && isDroppable(to.equipment)
+      return { ...slot, ...repsFor(slot), exercise: to, hasDropSet }
     })
     if (!slots.some(({ exercise }) => exercise.id === to.id)) return day
     pairSupersets(slots, choice)

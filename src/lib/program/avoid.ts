@@ -3,6 +3,7 @@ import type { CatalogueExercise } from './catalogue'
 import type { ComposedDay, ComposedSlot } from './compose'
 import { isDroppable } from './drop-sets'
 import { isTooHard } from './experience'
+import { repsAfterSwap } from './rep-range'
 import { pairSupersets, type GroupingChoice } from './supersets'
 
 /**
@@ -49,7 +50,7 @@ export function withoutLift(
       if (exercise) {
         replacement = exercise
         const hasDropSet = slot.hasDropSet && isDroppable(exercise.equipment)
-        return [{ ...slot, exercise, hasDropSet }]
+        return [{ ...slot, ...repsAfterSwap(slot, exercise), exercise, hasDropSet }]
       }
       if (day.slots.length === 1) return [{ ...slot }]
       removed = true

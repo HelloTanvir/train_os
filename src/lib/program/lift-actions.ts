@@ -10,6 +10,7 @@ import { getActiveProgram, getLiftChoices } from '@/lib/db/programs'
 import { liftNoteSchema } from '@/lib/validation/session'
 import { withoutLift } from './avoid'
 import { swapInPlan } from './plan-swap'
+import { PLANS } from './plans'
 
 const idSchema = z.string().min(1)
 
@@ -98,6 +99,7 @@ export async function swapInPlanAction(
       to,
       new Set(program.constraints.availableEquipment),
       program.constraints,
+      PLANS[program.constraints.plan].anchorReps,
     )
   if (!days) return { error: 'That lift does not fit there. Nothing was changed.' }
 

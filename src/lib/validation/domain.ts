@@ -171,13 +171,14 @@ export const splitSchema = z.enum([
   'UPPER_LOWER_4',
   'BIGGER_ARMS_4',
   'LEGS_GLUTES_4',
+  'MAIN_LIFTS_4',
   'UPPER_LOWER_PPL_5',
   'PPL_6',
 ])
 export type Split = z.infer<typeof splitSchema>
 
 /** The ready-made plan a block was built from. Kept in the block's constraints, not in a column. */
-export const planSchema = z.enum(['BALANCED', 'BIGGER_ARMS', 'LEGS_GLUTES'])
+export const planSchema = z.enum(['BALANCED', 'BIGGER_ARMS', 'LEGS_GLUTES', 'MAIN_LIFTS'])
 export type Plan = z.infer<typeof planSchema>
 
 export const programStatusSchema = z.enum(['ACTIVE', 'ARCHIVED', 'COMPLETED'])

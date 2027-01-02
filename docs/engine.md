@@ -7,7 +7,8 @@ still does not fit, and only then can the ledger say what the user actually ende
 **Plan.** The user picks a named plan. A plan is a layout of the week, never a list of exercises, so the
 lifts still follow the equipment, the time, sore joints and lifts to avoid. Balanced comes in two to six
 days. Bigger arms and Legs and glutes are four-day weeks with a focus: their muscles get a priority's
-target, the rest a lower one, and no other priority can be named. Somebody in their first six months
+target, the rest a lower one, and no other priority can be named. Main lift strength is a four-day week
+that opens each day with the squat, bench press, deadlift or overhead press for 3 to 5 reps. Somebody in their first six months
 gets Balanced. At an hour in a full gym every muscle in every plan reaches its weekly minimum; in less
 time, without supersets or with less equipment some do not, and the plan says which. See `src/lib/program/plans.ts`.
 
@@ -31,7 +32,7 @@ past target, added only where the session still has time. The middle answer is t
 **Composition.** Slots are movement patterns, not exercises. Compounds first, always: whatever
 sits at the front of a session accrues the most strength progress, and leading with isolation
 drops the load on the compound that follows it for nothing. Anchors are 4×5–8 at 180s,
-secondaries 3×8–12 at 120s, isolation 3×12–15 at 75s.
+secondaries 3×8–12 at 120s, isolation 3×12–15 at 75s. In Main lift strength anchors are 4×3–5.
 
 **Rest.** Those rests are for a set with 2 or 3 reps left. During the workout each one follows the set
 before it: a third longer after 0 left, a rep count under the range or a drop set, a sixth longer after
@@ -40,7 +41,9 @@ plan is not changed and its length is worked out with the planned rests, so week
 
 An anchor has to be a lift that is trained in those reps and, where there is one, that trains the
 pattern's target muscle, so a hinge day leads with a Romanian deadlift. Where the equipment offers
-nothing that fits, as with a bodyweight-only hinge, the anchor keeps its own usual reps instead.
+nothing that fits, as with a bodyweight-only hinge, the anchor keeps its own usual reps instead. Few lifts
+are trained for 3 to 5, so a lift that replaces a heavy anchor, for a day, for pain or for good, is
+done for 5 to 8.
 
 **The next block.** A rebuild keeps the anchors of the block it replaces wherever the equipment and
 split still allow them, unless one is not trained in an anchor's reps and another lift is, and prefers accessories that block did not run. An accessory repeats when

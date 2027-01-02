@@ -319,6 +319,58 @@ const DAY_TEMPLATES = {
       isolation('LATERAL_RAISE'),
     ],
   },
+  // Main lift strength: one heavy lift leads each day, and its pattern comes back lighter on another.
+  strengthSquat: {
+    key: 'strengthSquat',
+    name: 'Squat day',
+    slots: [
+      anchor('SQUAT'),
+      secondary('HINGE'),
+      secondary('KNEE_FLEXION'),
+      isolation('LATERAL_RAISE'),
+      isolation('CALF'),
+      isolation('ABS'),
+      isolation('KNEE_EXTENSION'),
+    ],
+  },
+  strengthBench: {
+    key: 'strengthBench',
+    name: 'Bench day',
+    slots: [
+      anchor('HORIZONTAL_PRESS'),
+      secondary('HORIZONTAL_PULL'),
+      secondary('INCLINE_PRESS'),
+      secondary('VERTICAL_PULL'),
+      isolation('LATERAL_RAISE'),
+      isolation('CURL'),
+      isolation('TRICEPS_STRETCH'),
+    ],
+  },
+  strengthDeadlift: {
+    key: 'strengthDeadlift',
+    name: 'Deadlift day',
+    slots: [
+      anchor('HINGE'),
+      secondary('SQUAT'),
+      isolation('KNEE_FLEXION'),
+      isolation('KNEE_EXTENSION'),
+      isolation('ABS'),
+      isolation('CALF'),
+      isolation('LATERAL_RAISE'),
+    ],
+  },
+  strengthPress: {
+    key: 'strengthPress',
+    name: 'Overhead press day',
+    slots: [
+      anchor('VERTICAL_PRESS'),
+      secondary('HORIZONTAL_PRESS'),
+      secondary('VERTICAL_PULL'),
+      isolation('REAR_DELT'),
+      isolation('CURL_STRETCH'),
+      isolation('TRICEPS_PRESS'),
+    ],
+  },
 } as const satisfies Record<string, DayTemplate>
 
 export type DayTemplateKey = keyof typeof DAY_TEMPLATES

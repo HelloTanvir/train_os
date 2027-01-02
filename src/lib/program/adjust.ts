@@ -13,7 +13,7 @@ import {
   MIN_SETS_PER_SLOT,
 } from './compose'
 import { isTooHard } from './experience'
-import { overlapsRepRange, repRangeGap } from './rep-range'
+import { overlapsRepRange, repRangeGap, repsAfterSwap } from './rep-range'
 
 /**
  * The minimum a slot must expose to be adjustable: everything this module actually reads,
@@ -113,7 +113,7 @@ export interface SwappableSlot {
  * It steps down to the nearest cheaper level that has a lift, not to the cheapest, so a bench
  * press becomes a dumbbell press and only a second report makes it a machine press. The lift
  * must be one that is trained in the slot's rep range: the slot keeps its 5–8, and a flye is
- * not something to load for five.
+ * not something to load for five. Only a slot of 3–5 changes its reps, see `repsAfterSwap`.
  *
  * Fatigue is not joint stress. This finds a lift that asks less of the user overall, which is
  * all there is to go on when nobody knows which joint hurt; `chooseGentlerLift` uses the joint.
@@ -165,21 +165,23 @@ export function alternativesFor(
     .slice(0, MAX_ALTERNATIVES)
 }
 
-/** Lifts that train the same muscle through the same movement, in the slot's reps. */
+/** Lifts that train the same muscle through the same movement, in the reps the slot would ask of them. */
 function substitutesFor<Lift extends CatalogueExercise>(
   slot: SwappableSlot,
   catalogue: readonly Lift[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
 ): Lift[] {
   const current = slot.exercise
-  return catalogue.filter(
-    (candidate) =>
+  return catalogue.filter((candidate) => {
+    const { repRangeLow, repRangeHigh } = repsAfterSwap(slot, candidate)
+    return (
       candidate.id !== current.id &&
       candidate.movementPattern === current.movementPattern &&
       candidate.primaryMuscle === current.primaryMuscle &&
-      overlapsRepRange(candidate, slot.repRangeLow, slot.repRangeHigh) &&
-      availableEquipment.has(candidate.equipment),
-  )
+      overlapsRepRange(candidate, repRangeLow, repRangeHigh) &&
+      availableEquipment.has(candidate.equipment)
+    )
+  })
 }
 
 /** The substitute that keeps the slot heaviest first, then the one that suits it best. */

@@ -102,6 +102,7 @@ function carryAnchors(
     (id) => catalogue.find((exercise) => exercise.id === id) ?? [],
   )
 
+  const fitsReps = (exercise: CatalogueExercise) => fitsAnchorReps(exercise, options.anchorReps)
   const canDo = (exercise: CatalogueExercise) => !isTooHard(exercise, options.experience)
   const isReplaceable = (pattern: MovementPattern, suits: (lift: CatalogueExercise) => boolean) =>
     catalogue.some(
@@ -118,7 +119,7 @@ function carryAnchors(
       const index = remaining.findIndex(
         (exercise) =>
           isEligible(exercise, pattern, options) &&
-          (fitsAnchorReps(exercise) || !isReplaceable(pattern, fitsAnchorReps)) &&
+          (fitsReps(exercise) || !isReplaceable(pattern, fitsReps)) &&
           (canDo(exercise) || !isReplaceable(pattern, canDo)),
       )
       return index === -1 ? undefined : remaining.splice(index, 1)[0]
@@ -149,9 +150,13 @@ export function composeDay(
       continue
     }
 
-    const prescription = ROLE_PRESCRIPTION[templateSlot.role]
+    const isAnchor = templateSlot.role === 'ANCHOR'
+    const prescription = {
+      ...ROLE_PRESCRIPTION[templateSlot.role],
+      ...(isAnchor && options.anchorReps),
+    }
     // Some gyms have nothing to load for five. The lift keeps its own reps, not the anchor's.
-    const keepsOwnReps = templateSlot.role === 'ANCHOR' && !fitsAnchorReps(exercise)
+    const keepsOwnReps = isAnchor && !fitsAnchorReps(exercise, options.anchorReps)
     slots.push({
       order: slots.length,
       exercise,

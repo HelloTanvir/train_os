@@ -25,6 +25,7 @@ import { EXPERIENCE_RULES } from './experience'
 import { addSetsWhereTimeAllows, tradeSetsForPriorities, weeklyTotals } from './fill'
 import { buildVolumeLedger, SHORTFALL_TOLERANCE_SETS, type VolumeLedger } from './ledger'
 import { focusMuscles, PLANS } from './plans'
+import { fitsAnchorReps, type AnchorReps } from './rep-range'
 import { selectSplit } from './split'
 import { canChooseTrisets, isTriset } from './supersets'
 import { estimateSessionMinutes } from './time'
@@ -94,6 +95,7 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
   const budgets = inputs.budgets ?? DEFAULT_MUSCLE_BUDGETS
 
   const split = selectSplit(constraints.daysPerWeek, constraints.plan)
+  const { anchorReps } = PLANS[constraints.plan]
   const standard = weeklyTargets(budgets, focusMuscles(constraints), constraints.experience)
 
   const { days, uncovered } = composeWeek(
@@ -103,6 +105,7 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
       availableEquipment: new Set(constraints.availableEquipment),
       excludedIds: new Set(constraints.excludedExerciseIds),
       preferLowFatigue: isShortSession(constraints),
+      anchorReps,
     },
     inputs.previous,
     constraints.experience,
@@ -180,6 +183,7 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
         uncovered,
         hasDropSets: days.some((day) => day.slots.some((slot) => slot.hasDropSet)),
         hasTrisets: days.some((day) => day.slots.some(isTriset)),
+        lighterMainLifts: lighterMainLifts(days, anchorReps),
       }),
       ...painNotes(inputs.previous?.painfulIds ?? [], days, catalogue),
     ],
@@ -197,6 +201,8 @@ function buildNotes(input: {
   uncovered: readonly UncoveredPattern[]
   hasDropSets: boolean
   hasTrisets: boolean
+  /** Main lifts that are never trained as heavy as the plan wants. */
+  lighterMainLifts: readonly string[]
 }): EngineNote[] {
   const notes: EngineNote[] = []
   const { constraints, ledger, redistributed } = input
@@ -229,6 +235,13 @@ function buildNotes(input: {
     })
   }
 
+  if (input.lighterMainLifts.length > 0) {
+    notes.push({
+      kind: 'UNCOVERED',
+      text: `Not trained as heavy as this plan wants: ${input.lighterMainLifts.join(', ')}. Your equipment, or the lifts you leave out, have nothing in that place that suits such heavy sets, so they keep their usual reps.`,
+    })
+  }
+
   notes.push(...shortfallNotes(ledger))
 
   if (constraints.dropSets && canChooseDropSets(constraints.experience) && !input.hasDropSets) {
@@ -255,6 +268,17 @@ function buildNotes(input: {
   }
 
   return notes
+}
+
+function lighterMainLifts(
+  days: readonly ComposedDay[],
+  anchorReps: AnchorReps | undefined,
+): string[] {
+  if (!anchorReps) return []
+  return days
+    .flatMap((day) => day.slots)
+    .filter((slot) => slot.role === 'ANCHOR' && !fitsAnchorReps(slot.exercise, anchorReps))
+    .map((slot) => slot.exercise.name)
 }
 
 /** Sets per accessory slot, in plan order. */

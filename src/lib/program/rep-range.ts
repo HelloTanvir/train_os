@@ -13,8 +13,36 @@ export function repRangeGap(exercise: RepRanged, low: number, high: number): num
   return Math.abs(exercise.defaultRepLow - low) + Math.abs(exercise.defaultRepHigh - high)
 }
 
+export interface AnchorReps {
+  repLow: number
+  repHigh: number
+}
+
 /** Whether a lift can be loaded for an anchor's reps, which a flye or a back extension cannot. */
-export function fitsAnchorReps(exercise: RepRanged): boolean {
-  const { repLow, repHigh } = ROLE_PRESCRIPTION.ANCHOR
+export function fitsAnchorReps(
+  exercise: RepRanged,
+  { repLow, repHigh }: AnchorReps = ROLE_PRESCRIPTION.ANCHOR,
+): boolean {
   return overlapsRepRange(exercise, repLow, repHigh)
+}
+
+export interface SlotReps {
+  repRangeLow: number
+  repRangeHigh: number
+}
+
+/**
+ * The reps a slot asks for once another lift stands in it.
+ *
+ * They stay the slot's, except in a strength plan's heavy slots, since few lifts are ever trained for
+ * three. A dumbbell press in place of a heavy bench press gets a main lift's usual reps, or a sore
+ * shoulder would find no way out.
+ */
+export function repsAfterSwap(slot: SlotReps, exercise: RepRanged): SlotReps {
+  const { repRangeLow, repRangeHigh } = slot
+  const { repLow, repHigh } = ROLE_PRESCRIPTION.ANCHOR
+  const isHeavy = repRangeLow < repLow && repRangeHigh < repHigh
+  return isHeavy && !overlapsRepRange(exercise, repRangeLow, repRangeHigh)
+    ? { repRangeLow: repLow, repRangeHigh: repHigh }
+    : { repRangeLow, repRangeHigh }
 }
