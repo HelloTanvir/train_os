@@ -1121,6 +1121,28 @@ Rejected: a heading over every lift, as some apps have, because a lift by itself
 Past workouts are not grouped either: whether the lifts were done in turn that day is not recorded, so
 a frame there could be wrong.
 
+### 2027-01-02 — Trisets are a choice, and save little here
+
+The plan form can turn on trisets: three smaller lifts for different muscles, one set of each in turn.
+
+**What the evidence says.** With the same work, a session of 42 minutes took 24 as supersets and 18 as
+trisets, and effort rose from 4.4 to 6.8 to 7.6 out of 10, in 14 trained men
+([2017 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC5556132/)). Three lifts in a row for one muscle
+did 19% less work ([2022 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC9022705)). Both measured single
+sessions. We found no long-term triset study, so the form does not claim more muscle.
+
+**Off by default, because the saving is not there on top of supersets.** On 20 workouts from the real
+library, trisets fit in 4 at 60 minutes, 6 at 90 and none at 45. They added no lift, lost none, and
+saved under half a minute a workout. A third lift saves one 75 second rest and costs a 45 second change
+of station.
+
+Only isolation lifts, not for beginners, and one barbell, machine or cable at most are product choices:
+effort climbs with each lift, and nobody can hold three stations in a busy gym. Without that last rule 8
+workouts of 20 at 60 minutes would have one.
+
+Rejected: three lifts for one muscle, for the work it loses. Rejected: a shorter rest after a round,
+which would save real time, but no study we found tested it.
+
 ### 2027-01-01 — Drop sets are an extra, and never counted
 
 The plan form can turn on drop sets: up to two smaller lifts a day end with a lighter set and no rest.

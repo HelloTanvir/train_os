@@ -1,6 +1,12 @@
-import type { MovementPattern, Muscle } from '@/lib/validation/domain'
+import type {
+  Equipment,
+  Experience,
+  MovementPattern,
+  Muscle,
+  SlotRole,
+} from '@/lib/validation/domain'
 import type { CatalogueExercise } from './catalogue'
-import type { SlotRole } from '@/lib/validation/domain'
+import type { Constraints } from './constraints'
 
 /**
  * Patterns grouped by what they ask of the same joints and tissue. Pairing two exercises
@@ -28,7 +34,7 @@ const PATTERN_FAMILY: Record<MovementPattern, string> = {
   ABS: 'core',
 }
 
-/** Short rest between the two halves of a pair; the full rest comes after the pair. */
+/** Short rest between the lifts of a superset or triset; the full rest comes after the last. */
 export const SUPERSET_TRANSITION_SECONDS = 45
 
 export interface PairableSlot {
@@ -68,19 +74,64 @@ export function canPair(first: PairableSlot, second: PairableSlot): boolean {
   )
 }
 
+/** Three in a row feels harder than two, which is the last thing somebody's first months need. */
+export const canChooseTrisets = (experience: Experience): boolean => experience !== 'BEGINNER'
+
+/** A station somebody else can take while you are at the other two. */
+const FIXED_STATIONS: readonly Equipment[] = ['BARBELL', 'MACHINE', 'CABLE']
+
 /**
- * Assigns superset groups in place, greedily, left to right.
+ * Whether three consecutive slots can be run as a triset.
+ *
+ * Every two of them have to work as a superset, so no muscle is asked for twice in a round. Only
+ * the smallest lifts qualify, because effort climbs with each lift added. One fixed station at
+ * most: nobody can hold three in a busy gym. Those last two are product choices.
+ */
+export function canTriset(slots: readonly PairableSlot[]): boolean {
+  const [first, second, third] = slots
+  if (!first || !second || !third) return false
+  return (
+    slots.every((slot) => slot.role === 'ISOLATION') &&
+    slots.filter((slot) => FIXED_STATIONS.includes(slot.exercise.equipment)).length <= 1 &&
+    canPair(first, second) &&
+    canPair(second, third) &&
+    canPair(first, third)
+  )
+}
+
+const TRISET = 'triset-'
+
+export const isTriset = (slot: Pick<PairableSlot, 'supersetGroup'>): boolean =>
+  slot.supersetGroup?.startsWith(TRISET) ?? false
+
+/** What the user decides about lifts done in turn. */
+export type GroupingChoice = Pick<Constraints, 'supersets' | 'trisets' | 'experience'>
+
+/**
+ * Assigns superset groups in place, greedily, left to right. Trisets, when wanted, are placed first,
+ * and supersets join what they leave.
  *
  * Greedy is correct here rather than merely convenient: the slot order encodes the session's
  * priority, so pairing the earliest eligible neighbours keeps the saving where the session
  * still has slots to lose.
  *
- * `isAllowed` is the user's choice. It is asked for here, and not by each caller, because every
+ * The choice is the user's. It is asked for here, and not by each caller, because every
  * change to a day's lifts ends in this function and any of them could pair lifts again.
  */
-export function pairSupersets<T extends PairableSlot>(slots: T[], isAllowed: boolean): T[] {
+export function pairSupersets<T extends PairableSlot>(
+  slots: T[],
+  { supersets, trisets, experience }: GroupingChoice,
+): T[] {
   for (const slot of slots) slot.supersetGroup = null
-  if (!isAllowed) return slots
+  if (!supersets) return slots
+
+  if (trisets && canChooseTrisets(experience)) {
+    slots.forEach((_, index) => {
+      const three = slots.slice(index, index + 3)
+      if (!canTriset(three)) return
+      for (const slot of three) slot.supersetGroup = `${TRISET}${index}`
+    })
+  }
 
   for (let index = 0; index < slots.length - 1; index += 1) {
     const first = slots[index]

@@ -15,6 +15,7 @@ import type { PreviousBlock } from '@/lib/program/compose'
 import type { Constraints } from '@/lib/program/constraints'
 import { generateProgramAction, type ActionResult } from '@/lib/program/actions'
 import { generateProgram } from '@/lib/program/generate'
+import { canChooseTrisets } from '@/lib/program/supersets'
 import { humanise } from '@/lib/format'
 import {
   BUDGETED_MUSCLES,
@@ -59,6 +60,7 @@ export function ConstraintsForm({
   const [sessionMinutes, setSessionMinutes] = useState(initial.sessionMinutes)
   const [experience, setExperience] = useState(initial.experience)
   const [supersets, setSupersets] = useState(initial.supersets)
+  const [trisets, setTrisets] = useState(initial.trisets)
   const [dropSets, setDropSets] = useState(initial.dropSets)
   const [equipment, setEquipment] = useState<ProgrammableEquipment[]>([
     ...initial.availableEquipment,
@@ -73,6 +75,7 @@ export function ConstraintsForm({
     priorityMuscles: priorities,
     experience,
     supersets,
+    trisets: trisets && supersets && canChooseTrisets(experience),
     dropSets: dropSets && canChooseDropSets(experience),
     excludedExerciseIds: initial.excludedExerciseIds,
   }
@@ -86,6 +89,7 @@ export function ConstraintsForm({
       sessionMinutes,
       experience,
       supersets,
+      trisets,
       dropSets,
       equipment,
       priorities,
@@ -165,6 +169,17 @@ export function ConstraintsForm({
             format={humanise}
             hint="Two smaller lifts for different muscles, one set of each in turn. Without them, fewer lifts fit in the same time."
           />
+          {supersets && canChooseTrisets(experience) && (
+            <SegmentedField
+              legend="Trisets"
+              name="trisets"
+              options={['on', 'off']}
+              value={trisets ? 'on' : 'off'}
+              onChange={(choice) => setTrisets(choice === 'on')}
+              format={humanise}
+              hint="Three small lifts for different muscles in turn, where a workout has three that go together. Feels harder than a superset and saves about the same time."
+            />
+          )}
           {canChooseDropSets(experience) && (
             <SegmentedField
               legend="Drop sets"

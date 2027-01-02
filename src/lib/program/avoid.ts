@@ -1,10 +1,9 @@
-import type { Experience } from '@/lib/validation/domain'
 import { alternativesFor } from './adjust'
 import type { CatalogueExercise } from './catalogue'
 import type { ComposedDay, ComposedSlot } from './compose'
 import { isDroppable } from './drop-sets'
 import { isTooHard } from './experience'
-import { pairSupersets } from './supersets'
+import { pairSupersets, type GroupingChoice } from './supersets'
 
 /**
  * A plan without one lift, because the user never wants it.
@@ -20,11 +19,10 @@ export function withoutLift(
   /** Lifts that may be chosen, so without ones that hurt or are unwanted. */
   candidates: readonly CatalogueExercise[],
   availableEquipment: ReadonlySet<CatalogueExercise['equipment']>,
-  supersets: boolean,
-  experience?: Experience,
+  choice: GroupingChoice,
 ): { days: ComposedDay[]; replacement: CatalogueExercise | null; removed: boolean } {
   const inPlan = new Set(days.flatMap((day) => day.slots.map((slot) => slot.exercise.id)))
-  const suitable = candidates.filter((lift) => !isTooHard(lift, experience))
+  const suitable = candidates.filter((lift) => !isTooHard(lift, choice.experience))
   let replacement: CatalogueExercise | null = null
   let removed = false
 
@@ -57,7 +55,7 @@ export function withoutLift(
       removed = true
       return []
     })
-    pairSupersets(slots, supersets)
+    pairSupersets(slots, choice)
     return { ...day, slots }
   })
   return { days: changed, replacement, removed }

@@ -58,7 +58,13 @@ describe('planning drop sets', () => {
     const { days } = generate()
     const slot = days.flatMap((day) => day.slots).find((entry) => entry.hasDropSet)!
     const barbell = { ...slot.exercise, id: 'bar', slug: 'bar', equipment: 'BARBELL' as const }
-    const after = withoutLift(days, slot.exercise.id, [barbell], new Set(['BARBELL']), true)
+    const after = withoutLift(
+      days,
+      slot.exercise.id,
+      [barbell],
+      new Set(['BARBELL']),
+      DEFAULT_CONSTRAINTS,
+    )
     const replaced = after.days.flatMap((day) => day.slots).filter((s) => s.exercise.id === 'bar')
     expect(replaced.length).toBeGreaterThan(0)
     expect(replaced.every((entry) => !entry.hasDropSet)).toBe(true)
