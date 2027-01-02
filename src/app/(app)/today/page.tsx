@@ -156,10 +156,12 @@ export default async function TodayPage() {
           </ul>
           {hasDropSetsIn(next.weekIndex) && today.slots.some((slot) => slot.hasDropSet) && (
             <p className="text-dim mt-2 text-[11.5px] leading-[1.5]">
+              Finish{' '}
               {joinNames(
                 today.slots.filter((slot) => slot.hasDropSet).map((slot) => slot.exercise.name),
               )}{' '}
-              can end with a drop set.
+              with a drop set: straight after the last set, go about a quarter lighter and keep
+              going.
             </p>
           )}
           {today.slots.some((slot) => slot.supersetGroup) && (

@@ -227,6 +227,27 @@ export function suggestedDrop(
 }
 
 /**
+ * The drop that follows the set being done now, to have that weight in reach before it starts.
+ * Null unless this is the last set and a drop comes after it.
+ */
+export function dropAhead(
+  slot: SlotInput,
+  sets: readonly LoggedSet[],
+  drops: readonly LoggedSet[],
+): number | null {
+  const index = sets.findIndex((set) => !set.done)
+  const set = sets[index]
+  if (!set || index !== sets.length - 1) return null
+
+  const drop = drops.find((entry) => !entry.done)
+  if (!drop) return null
+  const typed = Number(drop.weight)
+  if (typed > 0) return typed
+  const weight = Number(set.weight || suggestedSet(slot, sets, index).weight)
+  return weight > 0 ? dropLoad(weight, slot) : null
+}
+
+/**
  * Builds a slot's rows.
  *
  * A set already on the server wins over a local draft entry for the same position, because
