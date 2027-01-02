@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, type Ref } from 'react'
+import { useId, useState, type Ref } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { TickFeedback } from '@/components/ledger/tick-feedback'
 import {
@@ -58,15 +58,20 @@ export function SetEntry({
     : 'grid-cols-[1.5rem_1fr_3.25rem]'
   const unitName = unit.toLowerCase()
 
+  // Only a set logged just now gets the pulse, not every done one each time the lift is opened.
+  const [doneAtOpen] = useState(
+    () => new Set(sets.filter((set) => set.done).map((set) => set.clientId)),
+  )
+
   return (
-    <div>
+    <div data-glide>
       <div aria-hidden className={`text-dim grid gap-x-2.5 pb-1.5 text-[11px] ${columns}`}>
         <span>Set</span>
         {hasLast && <span>Last time</span>}
         <span>Today, {unitName} × reps</span>
         <span className="text-right">Reps left</span>
       </div>
-      <ol>
+      <ol data-glide>
         {sets.map((set, index) => {
           if (index === next) {
             return (
@@ -108,29 +113,29 @@ export function SetEntry({
           }
           return (
             <li key={set.clientId}>
-              <TickFeedback done>
-                <button
-                  type="button"
-                  aria-label={`Change set ${index + 1}, ${weight} ${unitName} × ${reps}, ${set.rir} left${otherLift ? `, ${otherLift}` : ''}`}
-                  onClick={() => onUndo(index)}
-                  className={`min-h-11 ${row}`}
-                >
-                  {numbers}
-                  <span className="font-bold">
+              <button
+                type="button"
+                aria-label={`Change set ${index + 1}, ${weight} ${unitName} × ${reps}, ${set.rir} left${otherLift ? `, ${otherLift}` : ''}`}
+                onClick={() => onUndo(index)}
+                className={`min-h-11 ${row}`}
+              >
+                {numbers}
+                <span className="font-bold">
+                  <TickFeedback done={!doneAtOpen.has(set.clientId)}>
                     <span className="text-signal mr-1.5">✓</span>
-                    {weight} × {reps}
-                    {set.isPersonalRecord && (
-                      <span className="text-signal ml-1.5 text-[10px] font-extrabold">PR</span>
-                    )}
-                    {otherLift && (
-                      <span className="text-dim block pb-1 font-sans text-[10.5px] font-normal">
-                        {otherLift}
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-right">{set.rir}</span>
-                </button>
-              </TickFeedback>
+                  </TickFeedback>
+                  {weight} × {reps}
+                  {set.isPersonalRecord && (
+                    <span className="text-signal ml-1.5 text-[10px] font-extrabold">PR</span>
+                  )}
+                  {otherLift && (
+                    <span className="text-dim block pb-1 font-sans text-[10.5px] font-normal">
+                      {otherLift}
+                    </span>
+                  )}
+                </span>
+                <span className="text-right">{set.rir}</span>
+              </button>
             </li>
           )
         })}

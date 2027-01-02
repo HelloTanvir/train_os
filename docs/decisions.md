@@ -807,6 +807,33 @@ piece of feedback in the app that is not decoration. It is imported only by the 
 so code splitting keeps it off every other page. If it were not specified, a CSS keyframe would
 have done the same job for nothing.
 
+### 2027-01-02 — A lift closes on a second tap, and lists glide
+
+The open lift could only be closed by opening another. Its name is now a button in both states, with an
+arrow, and closing leaves every lift closed until one is opened or a set moves on. Only the name closes
+it: a stray thumb between the buttons must not.
+
+**The page takes its final layout at once, and the movement is drawn afterwards.** `useGlide` measures
+the list before a tap changes it and after, then slides each piece from where it was, in 300 ms. The
+scroll to the open lift is part of the same movement. So the next set can be logged before anything has
+settled, and the log buttons are never scrolled to a height that is still changing. With reduced motion
+nothing moves.
+
+Rejected:
+
+- Animating heights. Everything below is laid out again on each frame, and the place to scroll to is not
+  known until the end.
+- View transitions. The browser takes no taps while one runs, which is the moment the next set is logged.
+- Framer Motion's layout animations. The scroll has to be part of the movement, and keeping the closing
+  lift mounted would put two sets of log buttons on the page. A closing lift is a copy that cannot be
+  reached.
+
+**The tick's pulse now shows.** It was on an element with `display: contents`, which has no box to scale,
+so it had never been visible. It is on the tick alone, for a set logged just now.
+
+Everything that folds with `<details>`, such as the days of the week, already closed on a second tap. It
+now unfolds too, in CSS. A browser without `interpolate-size` still snaps the height and fades the content.
+
 ### 2026-09-01 — The first palette failed WCAG AA
 
 `--faint` at `#544B42` is 2.2:1 against the background, and `--dim` and `--warn` fall just under

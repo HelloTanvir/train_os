@@ -106,6 +106,24 @@
   :focus-visible {
     @apply outline-signal outline-2 outline-offset-2;
   }
+  /* Every `<details>` unfolds instead of snapping. Without interpolate-size the height still snaps
+     and the content fades in. */
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  ::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    opacity: 0;
+    transition:
+      block-size 300ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 300ms,
+      content-visibility 300ms allow-discrete;
+  }
+  [open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
 }
 
 @utility num {
@@ -116,7 +134,8 @@
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::details-content {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

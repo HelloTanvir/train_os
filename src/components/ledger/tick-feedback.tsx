@@ -20,7 +20,7 @@ export function TickFeedback({ done, children }: { done: boolean; children: Reac
 
   return (
     <motion.span
-      className="contents"
+      className="inline-block"
       animate={done ? { scale: [1, 1.18, 1] } : { scale: 1 }}
       transition={{ duration: 0.22, ease: 'easeOut' }}
     >
