@@ -96,6 +96,8 @@ describe.skipIf(!hasDatabase).sequential('insight queries', () => {
     expect(points).toHaveLength(1)
     expect(points[0]?.topSetE1rm).toBeGreaterThan(100)
     expect(points[0]?.averageRir).toBe(2)
+    // Week 1 asks for three reps left.
+    expect(points[0]?.plannedRir).toBe(3)
   })
 
   it('counts body weight as it was then, only for lifts that move the body', async () => {

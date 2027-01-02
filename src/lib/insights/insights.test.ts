@@ -7,6 +7,7 @@ const points = (values: [number, number][]) =>
     date: new Date(2026, 0, index + 1),
     topSetE1rm: e1rm,
     averageRir: rir,
+    plannedRir: 2,
   }))
 
 const DRIFTING = points([
@@ -71,7 +72,9 @@ describe('buildInsights', () => {
 
     const stall = insights.find((insight) => insight.id === 'drift-a')
     expect(stall?.title).toBe('Barbell bench press has stalled')
-    expect(stall?.detail).toContain('Effort is climbing with nothing to show for it')
+    expect(stall?.detail).toContain('harder by about 1 rep more than the plan asks')
+    // A rebuild keeps the main lifts, so waiting for the next block changes nothing.
+    expect(stall?.detail).toContain('Your next block keeps this lift')
   })
 
   it('carries the shortfall reason through from the engine', () => {

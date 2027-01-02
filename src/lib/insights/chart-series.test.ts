@@ -6,6 +6,7 @@ const point = (day: number, topSetE1rm: number) => ({
   date: new Date(Date.UTC(2026, 0, day)),
   topSetE1rm,
   averageRir: 2,
+  plannedRir: 2,
 })
 
 describe('toSeries', () => {

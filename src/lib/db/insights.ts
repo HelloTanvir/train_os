@@ -1,7 +1,8 @@
 import 'server-only'
 import { z } from 'zod'
 import type { TrendPoint } from '@/lib/insights/trends'
-import { BUDGETED_MUSCLES, type BudgetedMuscle } from '@/lib/validation/domain'
+import { weekPrescription } from '@/lib/program/progression'
+import { BUDGETED_MUSCLES, experienceSchema, type BudgetedMuscle } from '@/lib/validation/domain'
 import { SECONDARY_SET_FRACTION } from '@/lib/training/volume'
 import { Prisma } from '@/generated/prisma/client'
 import { db } from './client'
@@ -13,6 +14,8 @@ const trendRowSchema = z.object({
   startedAt: z.coerce.date(),
   e1rm: z.coerce.number(),
   averageRir: z.coerce.number(),
+  weekIndex: z.number(),
+  experience: experienceSchema,
 })
 
 /**
@@ -37,9 +40,13 @@ export async function getTrendPoints(
       l."sessionId",
       s."startedAt",
       MAX(${Prisma.raw(e1rmSql('l."weight" + COALESCE(b."weight", 0)'))}) AS "e1rm",
-      AVG(l."rir") AS "averageRir"
+      AVG(l."rir") AS "averageRir",
+      s."weekIndex",
+      p."generatedFromConfig"->>'experience' AS "experience"
     FROM "SetLog" l
     JOIN "Session" s ON s."id" = l."sessionId"
+    JOIN "ProgramDay" d ON d."id" = s."programDayId"
+    JOIN "Program" p ON p."id" = d."programId"
     LEFT JOIN LATERAL (
       SELECT m."weight" FROM "BodyMetric" m
       WHERE m."userId" = s."userId"
@@ -53,7 +60,7 @@ export async function getTrendPoints(
       AND l."exerciseId" = ANY(${[...exerciseIds]}::text[])
       AND l."isWarmup" = false
       AND l."isDropSet" = false
-    GROUP BY l."exerciseId", l."sessionId", s."startedAt"
+    GROUP BY l."exerciseId", l."sessionId", s."startedAt", s."weekIndex", p."id"
     ORDER BY l."exerciseId", s."startedAt"
   `
 
@@ -62,11 +69,13 @@ export async function getTrendPoints(
 
   for (const row of parsed) {
     const points = byExercise.get(row.exerciseId) ?? []
+    const { rirLow, rirHigh } = weekPrescription(row.weekIndex, row.experience)
     points.push({
       sessionId: row.sessionId,
       date: row.startedAt,
       topSetE1rm: row.e1rm,
       averageRir: row.averageRir,
+      plannedRir: (rirLow + rirHigh) / 2,
     })
     byExercise.set(row.exerciseId, points)
   }

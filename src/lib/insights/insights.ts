@@ -36,7 +36,7 @@ export function buildInsights(input: InsightInput): Insight[] {
         id: `drift-${exercise.exerciseId}`,
         tone: 'warn',
         title: `${exercise.name} has stalled`,
-        detail: `Same estimated max across ${trend.points.length} sessions while the reps you had left fell by ${trend.effortIncrease.toFixed(1)}. Effort is climbing with nothing to show for it — swap it for a similar lift when the next block starts.`,
+        detail: `Same estimated max across ${trend.points.length} sessions, while your sets got harder by about ${formatReps(trend.effortIncrease)} more than the plan asks. Stop with the reps left each workout tells you. Your next block keeps this lift, so if it is still stuck after the easy week, open it in the library and tap “Never give me this lift” to get a similar one.`,
       })
     } else if (trend.verdict === 'FALLING') {
       insights.push({
@@ -80,4 +80,9 @@ export function buildInsights(input: InsightInput): Insight[] {
   }
 
   return insights
+}
+
+function formatReps(reps: number): string {
+  const rounded = Number(reps.toFixed(1))
+  return `${rounded} ${rounded === 1 ? 'rep' : 'reps'}`
 }
