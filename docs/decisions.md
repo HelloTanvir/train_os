@@ -1060,6 +1060,15 @@ Accepted for now: a second device shows the whole workout, as it does with a swa
 counts the sets left out as not done, without saying why. "Too much" after a short day still counts
 against a muscle that was left out when the next block is built.
 
+### 2027-01-02 — The workout says how long it has run, in minutes
+
+A lifter on a lunch break wants to know how much time is gone. Minutes are enough for that. A clock
+with seconds was rejected, because it would sit on the same screen as the rest countdown and look like
+it. The start comes from the phone until the server has the workout, so it works with no signal. After
+five hours nothing is shown: the workout was left open, and the number would say nothing.
+
+Today also names the equipment the workout needs, once per kind and without body weight.
+
 ### 2027-01-01 — Training days say when, not which
 
 The user picked how many days a week and never which ones, so Today could not tell a rest day from a
