@@ -120,7 +120,7 @@ export function previousSet(
 }
 
 /** Why a tick did not take, so the interface can say so instead of appearing broken. */
-export type CompleteResult = { ok: true; weight: number } | { ok: false; reason: string }
+export type CompleteResult = { ok: true; set: WorkingSet } | { ok: false; reason: string }
 
 type PerformedSet = Omit<SetLogInput, 'isWarmup' | 'completedAt'> & { isPersonalRecord: boolean }
 
@@ -537,7 +537,7 @@ export function useSessionLog(
 
       void enqueueSet(sessionId, entry.data).then(() => drain())
 
-      return { ok: true, weight }
+      return { ok: true, set: { weight, reps, rir } }
     },
     [drain, sessionId, update],
   )

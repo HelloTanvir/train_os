@@ -26,6 +26,11 @@ sits at the front of a session accrues the most strength progress, and leading w
 drops the load on the compound that follows it for nothing. Anchors are 4×5–8 at 180s,
 secondaries 3×8–12 at 120s, isolation 3×12–15 at 75s.
 
+**Rest.** Those rests are for a set with 2 or 3 reps left. During the workout each one follows the set
+before it: a third longer after 0 left, a rep count under the range or a drop set, a sixth longer after
+1 left, a sixth shorter after 4 or more, and never under a minute. Weight has no rule of its own. The
+plan is not changed and its length is worked out with the planned rests, so weeks 4 and 5 run over it.
+
 An anchor has to be a lift that is trained in those reps and, where there is one, that trains the
 pattern's target muscle, so a hinge day leads with a Romanian deadlift. Where the equipment offers
 nothing that fits, as with a bodyweight-only hinge, the anchor keeps its own usual reps instead.

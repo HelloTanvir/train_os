@@ -1,3 +1,5 @@
+import { restForEffort } from '@/lib/training/rest'
+
 /** What deciding the next set needs to know about one slot. */
 export interface SlotProgress {
   slotId: string
@@ -42,17 +44,57 @@ export function nextSlot<Slot extends SlotProgress>(
   return null
 }
 
+/** What the length of a rest depends on, beyond whose turn it is. */
+export interface RestedSlot extends SlotProgress {
+  repRangeLow: number
+  sets: readonly { done: boolean; reps: string; rir: string }[]
+  drops: readonly { done: boolean }[]
+}
+
+export interface RestLength {
+  seconds: number
+  /** Why it is not the planned rest, such as `Longer rest: 0 reps left`. */
+  reason?: string | undefined
+}
+
 /**
  * How long to rest after a set, given the slot that comes next: the short change-over inside
- * a round of a superset, and the full rest once every lift in it has had its set.
+ * a round of a superset, and the full rest once every lift in it has had its set. A full rest goes
+ * by how hard the sets before it were, and a round waits for the lift that needs longest.
  */
 export function restAfter(
-  slots: readonly SlotProgress[],
-  done: SlotProgress,
-  next: SlotProgress,
+  slots: readonly RestedSlot[],
+  done: RestedSlot,
+  next: RestedSlot,
   changeOverSeconds: number,
-): number {
+): RestLength {
   const group = groupOf(slots, done)
   const midRound = group.includes(next) && next !== done && doneIn(next) < doneIn(done)
-  return midRound ? changeOverSeconds : Math.max(...group.map((slot) => slot.restSeconds))
+  if (midRound) return { seconds: changeOverSeconds }
+
+  return group
+    .map((slot) =>
+      // In an uneven superset, a lift that sat this round out keeps its planned rest.
+      doneIn(slot) === doneIn(done) ? restFor(slot) : { seconds: slot.restSeconds },
+    )
+    .reduce((longest, rest) => (rest.seconds > longest.seconds ? rest : longest))
+}
+
+/** The rest a lift needs after its latest set. Missing the reps or ending on a drop is going to failure. */
+function restFor({ restSeconds, repRangeLow, sets, drops }: RestedSlot): RestLength {
+  const last = sets.findLast((set) => set.done)
+  if (!last) return { seconds: restSeconds }
+
+  const dropped = drops.some((set) => set.done)
+  const missed = Number(last.reps) < repRangeLow
+  const repsLeft = dropped || missed ? 0 : Number(last.rir)
+  const seconds = restForEffort(restSeconds, repsLeft)
+  if (seconds === restSeconds) return { seconds }
+
+  const why = dropped
+    ? 'drop set'
+    : missed
+      ? `under ${repRangeLow} reps`
+      : `${repsLeft} ${repsLeft === 1 ? 'rep' : 'reps'} left`
+  return { seconds, reason: `${seconds > restSeconds ? 'Longer' : 'Shorter'} rest: ${why}` }
 }

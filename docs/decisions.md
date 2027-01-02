@@ -1035,6 +1035,40 @@ the lift to the top, or its buttons to just above the bar when a short phone can
 nothing about reps. The sheet now names the lifts that came in under their range, and does not suggest
 adding weight after them. Reps still do not change the number of sets.
 
+### 2027-01-02 — Rest follows how hard the set was
+
+Every rest was fixed by the kind of lift, so an easy set and one to failure got the same. Reps left is
+already the tap that logs a set, so the rest now follows from it, in `src/lib/training/rest.ts`. The
+timer says why when it is not the planned rest.
+
+| Reps left                 | Main lift | Secondary | Small lift |
+| ------------------------- | --------- | --------- | ---------- |
+| 4 or more                 | 2:30      | 1:45      | 1:00       |
+| 2 or 3                    | 3:00      | 2:00      | 1:15       |
+| 1                         | 3:30      | 2:15      | 1:30       |
+| 0, or under the rep range | 4:00      | 2:45      | 1:45       |
+
+- Evidence: fatigue climbs as sets near failure. After six sets of bench press, bar speed was down 25%
+  at failure, 13% with 1 rep left and 8% with 3
+  ([Refalo 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC9908800)). More than a minute of rest may help
+  growth a little ([Singer 2024](https://www.frontiersin.org/articles/10.3389/fspor.2024.1429789/full)),
+  hence the floor.
+- Product choices: the sizes, the steps and rounding to 15 seconds. No study found tested setting rest
+  from reps left.
+
+**Weight has no rule of its own.** At 50% and 80% of maximum, reps fell off alike for a given rest
+([Willardson 2006](https://lida.sport-iat.de/ta/Record/4012545?lng=en)). Very heavy big lifts do need
+longer, and the plan already gives its 5 to 8 rep lifts the most. A weight that is heavy today shows as
+fewer reps left, so a second rule would count it twice.
+
+**Hard weeks run long.** Simulated on 20 workouts per session length, a week at 1 rep left takes 4 to 5
+minutes more than planned, and one at 0 takes 9 to 12. Planning fewer lifts to make room was rejected: it
+takes work from all six weeks to fix two. "Short on time?" counts the longer rests.
+
+The rest is worked out on the phone and not stored, so the plan stays frozen and it works with no signal.
+Change-overs inside a superset stay at 45 seconds, because shortening those rests is what it is for.
+Reps hold up better after a longer rest, so the first weeks with this can flatter progress slightly.
+
 ### 2027-01-02 — The open lift lists its sets, and rest is kept
 
 Only the next set was on screen, with done ones as small chips, so how many were left and how today

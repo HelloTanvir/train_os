@@ -261,7 +261,7 @@ function LogSet({
       role="group"
       aria-labelledby={questionId}
       // The rest bar's height, which covers this much of the bottom of the screen.
-      className="mt-4 scroll-mb-25"
+      className="mt-4 scroll-mb-29"
     >
       <p id={questionId} className="mb-2 text-[13.5px] leading-[1.4] font-semibold">
         How many reps were left? Tap to log.

@@ -67,7 +67,7 @@ async function openWorkout(sessionId = SESSION) {
   let start = (_seconds: number) => {}
   const Workout = () => {
     const { rest, startRest, setRest } = useRest(sessionId)
-    start = startRest
+    start = (seconds) => startRest({ seconds })
     return createElement(RestTimer, {
       key: rest?.startedAt,
       rest,

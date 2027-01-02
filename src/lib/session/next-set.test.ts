@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextSlot, restAfter, type SlotProgress } from './next-set'
+import { nextSlot, restAfter, type RestedSlot, type SlotProgress } from './next-set'
 
 const slot = (
   slotId: string,
@@ -64,37 +64,90 @@ describe('nextSlot', () => {
   })
 })
 
-describe('restAfter', () => {
-  const rest = (slots: [SlotProgress, SlotProgress], from: 0 | 1, to: 0 | 1) =>
-    restAfter(slots, slots[from], slots[to], 45)
+/** A lift of 8 reps or more, with a set done for each reps left given. */
+const rested = (
+  slotId: string,
+  repsLeft: number[],
+  total: number,
+  { group = null as string | null, restSeconds = 120, reps = 8, dropsDone = 0 } = {},
+): RestedSlot => ({
+  slotId,
+  supersetGroup: group,
+  restSeconds,
+  repRangeLow: 8,
+  sets: Array.from({ length: total }, (_, index) => {
+    const left = repsLeft[index]
+    return left === undefined
+      ? { done: false, reps: '', rir: '' }
+      : { done: true, reps: String(reps), rir: String(left) }
+  }),
+  drops: Array.from({ length: dropsDone }, () => ({ done: true })),
+})
 
-  it('rests in full between the sets of one lift, and between lifts', () => {
-    const slots: [SlotProgress, SlotProgress] = [slot('a', 1, 4, null, 180), slot('b', 0, 3)]
-    expect(rest(slots, 0, 0)).toBe(180)
-    expect(rest(slots, 0, 1)).toBe(180)
+const rest = (slots: RestedSlot[], from: string, to: string) => {
+  const [done, after] = [from, to].map((id) => slots.find((entry) => entry.slotId === id))
+  if (!done || !after) throw new Error('No such slot')
+  return restAfter(slots, done, after, 45)
+}
+
+describe('restAfter', () => {
+  it('rests as planned between the sets of one lift, and between lifts', () => {
+    const slots = [rested('a', [2], 4, { restSeconds: 180 }), rested('b', [], 3)]
+    expect(rest(slots, 'a', 'a')).toEqual({ seconds: 180 })
+    expect(rest(slots, 'a', 'b')).toEqual({ seconds: 180 })
   })
 
-  it('is short inside a round of a pair and full after it', () => {
-    expect(rest([slot('a', 1, 3, 'p', 120), slot('b', 0, 3, 'p', 75)], 0, 1)).toBe(45)
-    expect(rest([slot('a', 1, 3, 'p', 120), slot('b', 1, 3, 'p', 75)], 1, 0)).toBe(120)
+  it('goes by the latest set, and says why', () => {
+    const after = (repsLeft: number[]) => rest([rested('a', repsLeft, 5)], 'a', 'a')
+    expect(after([3, 0])).toEqual({ seconds: 165, reason: 'Longer rest: 0 reps left' })
+    expect(after([0, 1])).toEqual({ seconds: 135, reason: 'Longer rest: 1 rep left' })
+    expect(after([0, 4])).toEqual({ seconds: 105, reason: 'Shorter rest: 4 reps left' })
+    expect(after([0, 3])).toEqual({ seconds: 120 })
+  })
+
+  it('treats a set under its range as one to failure, whatever was tapped', () => {
+    expect(rest([rested('a', [2], 3, { reps: 7 })], 'a', 'a')).toEqual({
+      seconds: 165,
+      reason: 'Longer rest: under 8 reps',
+    })
+  })
+
+  it('treats a drop set as going to failure', () => {
+    const slots = [rested('a', [2, 2], 2, { dropsDone: 1 }), rested('b', [], 3)]
+    expect(rest(slots, 'a', 'b')).toEqual({ seconds: 165, reason: 'Longer rest: drop set' })
+  })
+
+  it('is short inside a round of a pair, however hard the set was', () => {
+    const slots = [rested('a', [0], 3, { group: 'p' }), rested('b', [], 3, { group: 'p' })]
+    expect(rest(slots, 'a', 'b')).toEqual({ seconds: 45 })
+  })
+
+  it('waits after a round for the lift that needs longest', () => {
+    const round = (a: number, b: number) =>
+      rest(
+        [rested('a', [a], 3, { group: 'p' }), rested('b', [b], 3, { group: 'p', restSeconds: 90 })],
+        'b',
+        'a',
+      )
+    expect(round(2, 0)).toEqual({ seconds: 120 })
+    expect(round(0, 2)).toEqual({ seconds: 165, reason: 'Longer rest: 0 reps left' })
   })
 
   it('is short until the third lift of a round of three', () => {
-    const at = (a: number, b: number, c: number) => [
-      slot('a', a, 3, 't', 120),
-      slot('b', b, 3, 't', 75),
-      slot('c', c, 3, 't', 60),
-    ]
-    const restIn = (slots: SlotProgress[], from: string, to: string) => {
-      const [done, after] = [from, to].map((id) => slots.find((entry) => entry.slotId === id))
-      return done && after && restAfter(slots, done, after, 45)
-    }
-    expect(restIn(at(1, 0, 0), 'a', 'b')).toBe(45)
-    expect(restIn(at(1, 1, 0), 'b', 'c')).toBe(45)
-    expect(restIn(at(1, 1, 1), 'c', 'a')).toBe(120)
+    const at = (...sets: [number[], number[], number[]]) =>
+      (['a', 'b', 'c'] as const).map((id, index) =>
+        rested(id, sets[index] ?? [], 3, { group: 't' }),
+      )
+    expect(rest(at([0], [], []), 'a', 'b').seconds).toBe(45)
+    expect(rest(at([0], [2], []), 'b', 'c').seconds).toBe(45)
+    expect(rest(at([0], [2], [2]), 'c', 'a').seconds).toBe(165)
   })
 
-  it('is full between the sets left over in an uneven pair', () => {
-    expect(rest([slot('a', 3, 4, 'p', 120), slot('b', 2, 2, 'p', 75)], 0, 0)).toBe(120)
+  it('ignores how hard the finished half of an uneven pair was', () => {
+    const slots = [
+      rested('a', [2, 2, 2], 4, { group: 'p' }),
+      rested('b', [0, 0], 2, { group: 'p', restSeconds: 100 }),
+    ]
+    expect(rest(slots, 'a', 'a')).toEqual({ seconds: 120 })
   })
 })

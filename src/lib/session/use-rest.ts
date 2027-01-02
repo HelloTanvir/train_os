@@ -2,6 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from 'react'
 import { z } from 'zod'
+import type { RestLength } from './next-set'
 
 const REST_KEY = 'ledger:rest'
 
@@ -10,6 +11,8 @@ const restSchema = z.object({
   startedAt: z.number(),
   /** From the start to the end, including any time added or taken off since. */
   seconds: z.number().nonnegative(),
+  /** Why it is not the planned rest, if it is not. */
+  reason: z.string().optional(),
 })
 
 export type Rest = Omit<z.infer<typeof restSchema>, 'sessionId'>
@@ -59,7 +62,7 @@ export function useRest(sessionId: string) {
   )
 
   const startRest = useCallback(
-    (seconds: number) => setRest({ startedAt: Date.now(), seconds }),
+    (length: RestLength) => setRest({ ...length, startedAt: Date.now() }),
     [setRest],
   )
 
