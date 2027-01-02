@@ -137,7 +137,7 @@ export const BACKS: Record<string, Demonstration> = {
     lean: [3, 8],
     leg: { knee: [6.6, -28.6], ankle: [8, -4] },
     arm: { hand: [14, -114], fold: 1 },
-    otherArm: { on: 'shoulder', hand: [1, 27], fold: 1, upperLength: 17, foreLength: 15 },
+    otherArm: { on: 'shoulder', hand: [1, 27], fold: -1, upperLength: 17, foreLength: 15 },
     rests: 'arm',
     tempo: { out: 2.4, back: 1.8 },
     view: { width: 220 },

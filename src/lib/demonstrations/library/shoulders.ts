@@ -47,7 +47,7 @@ const FRONT = ['FRONT_DELT'] as const
 const REAR = ['REAR_DELT', 'FRONT_DELT'] as const
 const SHOULDERS = ['FRONT_DELT', 'SIDE_DELT'] as const
 const RESTING = { upper: 181, fore: 177 } as const
-const ON_HIP = { on: 'shoulder', hand: [1, 27], fold: 1, upperLength: 17, foreLength: 15 } as const
+const ON_HIP = { on: 'shoulder', hand: [1, 27], fold: -1, upperLength: 17, foreLength: 15 } as const
 
 /** A straight arm coming up in front. */
 const frontRaise = (to: number, gear: Gear[], extra: Extras = {}) => {
@@ -171,6 +171,51 @@ const across = (elbow: readonly [Track, Track], hand: readonly [Track, Track]) =
 /** The arms pump like a runner's. */
 const pump = (from: number, to: number, late = 0) =>
   curve((p) => from + ((to - from) * (1 + Math.sin((p + late) * 2 * Math.PI))) / 2)
+
+/** One arm drawn across the chest by the other. */
+export const ACROSS_THE_CHEST = wide({
+  works: FRONT,
+  ...FACING,
+  arm: across(
+    [
+      [3, 2, -9],
+      [18, 10, 2],
+    ],
+    [
+      [4, -12, -26],
+      [34, 12, 2],
+    ],
+  ),
+  otherArm: across(
+    [
+      [3, 7, 6],
+      [18, 15, 12],
+    ],
+    [
+      [4, 2, -7],
+      [34, 14, 3],
+    ],
+  ),
+  tempo: { out: 2.4, back: 1.8 },
+  view: { width: 190 },
+  gear: [],
+})
+
+/** The hands clasped overhead, palms to the ceiling. */
+export const REACHING_UP = wide({
+  works: ['FRONT_DELT', 'BACK'],
+  ...FACING,
+  arm: {
+    on: 'shoulder',
+    hand: [-8.6, [-22, -34]],
+    fold: 1,
+    upperLength: [15, 18.6],
+    foreLength: [15, 17],
+  },
+  tempo: { out: 2.4, back: 1.8 },
+  view: { width: 220 },
+  gear: [],
+})
 
 export const MORE_SHOULDERS: Record<string, Demonstration> = {
   'front-two-dumbbell-raise': frontRaise(84, [dumbbells]),
@@ -581,33 +626,8 @@ export const MORE_SHOULDERS: Record<string, Demonstration> = {
     gear: [],
   }),
   // One arm comes across the chest and the other hand draws it closer.
-  'shoulder-stretch': wide({
-    works: FRONT,
-    ...FACING,
-    arm: across(
-      [
-        [3, 2, -9],
-        [18, 10, 2],
-      ],
-      [
-        [4, -12, -26],
-        [34, 12, 2],
-      ],
-    ),
-    otherArm: across(
-      [
-        [3, 7, 6],
-        [18, 15, 12],
-      ],
-      [
-        [4, 2, -7],
-        [34, 14, 3],
-      ],
-    ),
-    tempo: { out: 2.4, back: 1.8 },
-    view: { width: 190 },
-    gear: [],
-  }),
+  'shoulder-stretch': ACROSS_THE_CHEST,
+
   // The far hand pulls the wrist across and up, from the hip to shoulder height.
   'side-wrist-pull': wide({
     works: FRONT,
@@ -636,20 +656,8 @@ export const MORE_SHOULDERS: Record<string, Demonstration> = {
     view: { width: 190 },
     gear: [],
   }),
-  'upward-stretch': wide({
-    works: ['FRONT_DELT', 'BACK'],
-    ...FACING,
-    arm: {
-      on: 'shoulder',
-      hand: [-8.6, [-22, -34]],
-      fold: 1,
-      upperLength: [15, 18.6],
-      foreLength: [15, 17],
-    },
-    tempo: { out: 2.4, back: 1.8 },
-    view: { width: 220 },
-    gear: [],
-  }),
+  'upward-stretch': REACHING_UP,
+
   // A stick held behind the hips comes up behind the back.
   'round-the-world-shoulder-stretch': side({
     works: FRONT,

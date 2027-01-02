@@ -7,6 +7,9 @@ import { WRISTS } from './forearms'
 import { STRENGTH } from './strength'
 import { CALISTHENICS } from './calisthenics'
 import { CORE } from './core'
+import { JUMPS } from './jumps'
+import { MACHINES } from './machines'
+import { STRETCHES } from './stretches'
 import { STRONGMAN } from './strongman'
 import { OLYMPIC } from './olympic'
 import { MORE_SHOULDERS } from './shoulders'
@@ -37,6 +40,9 @@ export const LIBRARY: Record<string, Demonstration> = {
   ...STRENGTH,
   ...CALISTHENICS,
   ...CORE,
+  ...JUMPS,
+  ...MACHINES,
+  ...STRETCHES,
   ...STRONGMAN,
   ...OLYMPIC,
   ...MORE_SHOULDERS,

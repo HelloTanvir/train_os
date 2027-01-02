@@ -73,7 +73,7 @@ const sideBend = (to: number, extra: Partial<WideLift> & Pick<WideLift, 'arm'>, 
     gear: [],
     ...extra,
   })
-const ON_HIP = { on: 'shoulder', hand: [1, 27], fold: 1, upperLength: 17, foreLength: 15 } as const
+const ON_HIP = { hand: [11, -56], fold: -1 } as const
 
 /**
  * One arm stays straight up while the trunk folds over the other side and the free hand goes down

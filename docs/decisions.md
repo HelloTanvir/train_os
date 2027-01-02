@@ -334,7 +334,19 @@ with no signal. The photos stay after it: they show grip and hand position, whic
 cannot. Replacing the photos was rejected for that reason. Turning the photo pairs into two-frame
 loops was rejected too, since it skips the path between the ends, which is what an animation is for.
 
-An exercise a flat figure would teach wrongly keeps its photos and no drawing.
+An exercise a flat figure would teach wrongly keeps its photos and no drawing. Of the 860 imports 785
+are drawn and 75 are not:
+
+- 23 turn or roll the trunk, such as the Russian twist, the wood chop and the Turkish get-up. Seen
+  flat, the turn disappears.
+- 13 are circles, or a weight passed around the body, such as arm circles and the kettlebell halo.
+- 19 open, cross or rotate a leg toward the viewer, such as the piriformis stretches.
+- 7 are about the grip or the wrist, such as the open palm clean.
+- 7 travel in a pattern over the floor, such as skating and the carioca step.
+- 6 are holds or small movements with nothing to animate, such as the isometric neck exercises.
+
+Loops with several moments, such as jumps and the Olympic lifts, are drawn in more steps than a
+plain lift, and walking or pedalling runs as a cycle instead of out and back.
 
 ## Program engine
 
