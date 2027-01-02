@@ -50,6 +50,9 @@ export interface LiftInput {
    */
   suggestedWeight?: number | undefined
   suggestedReps?: number | undefined
+  /** The slot's reps, or more where a stand-in is never trained as heavy as the plan asks. */
+  repRangeLow: number
+  repRangeHigh: number
 }
 
 /** A slot, described by its planned lift until `swapTo` says otherwise. */
@@ -80,7 +83,7 @@ export interface SlotLog {
   sets: LoggedSet[]
 }
 
-/** The slot as another lift does it. The sets, reps and rest it asks for stay the slot's own. */
+/** The slot as another lift does it. The sets and rest it asks for stay the slot's own. */
 function swapTo<Slot extends SlotInput>(slot: Slot, exerciseId: string): Slot {
   const lift = slot.alternatives.find((entry) => entry.exerciseId === exerciseId)
   // A lift with no history has no suggestion, and must not inherit the planned lift's.

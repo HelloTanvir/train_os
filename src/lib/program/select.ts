@@ -8,7 +8,7 @@ import type {
 import type { CatalogueExercise } from './catalogue'
 import { isTooHard } from './experience'
 import { PATTERN_MUSCLES, ROLE_PRESCRIPTION } from './patterns'
-import { fitsAnchorReps, repRangeGap } from './rep-range'
+import { fitsAnchorReps, repRangeGap, type AnchorReps } from './rep-range'
 
 export interface SelectionState {
   /** Exercises already placed this week. Repeating one is a last resort, not a preference. */
@@ -28,6 +28,8 @@ export interface SelectionOptions {
   painfulIds?: ReadonlySet<string>
   /** A new lifter gets a lift that is too hard only when the pattern has nothing else. */
   experience?: Experience
+  /** The reps the plan trains its main lifts in, when they are not the usual ones. */
+  anchorReps?: AnchorReps | undefined
 }
 
 export function newSelectionState(): SelectionState {
@@ -103,7 +105,7 @@ export function selectForPattern(
   const candidates =
     role === 'ANCHOR'
       ? preferring(
-          preferring(suitable, fitsAnchorReps),
+          preferring(suitable, (exercise) => fitsAnchorReps(exercise, options.anchorReps)),
           (exercise) => exercise.primaryMuscle === targetMuscle,
         )
       : suitable
@@ -129,7 +131,7 @@ export function selectForPattern(
       return a.source === 'IMPORTED' ? 1 : -1
     }
     if (role === 'ANCHOR') {
-      const { repLow, repHigh } = ROLE_PRESCRIPTION.ANCHOR
+      const { repLow, repHigh } = options.anchorReps ?? ROLE_PRESCRIPTION.ANCHOR
       const closer = repRangeGap(a, repLow, repHigh) - repRangeGap(b, repLow, repHigh)
       if (closer !== 0) return closer
     }

@@ -109,6 +109,8 @@ async function openSession(
           equipment: 'DUMBBELL' as const,
           previous: [{ setNumber: 1, weight: 30, reps: 6, rir: 2 }],
           personalBest: null,
+          repRangeLow: 5,
+          repRangeHigh: 8,
         },
       ],
       ...lastTime,

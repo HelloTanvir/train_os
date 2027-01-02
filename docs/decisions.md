@@ -597,6 +597,24 @@ together they pass the same checks as every split: every muscle twice, every req
 Accepted for now: at 45 minutes only the compounds fit, so abs, calves and side delts get nothing,
 much as they already do at three days.
 
+### 2027-01-02 — Main lift strength trains its four lifts for 3 to 5
+
+The fourth plan opens each of its four days with one lift, fresh: squat, bench press, deadlift, overhead
+press. Its anchors are 4×3–5 where every other plan has 5–8. Heavier loads building more strength than
+light ones is well supported. That 3–5 beats 5–8 is not: the difference between high and moderate loads
+in the meta-analysis we used was small and not significant. The reps are a product choice, from practice
+with heavy weights being part of a heavy lift.
+
+- Only a barbell squat, bench press, overhead press and deadlift have usual reps that reach down to 5.
+  Keeping the slot's reps in a swap, as everywhere else, would have left a sore knee with no gentler
+  lift at all. So a lift that is never trained that heavy takes a main lift's usual 5–8 in such a slot.
+  Loading a dumbbell press for three was rejected, and so was leaving the painful lift in.
+- Swapping back to the barbell lift brings 3–5 back, because the reps come from the plan.
+- Without a barbell the main lifts keep their own reps and the plan says which.
+- Progression is unchanged. Simulated over 24 weeks, 3–5 had at most 1.7% of sets under the range,
+  against 0.7% for 5–8, and about one load in a hundred lifters came back down. Sizing the first heavy
+  weight from the last block's sets, instead of one step up, changed nothing, so it was not built.
+
 ### 2027-01-02 — Plans to choose from are layouts, not lists of exercises
 
 The number of days alone used to decide the week. There is now a choice of plans: Balanced, which is the

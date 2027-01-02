@@ -1,4 +1,5 @@
 import type { BudgetedMuscle, Experience, Plan } from '@/lib/validation/domain'
+import type { AnchorReps } from './rep-range'
 import { SPLIT_BY_DAYS, type SplitDefinition } from './templates'
 
 type DaysPerWeek = keyof typeof SPLIT_BY_DAYS
@@ -11,6 +12,8 @@ export interface PlanDefinition {
   splits: Partial<Record<DaysPerWeek, SplitDefinition>>
   /** Muscles the week is laid out around. They get a priority's target, and the rest pay for it. */
   focus: readonly BudgetedMuscle[]
+  /** The reps its main lifts are trained in, when they are not the usual five to eight. */
+  anchorReps?: AnchorReps
 }
 
 /**
@@ -54,6 +57,21 @@ export const PLANS: Record<Plan, PlanDefinition> = {
       },
     },
     focus: ['QUADS', 'GLUTES'],
+  },
+  MAIN_LIFTS: {
+    name: 'Main lift strength',
+    summary: 'Heavy sets of 3 to 5 on the squat, bench, deadlift and overhead press.',
+    splits: {
+      4: {
+        split: 'MAIN_LIFTS_4',
+        name: 'Main lift strength',
+        days: ['strengthSquat', 'strengthBench', 'strengthDeadlift', 'strengthPress'],
+        rationale:
+          'Each workout opens with one of the four lifts, fresh, for 3 to 5 heavy reps. Being strong at a heavy weight is partly practice with heavy weights. The smaller lifts keep every muscle trained twice.',
+      },
+    },
+    focus: [],
+    anchorReps: { repLow: 3, repHigh: 5 },
   },
 }
 

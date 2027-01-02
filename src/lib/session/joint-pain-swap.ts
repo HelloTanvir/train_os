@@ -9,6 +9,7 @@ import { saveChangedLifts } from '@/lib/db/changed-lifts'
 import { planJointPainSwaps, swapsFor, type JointPainPlan } from '@/lib/program/adjust'
 import { jointName } from '@/lib/program/autoregulation'
 import type { SwapCandidate } from '@/lib/program/catalogue'
+import { repsAfterSwap } from '@/lib/program/rep-range'
 import { pairSupersets } from '@/lib/program/supersets'
 import { jointSchema, type Joint, type JointAnswer } from '@/lib/validation/domain'
 
@@ -109,6 +110,7 @@ export async function swapPainfulLifts(
       for (const slot of slots) {
         const gentler = swaps.find(({ from }) => from.id === slot.exercise.id)?.to
         if (!gentler) continue
+        Object.assign(slot, repsAfterSwap(slot, gentler))
         slot.exercise = gentler
         slot.hasDropSet = false
       }

@@ -6,7 +6,9 @@ import type { Constraints } from '@/lib/program/constraints'
 import { effectiveDay } from '@/lib/program/effective'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { extraSlotId } from './extra-lifts'
+import { findJointPainSwap, swapPainfulLifts } from './joint-pain-swap'
 import { getExtraSlot, getLiftOptions, getSessionSlots } from './session-slots'
+import { slotToday } from './use-session-log'
 
 const hasDatabase = Boolean(process.env.DATABASE_URL)
 const CLEAN = { pump: 1, soreness: 1, jointPain: 0, workload: 1 }
@@ -162,6 +164,45 @@ describe.skipIf(!hasDatabase).sequential('the lifts offered for one day', () => 
     expect(
       slot!.alternatives.every((lift) => ['BARBELL', 'BODYWEIGHT'].includes(lift.equipment)),
     ).toBe(true)
+  })
+
+  it('asks for usual reps of a stand-in for a heavy main lift', async () => {
+    await deleteTestUsers()
+    user = await createTestUser('slots')
+    await giveUserAProgram(user.id, { plan: 'MAIN_LIFTS' })
+    program = (await getActiveProgram(user.id))!
+
+    const [squat] = await firstDay()
+    expect(squat).toMatchObject({ repRangeLow: 3, repRangeHigh: 5 })
+    expect(squat!.alternatives.length).toBeGreaterThan(0)
+    for (const lift of squat!.alternatives) {
+      expect(lift, lift.name).toMatchObject({ repRangeLow: 5, repRangeHigh: 8 })
+    }
+    const stoodIn = slotToday(squat!, {
+      slotId: squat!.slotId,
+      exerciseId: squat!.alternatives[0]!.exerciseId,
+      sets: [],
+    })
+    expect(stoodIn).toMatchObject({ repRangeLow: 5, repRangeHigh: 8 })
+  })
+
+  it('swaps a heavy main lift that hurt for a gentler one, in its usual reps', async () => {
+    await deleteTestUsers()
+    user = await createTestUser('slots')
+    await giveUserAProgram(user.id, { plan: 'MAIN_LIFTS' })
+    const before = (await getActiveProgram(user.id))!
+    const squatId = before.days[0]!.slots[0]!.exercise.id
+    const swap = (await findJointPainSwap(user.id, {
+      rootProgramId: before.rootProgramId,
+      dayIndex: 0,
+      weekIndex: 1,
+      exerciseIds: [squatId],
+    }))!
+
+    expect(await swapPainfulLifts(user.id, swap, 'KNEE', [squatId], [])).toBe(true)
+    const [main] = (await getActiveProgram(user.id))!.days[0]!.slots
+    expect(main!.exercise.id).not.toBe(squatId)
+    expect(main).toMatchObject({ role: 'ANCHOR', repRangeLow: 5, repRangeHigh: 8 })
   })
 
   it('gives a stand-in its own history, and does not raise it for one set of several', async () => {

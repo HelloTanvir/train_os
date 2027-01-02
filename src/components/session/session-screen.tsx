@@ -297,12 +297,13 @@ export function SessionScreen({
 
   const missedLifts = today.flatMap(({ planned, slot, sets }) =>
     sets
-      .filter((set) => set.done && Number(set.reps) < slot.repRangeLow)
-      .map(
-        (set) =>
-          [planned, ...planned.alternatives].find((lift) => lift.exerciseId === set.exerciseId)
-            ?.name ?? slot.name,
-      ),
+      .filter((set) => set.done)
+      .flatMap((set) => {
+        const lift =
+          [planned, ...planned.alternatives].find((entry) => entry.exerciseId === set.exerciseId) ??
+          slot
+        return Number(set.reps) < lift.repRangeLow ? [lift.name] : []
+      }),
   )
 
   const inUse = new Set(today.map(({ slot }) => slot.exerciseId))

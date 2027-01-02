@@ -13,6 +13,7 @@ import { getLiftNotes } from '@/lib/db/lift-preferences'
 import { getPersonalBests, getPreviousPerformance } from '@/lib/db/sessions'
 import { humanise } from '@/lib/format'
 import { alternativesFor } from '@/lib/program/adjust'
+import { repsAfterSwap } from '@/lib/program/rep-range'
 import type { CatalogueExercise } from '@/lib/program/catalogue'
 import type { Constraints } from '@/lib/program/constraints'
 import { hasDropSetsIn, isDroppable } from '@/lib/program/drop-sets'
@@ -97,6 +98,8 @@ const LIFT_SELECT = {
   secondaryMuscles: true,
   movementPattern: true,
   equipment: true,
+  defaultRepLow: true,
+  defaultRepHigh: true,
   ...JOINT_LOAD_SELECT,
   guide: { select: { steps: true, cues: true, commonMistakes: true } },
   media: { orderBy: { order: 'asc' }, take: 1, select: MEDIA_SELECT },
@@ -247,6 +250,7 @@ export async function getSessionSlots(
     const lift = byId.get(exerciseId)
     if (!slot || !lift) return []
 
+    const reps = repsAfterSwap(slot, lift)
     const last = previous.get(exerciseId)
     // Null on the first exposure: there is nothing to progress from, so the first set decides the
     // rest as it is logged. See nextStartingLoad.
@@ -256,8 +260,7 @@ export async function getSessionSlots(
           prescribedSets: last.prescribedSets,
           daysAway: last.daysAway,
           painLastTime: last.pain,
-          repRangeLow: slot.repRangeLow,
-          repRangeHigh: slot.repRangeHigh,
+          ...reps,
           week,
           equipment: lift.equipment,
           unit: user.unitPreference,
@@ -267,8 +270,7 @@ export async function getSessionSlots(
     const startingLoad = last
       ? null
       : startingLoadFromHistory(imported.get(exerciseId) ?? [], {
-          repRangeLow: slot.repRangeLow,
-          repRangeHigh: slot.repRangeHigh,
+          ...reps,
           targetRir: week.rirHigh,
           equipment: lift.equipment,
           unit: user.unitPreference,
@@ -285,6 +287,7 @@ export async function getSessionSlots(
     return [
       {
         exerciseId,
+        ...reps,
         name: lift.name,
         canDrop: isDroppable(lift.equipment) && !last?.pain,
         note: notes.get(exerciseId) ?? null,
@@ -332,8 +335,6 @@ export async function getSessionSlots(
       muscle: slot.exercise.primaryMuscle,
       isUnilateral: slot.exercise.isUnilateral,
       targetSets: slot.effectiveSets,
-      repRangeLow: slot.repRangeLow,
-      repRangeHigh: slot.repRangeHigh,
       targetRir: week.rirHigh,
       unit: user.unitPreference,
       gym,
