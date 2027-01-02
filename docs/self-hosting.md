@@ -24,7 +24,7 @@ saved with every uploaded clip, so changing it later is work.
 ## Install
 
 ```bash
-git clone https://github.com/HelloTanvir/train_os.git && cd train_os
+git clone https://github.com/HelloTanvir/ledger.git ~/self-host/ledger && cd ~/self-host/ledger
 deploy/ledger.sh setup
 ```
 
@@ -65,7 +65,7 @@ Schedule one every night with `crontab -e`, using the full path to your checkout
 
 ```
 PATH=/usr/local/bin:/usr/bin:/bin
-0 3 * * * /home/you/train_os/deploy/ledger.sh backup >> /home/you/ledger/backup.log 2>&1
+0 3 * * * /home/you/self-host/ledger/deploy/ledger.sh backup >> /home/you/ledger/backup.log 2>&1
 ```
 
 The `PATH` line is what lets cron find `docker` on a Mac. A machine that is asleep at that hour skips
