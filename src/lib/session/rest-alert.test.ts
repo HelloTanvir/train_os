@@ -3,7 +3,11 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const REST = { seconds: 120, label: 'Rest — Bench' }
+/** The id of the workout these rests belong to. */
+const SESSION = 'session'
+
+const MORE = '15 seconds more rest'
+const LESS = '15 seconds less rest'
 
 let root: Root
 let page: HTMLElement
@@ -51,18 +55,33 @@ afterEach(() => {
   localStorage.clear()
 })
 
-/** A freshly opened page on which a set has just been ticked. */
-async function startRest() {
+/** A freshly opened page, with nothing in memory from the one before. */
+async function openWorkout(sessionId = SESSION) {
   vi.resetModules()
   const { prepareRestSound } = await import('./rest-alert')
   const { RestTimer } = await import('@/components/session/rest-timer')
   prepareRestSound()
   page = document.createElement('div')
   root = createRoot(page)
-  const show = (rest: typeof REST | null) =>
-    act(async () => root.render(createElement(RestTimer, { rest, onDismiss: () => {} })))
-  await show(REST)
-  return { skip: () => show(null) }
+  const { useRest } = await import('./use-rest')
+  let start = (_seconds: number) => {}
+  const Workout = () => {
+    const { rest, startRest, setRest } = useRest(sessionId)
+    start = startRest
+    return createElement(RestTimer, {
+      key: rest?.startedAt,
+      rest,
+      next: 'Bench',
+      onChange: setRest,
+    })
+  }
+  await act(async () => root.render(createElement(Workout)))
+  return { start: (seconds: number) => act(async () => start(seconds)) }
+}
+
+async function startRest() {
+  const { start } = await openWorkout()
+  await start(120)
 }
 
 const wait = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000))
@@ -87,10 +106,11 @@ describe('when rest ends', () => {
     expect(vibrate).toHaveBeenCalledTimes(1)
   })
 
-  it('waits for the extra thirty seconds', async () => {
+  it('waits for the extra time', async () => {
     await startRest()
     await wait(110)
-    await press('+30s')
+    await press(MORE)
+    await press(MORE)
     expect(page.textContent).toContain('0:40')
     await wait(39)
     expect(vibrate).not.toHaveBeenCalled()
@@ -98,21 +118,34 @@ describe('when rest ends', () => {
     expect(vibrate).toHaveBeenCalledTimes(1)
   })
 
-  it('counts thirty seconds from the tap once rest is up, and alerts again', async () => {
+  it('counts added time from the tap once rest is up, and alerts again', async () => {
     await startRest()
     await wait(180)
-    await press('+30s')
-    expect(page.textContent).toContain('0:30')
-    await wait(31)
+    await press(MORE)
+    expect(page.textContent).toContain('0:15')
+    await wait(16)
     expect(vibrate).toHaveBeenCalledTimes(2)
   })
 
   it('stays quiet after a skip', async () => {
-    const { skip } = await startRest()
+    await startRest()
     await wait(60)
-    await skip()
+    await press('Skip')
     await wait(120)
     expect(vibrate).not.toHaveBeenCalled()
+  })
+
+  it('ends sooner with time taken off, and at once when less than that is left', async () => {
+    await startRest()
+    await wait(90)
+    await press(LESS)
+    expect(page.textContent).toContain('0:15')
+    expect(vibrate).not.toHaveBeenCalled()
+    await wait(5)
+    await press(LESS)
+    await wait(1)
+    expect(page.textContent).toContain('Rest is up')
+    expect(vibrate).toHaveBeenCalledTimes(1)
   })
 
   it('stays quiet when the phone was asleep as rest ended', async () => {
@@ -145,6 +178,54 @@ describe('when rest ends', () => {
     await startRest()
     await wait(121)
     expect(page.textContent).toContain('Rest is up')
+  })
+})
+
+describe('a rest after the page is closed and opened again', () => {
+  it('goes on from where it is, with the time that was added', async () => {
+    await startRest()
+    await press(MORE)
+    act(() => root.unmount())
+    await vi.advanceTimersByTimeAsync(35_000)
+
+    await openWorkout()
+    expect(page.textContent).toContain('1:40')
+    await wait(101)
+    expect(vibrate).toHaveBeenCalledTimes(1)
+  })
+
+  it('says it is up, without a late alert, when it ended meanwhile', async () => {
+    await startRest()
+    act(() => root.unmount())
+    await vi.advanceTimersByTimeAsync(200_000)
+
+    await openWorkout()
+    await wait(1)
+    expect(page.textContent).toContain('Rest is up')
+    expect(vibrate).not.toHaveBeenCalled()
+  })
+
+  it('is gone once skipped, and never shows in another workout', async () => {
+    await startRest()
+    act(() => root.unmount())
+    await openWorkout('another')
+    expect(page.querySelector('button')).toBeNull()
+    act(() => root.unmount())
+
+    await openWorkout()
+    await press('Skip')
+    act(() => root.unmount())
+    await openWorkout()
+    expect(page.querySelector('button')).toBeNull()
+  })
+
+  it('still runs where storage is refused', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('No', 'SecurityError')
+    })
+    await startRest()
+    await wait(121)
+    expect(vibrate).toHaveBeenCalledTimes(1)
   })
 })
 
