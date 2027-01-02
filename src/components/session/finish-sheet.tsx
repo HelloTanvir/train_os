@@ -147,9 +147,18 @@ export function FinishSheet({
   )
   const verdict = complete ? autoregulate(feedback, isComplete) : null
   const plan = jointPainPlans?.[painfulJoint ?? 'UNSURE']
+  const inPlan = new Set(plan?.named.map((swap) => swap.exerciseId))
+  const done = new Set(lifts.map((lift) => lift.exerciseId))
   const swaps = plan
     ? swapsFor(
-        { ...plan, named: [...plan.named, ...standIns.map(todayOnly)] },
+        {
+          // One kept for the rest of the plan has a plan of its own.
+          named: [
+            ...plan.named,
+            ...standIns.filter((lift) => !inPlan.has(lift.exerciseId)).map(todayOnly),
+          ],
+          guessed: plan.guessed.filter((swap) => done.has(swap.exerciseId)),
+        },
         painfulExerciseIds,
         replacedLifts(
           slots.map(({ planned, performedIds }) => ({

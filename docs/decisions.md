@@ -835,6 +835,23 @@ change. If the user is not sure what hurt, a planned lift replaced for the day i
 Accepted for now: a stand-in can be named as painful only once a set of it is logged, and the
 session's estimated time does not change.
 
+### 2027-01-02 — A lift can be swapped for the rest of the plan
+
+The only lasting way to change a lift was to never want it again, and then Ledger picked the new one.
+Now the user picks it: on the lift's own page, or by keeping one they swapped to for the day. It is
+offered after the one-day swap and not as a choice before it, because a taken machine is the common
+case and that stays one tap.
+
+It writes a new version of the plan, like every other change, and on every day that has the lift, or
+its progress would be split. The open workout keeps the version it began with.
+
+**The version says which lift the user replaced.** A main lift that leaves a block is otherwise taken
+for one that hurt and kept out of the next block, which would be wrong here and would also stop it
+being swapped back. It is in the stored report, `swappedOut`, so there is no migration.
+
+Joint pain still comes first. A lift kept during a workout and then named as painful in the same one is
+replaced by a gentler one, and lifts that hurt are not offered.
+
 ### 2026-12-28 — Each block explains what changed
 
 The facts behind "what changed and why" were all stored and shown nowhere together. The block review

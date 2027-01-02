@@ -205,6 +205,16 @@ export async function getBlockBuiltAt(program: StoredProgram): Promise<Date> {
   return root.createdAt
 }
 
+/** The library, and the part of it a plan may be changed to: nothing that hurt or is unwanted. */
+export async function getLiftChoices(userId: string, program: StoredProgram) {
+  const [catalogue, { painfulIds }] = await Promise.all([
+    getProgrammableCatalogue(),
+    getPreviousBlock(userId, program),
+  ])
+  const unwanted = new Set([...painfulIds, ...program.constraints.excludedExerciseIds])
+  return { catalogue, candidates: catalogue.filter(({ id }) => !unwanted.has(id)) }
+}
+
 /**
  * The active block as the next one needs to see it. The rebuild preview and the save both read
  * it from here, so they rotate away from the same thing.
@@ -240,11 +250,12 @@ async function getReplacedAnchors(
   const lineage = { userId, OR: [{ id: rootProgramId }, { rootProgramId }] }
   const versions = await db().program.findMany({
     where: lineage,
-    select: { generatedFromConfig: true },
+    select: { generatedFromConfig: true, generationReport: true },
   })
-  const unwantedIds = versions.flatMap(
-    (version) => constraintsSchema.parse(version.generatedFromConfig).excludedExerciseIds,
-  )
+  const unwantedIds = versions.flatMap((version) => [
+    ...constraintsSchema.parse(version.generatedFromConfig).excludedExerciseIds,
+    ...(parseProgramReport(version.generationReport)?.swappedOut ?? []),
+  ])
   const slots = await db().programSlot.findMany({
     where: {
       role: 'ANCHOR',

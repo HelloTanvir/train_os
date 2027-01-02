@@ -6,9 +6,10 @@ import { requireUser } from '@/lib/auth/guards'
 import { saveChangedLifts } from '@/lib/db/changed-lifts'
 import { db } from '@/lib/db/client'
 import { setAvoided, setLiftNote } from '@/lib/db/lift-preferences'
-import { getActiveProgram, getPreviousBlock, getProgrammableCatalogue } from '@/lib/db/programs'
+import { getActiveProgram, getLiftChoices } from '@/lib/db/programs'
 import { liftNoteSchema } from '@/lib/validation/session'
 import { withoutLift } from './avoid'
+import { swapInPlan } from './plan-swap'
 
 const idSchema = z.string().min(1)
 
@@ -44,15 +45,11 @@ async function dropFromPlan(
   )
   if (!program || !isPlanned) return null
 
-  const [catalogue, { painfulIds }] = await Promise.all([
-    getProgrammableCatalogue(),
-    getPreviousBlock(userId, program),
-  ])
-  const unwanted = new Set([...painfulIds, ...program.constraints.excludedExerciseIds])
+  const { catalogue, candidates } = await getLiftChoices(userId, program)
   const { days, replacement, removed } = withoutLift(
     program.days.map((day) => ({ ...day, key: day.name })),
     lift.id,
-    catalogue.filter(({ id }) => !unwanted.has(id)),
+    candidates,
     new Set(program.constraints.availableEquipment),
     program.constraints,
   )
@@ -72,6 +69,46 @@ async function dropFromPlan(
     note: `You never want ${lift.name}. ${planChange}`,
   })
   return planChange
+}
+
+/**
+ * Puts another lift in a lift's place for the rest of the plan. Resolves with why it did not.
+ *
+ * The new lift is checked here as it was when it was offered: the page may be a saved copy.
+ */
+export async function swapInPlanAction(
+  fromId: string,
+  toId: string,
+): Promise<{ error: string | null }> {
+  const user = await requireUser()
+  const ids = { from: idSchema.parse(fromId), to: idSchema.parse(toId) }
+  const program = await getActiveProgram(user.id)
+  const from = program?.days
+    .flatMap((day) => day.slots)
+    .find(({ exercise }) => exercise.id === ids.from)?.exercise
+  if (!program || !from) return { error: 'That lift is not in your plan any more.' }
+
+  const { catalogue, candidates } = await getLiftChoices(user.id, program)
+  const to = candidates.find(({ id }) => id === ids.to)
+  const days =
+    to &&
+    swapInPlan(
+      program.days.map((day) => ({ ...day, key: day.name })),
+      from.id,
+      to,
+      new Set(program.constraints.availableEquipment),
+      program.constraints,
+    )
+  if (!days) return { error: 'That lift does not fit there. Nothing was changed.' }
+
+  await saveChangedLifts(user.id, program, {
+    days,
+    catalogue,
+    note: `You swapped ${from.name} for ${to.name}. The number of sets is unchanged.`,
+    swappedOut: [from.id],
+  })
+  refresh()
+  return { error: null }
 }
 
 /** New plans and swaps may choose the lift again. The current plan is frozen and stays. */

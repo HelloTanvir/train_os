@@ -87,7 +87,12 @@ export async function finishWorkout(
   await finishSession(userId, sessionId, feedback, adjustments, endedAt)
 
   if (verdict.volumeHeld) {
-    const swap = await findJointPainSwap(userId, { rootProgramId, ...position, exerciseIds })
+    const swap = await findJointPainSwap(userId, {
+      rootProgramId,
+      ...position,
+      // One done in place of a planned one may have been kept for the rest of the plan.
+      exerciseIds: [...inSession],
+    })
     if (swap) {
       const replacedIds = replacedLifts(
         session.programDay.slots.map((slot) => ({

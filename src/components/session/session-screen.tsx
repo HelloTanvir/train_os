@@ -17,6 +17,7 @@ import { LoadGuide } from '@/components/session/load-guide'
 import { RestTimer } from '@/components/session/rest-timer'
 import { SetEntry } from '@/components/session/set-entry'
 import { ShortDaySheet } from '@/components/session/short-day-sheet'
+import { SwappedToday } from '@/components/session/swapped-today'
 import { SwapSheet } from '@/components/session/swap-sheet'
 import { useOfflineCopy } from '@/lib/offline/use-offline-copy'
 import { formatDuration, joinNames } from '@/lib/format'
@@ -66,6 +67,7 @@ export function SessionScreen({
   weekIndex,
   experience,
   plannedSlots,
+  plannedNow,
   liftOptions,
   jointPainPlans,
   unit,
@@ -81,6 +83,8 @@ export function SessionScreen({
   experience: Experience
   /** The day's slots, then any lift already added to it. */
   plannedSlots: SessionSlotView[]
+  /** What the plan has for this day now, which a swap may have changed since this began. */
+  plannedNow: readonly string[]
   liftOptions: LiftOption[]
   jointPainPlans: Record<JointAnswer, JointPainPlan<LiftSwapSummary>> | null
   unit: Unit
@@ -399,9 +403,12 @@ export function SessionScreen({
                 <p className="text-dim mt-1 text-[11.5px] leading-[1.45]">Added for today</p>
               )}
               {swapped && (
-                <p className="text-dim mt-1 text-[11.5px] leading-[1.45]">
-                  Today only, instead of {planned.name}
-                </p>
+                <SwappedToday
+                  key={`swapped ${slot.exerciseId}`}
+                  planned={planned}
+                  current={slot}
+                  isKept={plannedNow.includes(slot.exerciseId)}
+                />
               )}
 
               {/* One line that scrolls sideways when a fourth button or a small phone needs it. */}

@@ -24,7 +24,14 @@ export async function saveChangedLifts(
     days,
     catalogue,
     note,
-  }: { days: ComposedDay[]; catalogue: readonly CatalogueExercise[]; note: string },
+    swappedOut,
+  }: {
+    days: ComposedDay[]
+    catalogue: readonly CatalogueExercise[]
+    note: string
+    /** Lifts the user chose to replace, so they are not taken for ones that hurt. */
+    swappedOut?: string[]
+  },
 ): Promise<void> {
   const { constraints, report } = program
   const uncovered = report?.uncovered ?? []
@@ -65,6 +72,7 @@ export async function saveChangedLifts(
       uncovered,
       trimmed,
       carried,
+      ...(swappedOut && { swappedOut }),
     },
     days: daysToPayload(days),
   })
