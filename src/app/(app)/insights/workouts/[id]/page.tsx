@@ -3,23 +3,25 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { DeleteWorkout } from '@/components/insights/delete-workout'
 import { PastSets } from '@/components/insights/past-sets'
+import { WorkoutResult } from '@/components/insights/workout-result'
 import { Card } from '@/components/ledger/card'
 import { LocalDate } from '@/components/ledger/local-date'
 import { requireUser } from '@/lib/auth/guards'
 import { getWorkout } from '@/lib/db/past-workouts'
+import { getWorkoutResult } from '@/lib/db/workout-result'
 
 export const metadata: Metadata = { title: 'Past workout · Ledger' }
-
-const MINUTE_MS = 60_000
 
 export default async function PastWorkoutPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser()
   const { id } = await params
-  const workout = await getWorkout(user.id, id)
-  if (!workout) notFound()
+  const [workout, result] = await Promise.all([
+    getWorkout(user.id, id),
+    getWorkoutResult(user.id, id),
+  ])
+  if (!workout || !result) notFound()
 
-  const { startedAt, endedAt, lifts } = workout
-  const minutes = endedAt && Math.round((endedAt.getTime() - startedAt.getTime()) / MINUTE_MS)
+  const { startedAt, lifts } = workout
 
   return (
     <>
@@ -30,13 +32,15 @@ export default async function PastWorkoutPage({ params }: { params: Promise<{ id
         <h1 className="mt-1 text-xl font-extrabold tracking-[-0.02em]">{workout.dayName}</h1>
         <p className="text-dim mt-0.5 text-[11.5px]">
           <LocalDate instant={startedAt.toISOString()} /> · week {workout.weekIndex}
-          {minutes ? ` · ${minutes} min` : ''}
         </p>
       </div>
 
       <div className="mt-4">
         {lifts.length > 0 ? (
           <>
+            <Card>
+              <WorkoutResult result={result} unit={user.unitPreference} />
+            </Card>
             <p className="text-dim mb-3 text-[12.5px] leading-[1.5]">
               Tap a set to correct it. Your next weights and records follow the corrected numbers.
             </p>

@@ -1069,6 +1069,21 @@ five hours nothing is shown: the workout was left open, and the number would say
 
 Today also names the equipment the workout needs, once per kind and without body weight.
 
+### 2027-01-02 — A finished workout says what it came to
+
+Saving a workout led straight back to Today with nothing to show for it. "Done for today" now has the
+minutes, sets, reps and weight lifted, and the lifts that went better than last time. The past workout
+has the same.
+
+**It is on Today and not on a screen of its own.** A summary screen would be one more thing to close
+after every workout, and it would be gone once closed. A workout finished with no signal shows it once
+the server has it, because the comparison needs the training before it.
+
+**Last time leaves out the easy week,** or the first workout after every one would look like progress.
+A set counts as better only when its weight or reps went up. More reps left at the same numbers is
+progress too, but would read as "60 kg × 8, was 60 kg × 8". Nothing is said about lifts that went down:
+one worse day is usually noise, and the trend on Progress is there for the rest.
+
 ### 2027-01-01 — Training days say when, not which
 
 The user picked how many days a week and never which ones, so Today could not tell a rest day from a
