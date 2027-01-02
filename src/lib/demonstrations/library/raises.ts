@@ -7,7 +7,7 @@ import { inBothHands } from '../setups'
 
 const SIDE = ['SIDE_DELT'] as const
 
-const STAND = { hip: [0, -54], leg: { knee: [6.6, -28.8], ankle: [7.8, -4] } } as const
+export const STAND = { hip: [0, -54], leg: { knee: [6.6, -28.8], ankle: [7.8, -4] } } as const
 const SIT = {
   hip: [0, -34],
   leg: { knee: [10, -30.4], ankle: [10.4, -5] },
@@ -19,7 +19,7 @@ const AWAY = { upper: [172, 91], fore: [170, 83] } as const
 const level = inBothHands((hand, { p }) => dumbbell(hand, 80 - 80 * p))
 const nearLevel: Gear = ({ hand, p }) => ({ front: [dumbbell(hand, 80 - 80 * p)] })
 
-const lateral = (extra: Partial<WideLift> = {}) =>
+export const lateral = (extra: Partial<WideLift> = {}) =>
   wide({ works: SIDE, ...STAND, arm: AWAY, gear: [level], ...extra })
 
 export const LATERALS: Record<string, Demonstration> = {

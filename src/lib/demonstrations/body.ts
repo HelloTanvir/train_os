@@ -20,6 +20,9 @@ export const LENGTH = {
   ribs: 15,
   upperArm: 18.6,
   forearm: 17,
+  /** From the elbow to the wrist, and from there to the middle of the grip. */
+  wrist: 13.6,
+  palm: 3.6,
   head: 10.5,
 } as const
 
@@ -105,6 +108,11 @@ const BONES = {
     length: LENGTH.forearm,
     path: 'M0 -2.9A2.9 2.9 0 0 0 0 2.9C5 3.5 10 2.3 13.6 1.9C14.4 3 18.4 3.2 19.4 1.6C20 .4 20 -1 19.2 -1.9C18 -3 14.6 -2.8 13.6 -1.9C9 -3 5 -3.5 0 -2.9Z',
   },
+  /** The forearm as far as the wrist, for a hand that bends there. */
+  cuff: {
+    length: LENGTH.wrist,
+    path: 'M0 -2.9A2.9 2.9 0 0 0 0 2.9C5 3.5 10 2.3 13.6 1.9A1.9 1.9 0 0 0 13.6 -1.9C9 -3 5 -3.5 0 -2.9Z',
+  },
   torso: {
     length: LENGTH.torso,
     path: 'M-1 -6C-6 -4 -6 4 -1 5.2C6 5.6 11 5 15 5.6C21 7.8 27 7.4 31 3.4C33 0 32 -4 28 -5.8C22 -7.2 17 -5.6 12 -4.6C7 -4.4 4 -6.6 -1 -6Z',
@@ -136,6 +144,7 @@ const outlineOf = (name: Bone) =>
 
 const GLUTES = 'M-2.6 -5.6C2 -6.6 5 -5.2 8 -4.4C7 -1 2 1.6 -3.4 .4C-5 -1.6 -4.4 -4.4 -2.6 -5.6Z'
 
+const FOREARMS = 'M1 -2.6C5 -3.1 9 -2.6 13 -1.7V1.7C9 2.6 5 3.1 1 2.6Z'
 const LOWER_BACK = 'M.6 -5.7C5 -5.3 9 -4.2 13 -4.4C14 -2.4 9 -.8 4 -1.2C1.4 -1.6 .2 -3.6 .6 -5.7Z'
 const SIDE_DELT = 'M-2 -4C-5 -2 -5 2 -2 4C2 4.2 6 2.4 8.4 0C6 -3 2 -4.4 -2 -4Z'
 const REAR_DELT = 'M-1 4.2C-4.4 3.4 -4.6 .4 -3.4 -.6C1 -1 6 .6 9 3.7C5 4.4 2 4.6 -1 4.2Z'
@@ -156,7 +165,8 @@ const MUSCLES: Partial<Record<Bone, Partial<Record<Muscle, string>>>> = {
     ABDUCTORS: 'M-3 -4.6C2 -6 9 -5.6 15 -4.8C10 -1.8 2 -.6 -4 -1.4Z',
   },
   wideShin: { CALVES: 'M1.6 -2.4C6 -3.4 11 -2.4 15.4 -.6C11 3.6 5 4.8 1.6 2.6Z' },
-  forearm: { FOREARMS: 'M1 -2.6C5 -3.1 9 -2.6 13 -1.7V1.7C9 2.6 5 3.1 1 2.6Z' },
+  forearm: { FOREARMS },
+  cuff: { FOREARMS },
   shin: { CALVES: 'M1.6 1.6C6 1 11 1.6 15.4 3.4C11 5.4 5 5.8 1.6 3.8Z' },
   upperArm: {
     SIDE_DELT,
@@ -208,6 +218,7 @@ const MUSCLES: Partial<Record<Bone, Partial<Record<Muscle, string>>>> = {
 
 const FOOT =
   'M-3.6 -1C-4.4 2.4 -4 3.8 -2.6 3.8H9.4C10.6 3.8 10.4 2 8.6 1.2L2.4 -2A3 3 0 0 0 -3.6 -1Z'
+const FIST = 'M-.6 -1.9C.8 -2.9 4.8 -2.9 6 -1.9C6.7 -1 6.7 .4 6.2 1.6C5 3.1 1 3 -.6 1.9Z'
 const HEAD =
   'M-4.6 3.4C-6.6 -.4 -5.8 -7 .2 -7.2C4.8 -7.2 5.8 -4 5.6 -1.4L6.6 .8L5.5 1.4C5.6 4 5 5.4 2.6 5.4L1 5L.4 8H-4.2Z'
 
@@ -266,6 +277,8 @@ interface Leg {
 interface Arm {
   elbow: Point
   hand: Point
+  /** Where the hand bends, for the few lifts that bend it. */
+  wrist?: Point
 }
 
 export interface SidePose extends Leg, Arm {
@@ -276,6 +289,8 @@ export interface SidePose extends Leg, Arm {
   gaze?: number
   /** Where the spine bends, for the few lifts that bend it. */
   waist?: Point
+  /** Where the arm joins on, when the shoulder moves without the trunk. */
+  armpit?: Point
   /** The other leg and arm, where they do something different. */
   farLeg?: Leg
   farArm?: Arm
@@ -284,15 +299,25 @@ export interface SidePose extends Leg, Arm {
 /** Puts the far limbs a little up and forward, so both sides of the body show. */
 const behind = (at: Point) => shift(at, 2.6, -1.2)
 
+const forearm = ({ elbow, hand, wrist }: Arm, look: Look): Part[] => {
+  if (!wrist) return [bone('forearm', elbow, hand, look)]
+  const turn = Math.atan2(hand.y - wrist.y, hand.x - wrist.x) / RADIANS
+  return [piece(outline(FIST, look.far), wrist, turn), bone('cuff', elbow, wrist, look)]
+}
+
 /** The lifter from the side, in the order things overlap, so equipment can go in between. */
 export function sideView(pose: SidePose, works: readonly Muscle[]) {
-  const { hip, shoulder, head, waist } = pose
+  const { hip, shoulder, head, waist, armpit = shoulder } = pose
   const farLeg = pose.farLeg ?? {
     knee: behind(pose.knee),
     ankle: behind(pose.ankle),
     foot: pose.foot,
   }
-  const farArm = pose.farArm ?? { elbow: behind(pose.elbow), hand: behind(pose.hand) }
+  const farArm = pose.farArm ?? {
+    elbow: behind(pose.elbow),
+    hand: behind(pose.hand),
+    wrist: pose.wrist && behind(pose.wrist),
+  }
   const far = { far: true }
 
   return {
@@ -300,8 +325,8 @@ export function sideView(pose: SidePose, works: readonly Muscle[]) {
       piece(outline(FOOT, true), farLeg.ankle, farLeg.foot),
       bone('shin', farLeg.knee, farLeg.ankle, far),
       bone('thigh', behind(hip), farLeg.knee, far),
-      bone('forearm', farArm.elbow, farArm.hand, far),
-      bone('upperArm', behind(shoulder), farArm.elbow, far),
+      ...forearm(farArm, far),
+      bone('upperArm', behind(armpit), farArm.elbow, far),
     ],
     near: [
       piece(outline(FOOT), pose.ankle, pose.foot),
@@ -312,10 +337,7 @@ export function sideView(pose: SidePose, works: readonly Muscle[]) {
         : [bone('torso', hip, shoulder, { works })]),
       bone('thigh', hip, pose.knee, { works }),
     ],
-    arm: [
-      bone('upperArm', shoulder, pose.elbow, { works }),
-      bone('forearm', pose.elbow, pose.hand, { works }),
-    ],
+    arm: [bone('upperArm', armpit, pose.elbow, { works }), ...forearm(pose, { works })],
   }
 }
 

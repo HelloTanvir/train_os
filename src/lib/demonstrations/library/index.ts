@@ -1,4 +1,11 @@
 import type { Demonstration } from '../draw'
+import { SMITH } from './smith'
+import { RESISTED } from './resisted'
+import { KETTLEBELLS } from './kettlebells'
+import { SHRUGS } from './shrugs'
+import { WRISTS } from './forearms'
+import { STRENGTH } from './strength'
+import { CALISTHENICS } from './calisthenics'
 import { ABS } from './abs'
 import { CURLS } from './curls'
 import { LOWER } from './legs'
@@ -16,4 +23,11 @@ export const LIBRARY: Record<string, Demonstration> = {
   ...LATERALS,
   ...LOWER,
   ...ABS,
+  ...SMITH,
+  ...RESISTED,
+  ...KETTLEBELLS,
+  ...SHRUGS,
+  ...WRISTS,
+  ...STRENGTH,
+  ...CALISTHENICS,
 }

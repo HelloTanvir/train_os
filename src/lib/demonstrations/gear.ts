@@ -148,3 +148,10 @@ export const solid = (path: string, at = ORIGIN, turn = 0): Part =>
     at,
     turn,
   )
+
+/** A loaded sled on the floor, its near edge at `x`, lying away from the lifter. */
+export const sled = (x: number, way: 1 | -1): Part =>
+  solid(`M${x} -1h${34 * way}v-4h${-10 * way}v-14h${-3 * way}v14h${-21 * way}Z`)
+
+/** What a band is fastened to, or stretched over: a short straight run that stays put. */
+export const post = (x: number, top: number): Part => frame(`M${x - 9} -1H${x + 9}M${x} -1V${top}`)

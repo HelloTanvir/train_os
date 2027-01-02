@@ -25,21 +25,26 @@ import {
 
 const HANGING = { upper: 181, fore: 177 } as const
 
-function curl(
+export function curl(
   lift: Omit<SideLift, 'works' | 'arm'> & { upper?: Track; fore?: Track } & Partial<SideLift>,
 ) {
   const { upper = 182, fore = [174, 22], ...rest } = lift
   return side({ works: ['BICEPS'], upperArmOnTop: true, arm: { upper, fore }, ...rest })
 }
 
-const standing = { legs: STANDING, lean: 1, view: { width: 190, centre: 8 } } as const
+export const standing = { legs: STANDING, lean: 1, view: { width: 190, centre: 8 } } as const
 const onSeat = { legs: SEATED, lean: -3, view: { width: 160 } } as const
 /** One arm up while the other goes down. */
 const alternating = { farArm: { upper: 182, fore: [22, 174] } } as const
-const LOW_PULLEY = cableFrom(46, -8)
+export const LOW_PULLEY = cableFrom(46, -8)
 
 /** From the front, where the width of the grip shows. The forearms swing toward the viewer. */
-const frontCurl = (grips: number, elbows: number, gear: Gear[], seated = false): Demonstration => {
+export const frontCurl = (
+  grips: number,
+  elbows: number,
+  gear: Gear[],
+  seated = false,
+): Demonstration => {
   const forearm = Math.sqrt(16.9 ** 2 - (grips - 10.6 - elbows) ** 2)
   return wide({
     works: ['BICEPS'],
@@ -60,7 +65,7 @@ const PREACHER: Gear = () => ({
   back: [frame('M-14 -1V-24M-24 -1H30M22 -1V-34L12 -44'), pad(point(-22, -25.2), point(-6, -25.2))],
   mid: [pad(step(point(-8, -61.4), 157, 10), step(point(-8, -61.4), 143, 34))],
 })
-const preacher = (gear: Gear[], extra: Partial<SideLift> = {}) =>
+export const preacher = (gear: Gear[], extra: Partial<SideLift> = {}) =>
   curl({
     legs: { hip: [-14, -33], ankle: [8, -6] },
     lean: 12,
@@ -85,7 +90,7 @@ const proneIncline = (gear: Gear[]) =>
     gear: [chestPad(), ...gear],
   })
 
-const incline = (extra: Partial<SideLift>) =>
+export const incline = (extra: Partial<SideLift>) =>
   curl({
     legs: ON_INCLINE,
     lean: INCLINE + 12,
@@ -95,7 +100,7 @@ const incline = (extra: Partial<SideLift>) =>
     gear: [inclineSeat, dumbbells],
     ...extra,
   })
-const inclineSeat: Gear = (body) => ({
+export const inclineSeat: Gear = (body) => ({
   back: [
     frame('M6 -1V-20M-22 -1L-8 -34M-26 -1H14'),
     pad(point(3, -20.4), point(18, -20.4)),

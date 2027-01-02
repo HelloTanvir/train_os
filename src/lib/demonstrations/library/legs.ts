@@ -39,13 +39,13 @@ import {
 } from '../setups'
 
 type Extras = Partial<SideLift>
-const LEGS = ['QUADS', 'GLUTES'] as const
+export const LEGS = ['QUADS', 'GLUTES'] as const
 
 const hipOver = (ankle: readonly [number, number], shin: number, thigh: number) =>
   step(step(point(ankle[0], ankle[1]), shin, LENGTH.shin), thigh, LENGTH.thigh)
 
 /** Where each way of holding the weight puts it on the trunk, so it can stay over the foot. */
-const CARRIED = {
+export const CARRIED = {
   back: { along: 30, front: -5.3, arm: handsOnBackBar, gear: barOnBack },
   front: {
     along: 29,
@@ -107,7 +107,7 @@ export const squat = (
 export const boxBehind =
   (height: number, from = -44, to = -14): Gear =>
   () => ({ back: [block(from, to, height)] })
-const TO_BOX = { shin: 14, thigh: 88 } as const
+export const TO_BOX = { shin: 14, thigh: 88 } as const
 
 /** From the front, for a stance whose width matters. */
 export const wideSquat = (
@@ -199,7 +199,7 @@ export const lunge = (
         },
         ...extra,
       })
-const AT_SIDES = CARRIED.sides.arm
+export const AT_SIDES = CARRIED.sides.arm
 
 /** One foot on a box, the other rising to join it. */
 export const stepUp = (arm: SideLift['arm'], gear: Gear[], extra: Extras = {}) =>
@@ -283,9 +283,9 @@ export const hinge = (
     ...extra,
   })
 }
-const POSTERIOR = ['HAMSTRINGS', 'GLUTES'] as const
+export const POSTERIOR = ['HAMSTRINGS', 'GLUTES'] as const
 export const FLOOR_PULL = { shin: 15, thigh: 74, lean: 61 } as const
-const STIFF = { shin: 1, thigh: 26, lean: 82, early: 1, works: POSTERIOR } as const
+export const STIFF = { shin: 1, thigh: 26, lean: 82, early: 1, works: POSTERIOR } as const
 
 /** The bar stays on the back and the hips travel back. */
 export const goodMorning = (gear: Gear[] = [], extra: Extras = {}) =>
@@ -355,7 +355,7 @@ export const seatedCalfRaise = (arm: SideLift['arm'], gear: Gear[], extra: Extra
     ...extra,
   })
 }
-const onKnees: Gear = ({ knee }) => ({ front: [barbell(shift(knee, -5, -7.5))] })
+export const onKnees: Gear = ({ knee }) => ({ front: [barbell(shift(knee, -5, -7.5))] })
 
 const sissy = side({
   works: ['QUADS'],

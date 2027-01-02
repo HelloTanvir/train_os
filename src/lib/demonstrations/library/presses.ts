@@ -141,7 +141,7 @@ const onBox =
   () => ({ back: [block(from, to, height)] })
 
 /** The arms open and close like a hug, from past the lifter's head. */
-const fly = (extra: Partial<EndLift> & { gear: Gear[] }, height = -33) =>
+export const fly = (extra: Partial<EndLift> & { gear: Gear[] }, height = -33) =>
   endOn({
     works: CHEST,
     tempo: LOWERING_FIRST,
@@ -151,15 +151,15 @@ const fly = (extra: Partial<EndLift> & { gear: Gear[] }, height = -33) =>
     arm: { upper: [-4, 92], fore: [-22, 62] },
     ...extra,
   })
-const highBenchEnd: Gear = () => ({
+export const highBenchEnd: Gear = () => ({
   back: [frame('M0 -1V-36M-14 -1H14')],
   far: [pad(point(-9, -38), point(9, -38), 5)],
 })
-const flatDumbbells = inBothHands((hand) => dumbbellEnd(hand))
+export const flatDumbbells = inBothHands((hand) => dumbbellEnd(hand))
 
 const FEET = { knee: [6.6, -28.8], ankle: [7.8, -4] } as const
-const FACING = { hip: [0, -54], leg: FEET } as const
-const SITTING = {
+export const FACING = { hip: [0, -54], leg: FEET } as const
+export const SITTING = {
   hip: [0, -34],
   leg: { knee: [10, -30.4], ankle: [10.4, -5] },
   order: 'legs in front',
@@ -169,7 +169,7 @@ const SITTING = {
  * The arms sweep from out at the sides to straight ahead, toward the viewer, so they look
  * shorter and shorter. `drop` is how far below the shoulder the hands end up.
  */
-const sweep = (from: number, to: number, startDrop = 0, endDrop = 0): WideLift['arm'] => {
+export const sweep = (from: number, to: number, startDrop = 0, endDrop = 0): WideLift['arm'] => {
   const turn = (p: number) => ((from + (to - from) * p) * Math.PI) / 180
   const drop = (p: number) => startDrop + (endDrop - startDrop) * p
   const elbowX = (p: number) => LENGTH.upperArm * Math.sin(turn(p)) * 0.98
@@ -181,7 +181,7 @@ const sweep = (from: number, to: number, startDrop = 0, endDrop = 0): WideLift['
 }
 
 /** Overhead press. Elbows under the bar, then straight up. */
-const overheadPress = (legs: SideLift['legs'], gear: Gear[], extra: Extras = {}) =>
+export const overheadPress = (legs: SideLift['legs'], gear: Gear[], extra: Extras = {}) =>
   side({
     works: SHOULDERS,
     legs,
@@ -201,7 +201,7 @@ const overheadPress = (legs: SideLift['legs'], gear: Gear[], extra: Extras = {})
 const AT_SHOULDER = { on: 'shoulder', hand: [8, -5], upperLength: 13 } as const
 
 /** Seen from the front, where the elbows come out to the sides. */
-const frontPress = (extra: Partial<WideLift> & { gear: Gear[] }, seated = false) =>
+export const frontPress = (extra: Partial<WideLift> & { gear: Gear[] }, seated = false) =>
   wide({
     works: SHOULDERS,
     ...(seated ? SITTING : FACING),

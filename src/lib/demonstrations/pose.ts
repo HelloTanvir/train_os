@@ -65,7 +65,14 @@ type ArmPlan =
   /** Both joints placed outright, for an arm that swings toward the viewer. */
   | { elbow: Spot; hand: Spot; on?: 'floor' | 'shoulder' }
   /** Angles from the shoulder to the elbow and from the elbow to the hand. */
-  | { upper: Track; fore: Track; upperLength?: Track; foreLength?: Track }
+  | {
+      upper: Track
+      fore: Track
+      upperLength?: Track
+      foreLength?: Track
+      /** Bends the hand away from the line of the forearm. */
+      wrist?: Track
+    }
   | {
       hand: Spot
       /**
@@ -137,13 +144,21 @@ export interface SideLift extends Basics {
   look?: Track
   arm: ArmPlan
   farArm?: ArmPlan
+  /** How far the shoulders come up toward the ears. */
+  shrug?: Track
   /** Draws the forearm first, where a folded one would hide the muscle. */
   upperArmOnTop?: boolean
 }
 
 const FAR = point(2.6, -1.2)
 
-function placeArm(arm: ArmPlan, p: number, shoulder: Point, lean = 0, head = shoulder) {
+function placeArm(
+  arm: ArmPlan,
+  p: number,
+  shoulder: Point,
+  lean = 0,
+  head = shoulder,
+): { elbow: Point; hand: Point; wrist?: Point } {
   if ('elbow' in arm) {
     const from = arm.on === 'shoulder' ? shoulder : point(0, 0)
     const [elbowAt, hand] = [spot(arm.elbow, p), spot(arm.hand, p)]
@@ -153,7 +168,12 @@ function placeArm(arm: ArmPlan, p: number, shoulder: Point, lean = 0, head = sho
   const foreLength = track(arm.foreLength ?? LENGTH.forearm, p)
   if ('upper' in arm) {
     const elbowAt = step(shoulder, track(arm.upper, p), upperLength)
-    return { elbow: elbowAt, hand: step(elbowAt, track(arm.fore, p), foreLength) }
+    const fore = track(arm.fore, p)
+    if ('wrist' in arm && arm.wrist !== undefined) {
+      const wrist = step(elbowAt, fore, LENGTH.wrist)
+      return { elbow: elbowAt, wrist, hand: step(wrist, fore + track(arm.wrist, p), LENGTH.palm) }
+    }
+    return { elbow: elbowAt, hand: step(elbowAt, fore, foreLength) }
   }
   const at = spot(arm.hand, p)
   const hand =
@@ -225,12 +245,17 @@ export function side(lift: SideLift): Demonstration {
         upperLean * (1 - 0.5 * Math.max(0, upright)) +
         track(lift.nod ?? 0, p) +
         track(lift.look ?? 0, p)
-      const arm = placeArm(lift.arm, p, shoulder, upperLean, head)
-      const farShoulder = shift(shoulder, FAR.x, FAR.y)
+      const armpit = step(shoulder, upperLean, track(lift.shrug ?? 0, p))
+      const arm = placeArm(lift.arm, p, armpit, upperLean, head)
+      const farShoulder = shift(armpit, FAR.x, FAR.y)
       const farHip = shift(hip, FAR.x, FAR.y)
       const farArm = lift.farArm
         ? placeArm(lift.farArm, p, farShoulder, upperLean, shift(head, FAR.x, FAR.y))
-        : { elbow: shift(arm.elbow, FAR.x, FAR.y), hand: shift(arm.hand, FAR.x, FAR.y) }
+        : {
+            elbow: shift(arm.elbow, FAR.x, FAR.y),
+            hand: shift(arm.hand, FAR.x, FAR.y),
+            wrist: arm.wrist && shift(arm.wrist, FAR.x, FAR.y),
+          }
       const footAt = lift.foot === undefined ? foot : track(lift.foot, p)
       const other = lift.farLeg && placeLeg(lift.farLeg, p, farHip)
       const farLeg = other
@@ -244,7 +269,7 @@ export function side(lift: SideLift): Demonstration {
             foot: footAt,
           }
       const body = sideView(
-        { hip, waist, shoulder, head, gaze, ...leg, foot: footAt, ...arm, farLeg, farArm },
+        { hip, waist, shoulder, armpit, head, gaze, ...leg, foot: footAt, ...arm, farLeg, farArm },
         works,
       )
       const layers = layered(gear, {
@@ -301,6 +326,8 @@ export interface WideLift extends Basics {
   head?: Spot
   leg: WideLeg
   arm: WideArm
+  /** How far the shoulders come up toward the ears. */
+  shrug?: Track
   /** The limbs on the left, where they differ. Given as if they were on the right, then mirrored. */
   otherLeg?: WideLeg
   otherArm?: WideArm
@@ -332,7 +359,8 @@ export function wide(lift: WideLift): Demonstration {
         const leg = (flip && lift.otherLeg) || lift.leg
         const arm = (flip && lift.otherArm) || lift.arm
         // Worked out as if on the right, then mirrored.
-        const shoulder = turned(step(step(neck, lean + 90, 10.6 * sign), lean + 180, 2.6))
+        const drop = 2.6 - track(lift.shrug ?? 0, p)
+        const shoulder = turned(step(step(neck, lean + 90, 10.6 * sign), lean + 180, drop))
         const { elbow: elbowAt, hand } = placeArm({ fold: -1, ...arm }, p, shoulder)
         return {
           hip: step(hip, tilt + 90, 4.6 * sign),
@@ -373,6 +401,12 @@ export function wide(lift: WideLift): Demonstration {
     },
   }
 }
+
+/** The same movement starting from its other end. */
+export const reversed = (
+  lift: Demonstration,
+  tempo: Demonstration['tempo'] = { out: lift.tempo.back, back: lift.tempo.out },
+): Demonstration => ({ ...lift, tempo, scene: (p, works) => lift.scene(1 - p, works) })
 
 /** Shins and feet beside a bench, or a whole pair of legs, for a trunk seen end on. */
 type EndLegs = 'beside' | 'standing' | 'seated' | 'hidden'
