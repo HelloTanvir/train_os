@@ -50,7 +50,13 @@ export const spot = ([x, y]: Spot, progress: number): Point =>
 type FreeLeg =
   | { ankle: Spot; fold?: 1 | -1 }
   /** Angles from the hip to the knee and from the knee to the ankle. */
-  | { thigh: Track; shin: Track }
+  | {
+      thigh: Track
+      shin: Track
+      /** Drawn lengths, shorter when the knee falls out toward the viewer. */
+      thighLength?: Track
+      shinLength?: Track
+    }
 
 type Legs =
   /** Built up from the floor: angles from the ankle to the knee and from the knee to the hip. */
@@ -127,6 +133,7 @@ interface Basics {
   works: readonly Muscle[]
   tempo?: Demonstration['tempo']
   cycle?: number
+  steps?: number
   view?: Demonstration['view']
   gear?: readonly Gear[]
 }
@@ -146,6 +153,8 @@ export interface SideLift extends Basics {
   farArm?: ArmPlan
   /** How far the shoulders come up toward the ears. */
   shrug?: Track
+  /** How far the shoulder blades pull back. Below 0 they reach forward. */
+  retract?: Track
   /** Draws the forearm first, where a folded one would hide the muscle. */
   upperArmOnTop?: boolean
 }
@@ -192,9 +201,10 @@ function placeLeg(leg: FreeLeg, p: number, hip: Point) {
     const ankle = spot(leg.ankle, p)
     return { ankle, knee: knee(hip, ankle, leg.fold), foot: 0 }
   }
-  const kneeAt = step(hip, track(leg.thigh, p), LENGTH.thigh)
+  const kneeAt = step(hip, track(leg.thigh, p), track(leg.thighLength ?? LENGTH.thigh, p))
   const shin = track(leg.shin, p)
-  return { knee: kneeAt, ankle: step(kneeAt, shin, LENGTH.shin), foot: shin - 180 }
+  const ankle = step(kneeAt, shin, track(leg.shinLength ?? LENGTH.shin, p))
+  return { knee: kneeAt, ankle, foot: shin - 180 }
 }
 
 function placeLegs(legs: Legs, p: number, hipUnder: (shoulder: Point) => Point) {
@@ -224,6 +234,7 @@ export function side(lift: SideLift): Demonstration {
     works: lift.works,
     tempo: lift.tempo ?? LIFTING_FIRST,
     cycle: lift.cycle,
+    steps: lift.steps,
     view: lift.view,
     scene(p, works) {
       const lean = track(lift.lean, p)
@@ -245,7 +256,11 @@ export function side(lift: SideLift): Demonstration {
         upperLean * (1 - 0.5 * Math.max(0, upright)) +
         track(lift.nod ?? 0, p) +
         track(lift.look ?? 0, p)
-      const armpit = step(shoulder, upperLean, track(lift.shrug ?? 0, p))
+      const armpit = step(
+        step(shoulder, upperLean, track(lift.shrug ?? 0, p)),
+        upperLean - 90,
+        track(lift.retract ?? 0, p),
+      )
       const arm = placeArm(lift.arm, p, armpit, upperLean, head)
       const farShoulder = shift(armpit, FAR.x, FAR.y)
       const farHip = shift(hip, FAR.x, FAR.y)
@@ -344,6 +359,7 @@ export function wide(lift: WideLift): Demonstration {
     works: lift.works,
     tempo: lift.tempo ?? LIFTING_FIRST,
     cycle: lift.cycle,
+    steps: lift.steps,
     view: lift.view,
     scene(p, works) {
       const hip = spot(lift.hip, p)
@@ -412,8 +428,10 @@ export const reversed = (
 type EndLegs = 'beside' | 'standing' | 'seated' | 'hidden'
 
 export interface EndLift extends Basics {
-  /** How high the middle of the chest is, and how far across it is when it moves. */
+  /** How high the middle of the chest is. */
   height: Track
+  /** How far the chest is to the right, when the weight shifts from hand to hand. */
+  across?: Track
   /** Lying on the back. Otherwise the chest faces the floor. */
   faceUp: boolean
   legs: EndLegs
@@ -436,12 +454,13 @@ export function endOn(lift: EndLift): Demonstration {
     works: lift.works,
     tempo: lift.tempo ?? LIFTING_FIRST,
     cycle: lift.cycle,
+    steps: lift.steps,
     view: lift.view ?? { width: 160 },
     scene(p, works) {
-      const chest = point(0, track(lift.height, p))
+      const chest = point(track(lift.across ?? 0, p), track(lift.height, p))
       const half = (flip: boolean) => {
         const arm = (flip && lift.otherArm) || lift.arm
-        const shoulder = shift(chest, 11, faceUp ? -1 : 0)
+        const shoulder = shift(chest, flip ? 11 - 2 * chest.x : 11, faceUp ? -1 : 0)
         const placed = placeArm({ fold: -1, ...arm }, p, shoulder)
         const at = (place: Point) => (flip ? mirror(place) : place)
         const look = { works: flip && lift.rests ? [] : works, mirrored: flip }

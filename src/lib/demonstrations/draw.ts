@@ -19,6 +19,8 @@ export interface Demonstration {
   tempo: Tempo
   /** A movement that goes round, such as pedalling, never turns back: the seconds for one turn. */
   cycle?: number
+  /** How many poses are worked out along the rep. More for one that goes through many positions. */
+  steps?: number
   /** How much is in the picture: its width, and the x its middle is on. */
   view?: { width: number; centre?: number }
   /** Every part, back to front, at a point in the rep: 0 where it starts, 1 where it turns. */
@@ -26,8 +28,7 @@ export interface Demonstration {
 }
 
 /** Poses worked out along the rep. The browser fills in between them. */
-const STEPS = 12
-const PROGRESS = Array.from({ length: STEPS + 1 }, (_, index) => index / STEPS)
+export const STEPS = 12
 
 const round = (value: number, digits = 1) => Number(value.toFixed(digits))
 
@@ -50,7 +51,9 @@ function unwound(turns: readonly number[]): number[] {
  * It is shown with an <img>, where an SVG is not told that the viewer asked for less motion, so
  * the page asks for `#still` instead: the same file, stopped at the hard end of the rep.
  */
-export function draw({ scene, works, tempo, cycle, view }: Demonstration): string {
+export function draw(demonstration: Demonstration): string {
+  const { scene, works, tempo, cycle, steps = STEPS, view } = demonstration
+  const alongTheRep = Array.from({ length: steps + 1 }, (_, index) => index / steps)
   const length = cycle ?? PAUSE + tempo.out + PAUSE + tempo.back
   const percent = (seconds: number) => `${round((seconds / length) * 100)}%`
   /** When the rep passes this point, going out and coming back, slowing down at both ends. */
@@ -62,7 +65,7 @@ export function draw({ scene, works, tempo, cycle, view }: Demonstration): strin
     return progress === 0 ? `0%,${out},${back}` : `${out},${back}`
   }
 
-  const scenes = PROGRESS.map((progress) => scene(progress, works))
+  const scenes = alongTheRep.map((progress) => scene(progress, works))
   const styles: string[] = []
   const body = (scenes[0] ?? []).map((part, index) => {
     const poses = scenes.flatMap((parts) => parts[index] ?? [])
@@ -73,7 +76,9 @@ export function draw({ scene, works, tempo, cycle, view }: Demonstration): strin
     if (new Set(places).size === 1) return `<g style="transform:${last}">${part.svg}</g>`
 
     const name = `m${index}`
-    const keyframes = places.map((place, at) => `${moments(PROGRESS[at] ?? 0)}{transform:${place}}`)
+    const keyframes = places.map(
+      (place, at) => `${moments(alongTheRep[at] ?? 0)}{transform:${place}}`,
+    )
     styles.push(
       `@keyframes ${name}{${keyframes.join('')}}`,
       `.${name}{transform:${last};animation:${name} ${round(length, 2)}s linear infinite}`,
