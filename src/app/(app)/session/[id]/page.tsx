@@ -6,7 +6,7 @@ import { requireUser } from '@/lib/auth/guards'
 import { db } from '@/lib/db/client'
 import { CATALOGUE_SELECT } from '@/lib/db/programs'
 import { getAvoidedIds } from '@/lib/db/lift-preferences'
-import { getVolumeAdjustments } from '@/lib/db/sessions'
+import { getVolumeAdjustments, programLineage } from '@/lib/db/sessions'
 import type { JointPainPlan, LiftSwap } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
 import { constraintsSchema } from '@/lib/program/constraints'
@@ -107,9 +107,15 @@ export default async function SessionPage({
   const { dayIndex, program } = session.programDay
   const rootProgramId = program.rootProgramId ?? program.id
   const position = { dayIndex, weekIndex: session.weekIndex }
+  // A lift may have been swapped for the rest of the plan since this workout was opened.
+  const plannedNow = await getPlannedNow(user.id, rootProgramId, dayIndex)
   const [adjustments, jointPainSwap, excludedExerciseIds, logged] = await Promise.all([
     getVolumeAdjustments(user.id, rootProgramId, position),
-    findJointPainSwap(user.id, { rootProgramId, ...position, exerciseIds }),
+    findJointPainSwap(user.id, {
+      rootProgramId,
+      ...position,
+      exerciseIds: [...exerciseIds, ...plannedNow],
+    }),
     getAvoidedIds(user.id),
     db().setLog.findMany({
       where: { sessionId: session.id },
@@ -154,11 +160,26 @@ export default async function SessionPage({
       totalWeeks={session.programDay.program.weeks}
       experience={constraints.experience}
       plannedSlots={slots}
+      plannedNow={plannedNow}
       liftOptions={liftOptions}
       jointPainPlans={jointPainSwap && summarisePlans(jointPainSwap.plans)}
       unit={user.unitPreference}
     />
   )
+}
+
+/** The lifts the plan has for this day today. The open workout keeps the version it began with. */
+async function getPlannedNow(userId: string, rootProgramId: string, dayIndex: number) {
+  const slots = await db().programSlot.findMany({
+    where: {
+      programDay: {
+        dayIndex,
+        program: { ...programLineage(userId, rootProgramId), status: 'ACTIVE' },
+      },
+    },
+    select: { exerciseId: true },
+  })
+  return slots.map((slot) => slot.exerciseId)
 }
 
 /** The browser needs names and outcomes, not two whole exercises per joint. */

@@ -69,6 +69,8 @@ export const programReportSchema = z.object({
   trimmed: z.array(trimmedSchema).default([]),
   /** Weekly sets the block runs above or below standard, from feedback on the blocks before. */
   carried: z.partialRecord(budgetedMuscleSchema, z.number().int()).default({}),
+  /** Lifts the user chose to replace in this version. They were not replaced because they hurt. */
+  swappedOut: z.array(z.string()).optional(),
 })
 
 export type ProgramReport = z.infer<typeof programReportSchema>
