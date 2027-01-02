@@ -1104,6 +1104,23 @@ shows the superset.
 Rejected: combined sets, two lifts in a row for the same muscle. The same review found clearly less work
 gets done that way.
 
+### 2027-01-02 — Lifts done together are one series
+
+A green line beside two rows, with its meaning at the bottom of the page, was hard to understand. Lifts
+done together now sit in one frame that says what they are and how to do them, and every lift has its
+place in the workout: A for one by itself, C1 and C2 for a superset. That is how training plans are
+usually written. `groupSeries` decides it for Today, the week and the workout, for two lifts or three.
+
+**The frame follows the plan, not the day's choice.** With "One at a time today" the lifts stay where they
+are and only lose the name. Ungrouping them would give every later lift a new letter mid-workout.
+
+**The open superset is scrolled as one piece** when it fits the screen, so it stays still while the
+lifts take turns. Otherwise the open lift goes to the top, as before.
+
+Rejected: a heading over every lift, as some apps have, because a lift by itself needs no explaining.
+Past workouts are not grouped either: whether the lifts were done in turn that day is not recorded, so
+a frame there could be wrong.
+
 ### 2027-01-01 — Drop sets are an extra, and never counted
 
 The plan form can turn on drop sets: up to two smaller lifts a day end with a lighter set and no rest.
