@@ -4,6 +4,7 @@ import { AccountSheet } from '@/components/app/account-sheet'
 import { AppHeader } from '@/components/app/app-header'
 import { TodayOffline } from '@/components/app/offline-copy'
 import { Card, CardLabel } from '@/components/ledger/card'
+import { SeriesFrame, SeriesMark } from '@/components/ledger/series'
 import { MissedBanner } from '@/components/session/missed-banner'
 import { StartSessionButton } from '@/components/session/start-session'
 import { joinNames } from '@/lib/format'
@@ -16,6 +17,7 @@ import {
   getVolumeAdjustments,
 } from '@/lib/db/sessions'
 import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
+import { groupSeries } from '@/lib/program/series'
 import { hasDropSetsIn } from '@/lib/program/drop-sets'
 import { effortText, weekPrescription } from '@/lib/program/progression'
 import {
@@ -131,26 +133,25 @@ export default async function TodayPage() {
           </p>
 
           <ul className="mt-2">
-            {today.slots.map((slot, index) => (
-              <li
-                key={slot.id}
-                className={`border-line border-b last:border-b-0 ${
-                  slot.supersetGroup ? 'border-l-ok border-l-2 pl-2.5' : ''
-                } ${
-                  slot.supersetGroup && slot.supersetGroup !== today.slots[index - 1]?.supersetGroup
-                    ? 'mt-2'
-                    : ''
-                }`}
-              >
-                <Link
-                  href={`/library/${slot.exercise.slug}?from=today`}
-                  className="flex min-h-12 items-center justify-between gap-2.5 py-2"
-                >
-                  <span className="text-[14.5px] font-semibold">{slot.exercise.name}</span>
-                  <span className="text-dim font-mono text-[12.5px] whitespace-nowrap">
-                    {slot.effectiveSets} × {slot.repRangeLow}-{slot.repRangeHigh}
-                  </span>
-                </Link>
+            {groupSeries(today.slots).map(({ name, lifts }) => (
+              <li key={lifts[0]?.slot.id} className="border-line border-b last:border-b-0">
+                <SeriesFrame name={name}>
+                  {lifts.map(({ slot, mark }) => (
+                    <Link
+                      key={slot.id}
+                      href={`/library/${slot.exercise.slug}?from=today`}
+                      className="flex min-h-12 items-center gap-1 py-2"
+                    >
+                      <SeriesMark mark={mark} />
+                      <span className="flex-1 text-[14.5px] font-semibold">
+                        {slot.exercise.name}
+                      </span>
+                      <span className="text-dim font-mono text-[12.5px] whitespace-nowrap">
+                        {slot.effectiveSets} × {slot.repRangeLow}-{slot.repRangeHigh}
+                      </span>
+                    </Link>
+                  ))}
+                </SeriesFrame>
               </li>
             ))}
           </ul>
@@ -162,11 +163,6 @@ export default async function TodayPage() {
               )}{' '}
               with a drop set: straight after the last set, go about a quarter lighter and keep
               going.
-            </p>
-          )}
-          {today.slots.some((slot) => slot.supersetGroup) && (
-            <p className="text-ok mt-2 text-[11.5px] leading-[1.5]">
-              Lifts joined by a green line are a superset. Do one set of each in turn, then rest.
             </p>
           )}
         </Card>
