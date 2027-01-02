@@ -1,10 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
+import { SeriesFrame, SeriesMark } from '@/components/ledger/series'
 import { AddLiftSheet } from '@/components/session/add-lift-sheet'
 import { CancelWorkout } from '@/components/session/cancel-workout'
 import { DropSet } from '@/components/session/drop-set'
@@ -39,6 +40,7 @@ import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
 import { sessionPath } from '@/lib/session/waiting'
 import { MAX_DROPS } from '@/lib/program/drop-sets'
+import { groupSeries } from '@/lib/program/series'
 import { SUPERSET_TRANSITION_SECONDS } from '@/lib/program/supersets'
 import type { JointPainPlan } from '@/lib/program/adjust'
 import type { LiftSwapSummary } from '@/lib/program/autoregulation'
@@ -178,6 +180,7 @@ export function SessionScreen({
     const slot = slotToday(planned, slotLog)
     return {
       planned,
+      supersetGroup: planned.supersetGroup,
       slot: slotLog?.isSplit ? { ...slot, supersetGroup: null } : slot,
       sets: slotLog?.sets ?? [],
       drops: log.find((entry) => entry.slotId === dropSlotId(planned.slotId))?.sets ?? [],
@@ -319,12 +322,12 @@ export function SessionScreen({
           </p>
         )}
         <ShortDaySheet lifts={wholeWorkout} onPick={(setsBySlot) => shorten(setsBySlot)} />
-        {shown.map(({ planned, slot, sets, drops }) => {
+        {inSeries(shown, ({ planned, slot, sets, drops }, mark) => {
           if (slot.slotId !== openId) {
             return (
               <LiftRow
                 key={slot.slotId}
-                {...{ slot, sets }}
+                {...{ slot, sets, mark }}
                 hasDrop={slot.canDrop && drops.length > 0}
                 onOpen={() => setOpenedId(slot.slotId)}
               />
@@ -332,12 +335,14 @@ export function SessionScreen({
           }
 
           const swapped = slot.exerciseId !== planned.exerciseId
-          const partner = shown.find(
-            (other) =>
-              planned.supersetGroup !== null &&
-              other.planned !== planned &&
-              other.planned.supersetGroup === planned.supersetGroup,
-          )
+          const partners = shown
+            .filter(
+              (other) =>
+                planned.supersetGroup !== null &&
+                other.planned !== planned &&
+                other.planned.supersetGroup === planned.supersetGroup,
+            )
+            .map((other) => other.slot)
           const isSplit = slot.supersetGroup === null
           const index = sets.findIndex((set) => !set.done)
           const dropId = dropSlotId(slot.slotId)
@@ -353,18 +358,19 @@ export function SessionScreen({
               role="group"
               className="border-signal outline-none"
             >
-              <h2 className="text-[19px] leading-tight font-extrabold">{slot.name}</h2>
+              <div className="flex items-baseline gap-1">
+                <SeriesMark mark={mark} />
+                <h2 className="text-[19px] leading-tight font-extrabold">{slot.name}</h2>
+              </div>
               <p className="text-dim mt-1 text-[12.5px] leading-[1.45]">
                 {Math.min(slot.targetSets, sets.length)} sets of {slot.repRangeLow}-
                 {slot.repRangeHigh} reps. Stop with {slot.targetRir}{' '}
                 {slot.targetRir === 1 ? 'rep' : 'reps'} left.
                 {slot.canDrop && index >= 0 && dropAt >= 0 && ' Then a drop set.'}
               </p>
-              {partner && (
+              {partners.length > 0 && !isSplit && (
                 <p className="text-ok mt-1 text-[11.5px] leading-[1.45]">
-                  {isSplit
-                    ? `One at a time today, not as a superset with ${partner.slot.name}.`
-                    : `Superset with ${partner.slot.name}. One set of each in turn, then rest.`}
+                  In turn with {joinNames(partners.map((lift) => lift.name))}.
                 </p>
               )}
               {isExtraSlot(slot.slotId) && (
@@ -379,17 +385,20 @@ export function SessionScreen({
               <div className="my-3 flex flex-wrap gap-2 *:w-auto *:flex-auto">
                 <ExerciseSheet guide={slot.guide} />
                 <LiftHistory lift={slot} unit={unit} />
-                {partner && (
+                {partners.length > 0 && (
                   <Button
                     variant="quiet"
                     size="chip"
                     className="min-h-11 text-[12.5px]"
                     onClick={() => {
                       setOpenedId(slot.slotId)
-                      splitSuperset([slot.slotId, partner.slot.slotId], !isSplit)
+                      splitSuperset(
+                        [slot, ...partners].map((lift) => lift.slotId),
+                        !isSplit,
+                      )
                     }}
                   >
-                    {isSplit ? 'Back to superset' : 'One at a time today'}
+                    {isSplit ? 'Do them in turn' : 'One at a time today'}
                   </Button>
                 )}
                 {!isExtraSlot(slot.slotId) && (
@@ -597,21 +606,40 @@ export function SessionScreen({
   )
 }
 
+/** The day's lifts, with a frame around the ones done in turn. */
+function inSeries<
+  Lift extends { supersetGroup: string | null; planned: SessionSlotView; slot: SessionSlotView },
+>(lifts: readonly Lift[], renderLift: (lift: Lift, mark: string) => ReactNode) {
+  return groupSeries(lifts).map(({ name, lifts: members }) => (
+    <SeriesFrame
+      key={members[0]?.slot.planned.slotId}
+      name={name}
+      isSplit={members.some(({ slot: lift }) => lift.slot.supersetGroup === null)}
+      className="mt-3 mb-4"
+    >
+      {members.map(({ slot: lift, mark }) => renderLift(lift, mark))}
+    </SeriesFrame>
+  ))
+}
+
 /**
- * Scrolls the open lift to the top, or its log buttons above the rest bar when both do not fit:
- * logging the next set must never need a scroll first.
+ * Scrolls the open lift's superset to the top so the lifts taking turns stay in view, or only the
+ * lift when that is too tall, or its log buttons above the rest bar when neither fits: logging the
+ * next set must never need a scroll first.
  */
 function showLift(card: HTMLElement, logRow: HTMLElement | null, reduceMotion: boolean | null) {
   const behavior = reduceMotion ? 'auto' : 'smooth'
   const screen = card.closest('main')
+  const series = card.closest('[data-series]') ?? card
   if (logRow && screen) {
     const headerHeight = parseFloat(getComputedStyle(screen).scrollPaddingTop)
     const restBarHeight = parseFloat(getComputedStyle(logRow).scrollMarginBottom)
-    const needed = logRow.getBoundingClientRect().bottom - card.getBoundingClientRect().top
-    if (needed > screen.clientHeight - headerHeight - restBarHeight) {
-      logRow.scrollIntoView({ block: 'end', behavior })
-      return
-    }
+    const bottom = logRow.getBoundingClientRect().bottom
+    const room = screen.clientHeight - headerHeight - restBarHeight
+    const top = [series, card].find((part) => bottom - part.getBoundingClientRect().top <= room)
+    if (top) top.scrollIntoView({ block: 'start', behavior })
+    else logRow.scrollIntoView({ block: 'end', behavior })
+    return
   }
   card.scrollIntoView({ block: 'start', behavior })
 }
@@ -635,11 +663,13 @@ function isDropDue(
 function LiftRow({
   slot,
   sets,
+  mark,
   hasDrop,
   onOpen,
 }: {
   slot: SessionSlotView
   sets: readonly LoggedSet[]
+  mark: string
   hasDrop: boolean
   onOpen: () => void
 }) {
@@ -650,15 +680,13 @@ function LiftRow({
     <button
       type="button"
       onClick={onOpen}
-      className={`bg-surface border-line mb-2 flex min-h-14 w-full items-center justify-between gap-3 rounded-[10px] border px-4 py-2.5 text-left ${
-        slot.supersetGroup ? 'border-l-ok border-l-2' : ''
-      }`}
+      className="bg-surface border-line mb-2 flex min-h-14 w-full items-center gap-1 rounded-[10px] border px-4 py-2.5 text-left"
     >
-      <span className={`text-[14.5px] font-semibold ${finished ? 'text-dim' : ''}`}>
+      <SeriesMark mark={mark} />
+      <span className={`flex-1 text-[14.5px] font-semibold ${finished ? 'text-dim' : ''}`}>
         {slot.name}
         <span className="text-dim block text-[11.5px] font-normal">
           {Math.min(slot.targetSets, sets.length)} × {slot.repRangeLow}-{slot.repRangeHigh}
-          {slot.supersetGroup ? ' · superset' : ''}
           {hasDrop ? ' · drop set' : ''}
         </span>
       </span>
