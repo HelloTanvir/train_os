@@ -160,6 +160,21 @@ function afterMiss(slot: SlotInput, doneToday: readonly LoggedSet[]): SuggestedS
     : { weight: last.weight, reps: Math.max(last.reps, slot.repRangeLow), fit: 'FITS' }
 }
 
+/**
+ * The weight of the set just done, where the lifter changed it from the one on offer. The sets after
+ * it stay there, or the same change would have to be made again on every one. Null when they took
+ * what was offered, so a plan that changes weight between sets still does.
+ */
+function chosenWeight(slot: SlotInput, sets: readonly LoggedSet[], index: number): number | null {
+  const at = sets.slice(0, index).findLastIndex((set) => set.done && !isOtherLift(slot, set))
+  const done = sets[at]
+  if (!done) return null
+  const offered =
+    slot.suggestedWeight ?? (previousSet(slot, sets, at) ?? slot.previous.at(-1))?.weight
+  const weight = Number(done.weight)
+  return weight === offered ? null : weight
+}
+
 const asWorkingSet = ({ weight, reps, rir }: LoggedSet): WorkingSet => ({
   weight: Number(weight),
   reps: Number(reps),
@@ -167,8 +182,9 @@ const asWorkingSet = ({ weight, reps, rir }: LoggedSet): WorkingSet => ({
 })
 
 /**
- * What an empty row stands for: what a missed set today says, else today's prescription, else what was done last time, else what
- * the set before it says.
+ * What an empty row stands for: what a missed set today says, else a weight the lifter chose over
+ * the one offered, else today's prescription, else what was done last time, else what the set
+ * before it says.
  *
  * Today can ask for more sets than last session logged, and a set past the end of that list
  * repeats its last one. Without that the weight fell through to 0, and one tap logged it.
@@ -185,7 +201,7 @@ export function suggestedSet(
   if (last) {
     return (
       afterMiss(slot, doneToday) ?? {
-        weight: slot.suggestedWeight ?? last.weight,
+        weight: chosenWeight(slot, sets, index) ?? slot.suggestedWeight ?? last.weight,
         reps: slot.suggestedReps ?? last.reps,
         fit: null,
       }
@@ -224,6 +240,27 @@ export function suggestedDrop(
     drops.slice(0, index).findLast((set) => set.done) ??
     sets.findLast((set) => set.done && !isOtherLift(slot, set))
   return before ? dropLoad(Number(before.weight), slot) : null
+}
+
+/**
+ * The drop that follows the set being done now, to have that weight in reach before it starts.
+ * Null unless this is the last set and a drop comes after it.
+ */
+export function dropAhead(
+  slot: SlotInput,
+  sets: readonly LoggedSet[],
+  drops: readonly LoggedSet[],
+): number | null {
+  const index = sets.findIndex((set) => !set.done)
+  const set = sets[index]
+  if (!set || index !== sets.length - 1) return null
+
+  const drop = drops.find((entry) => !entry.done)
+  if (!drop) return null
+  const typed = Number(drop.weight)
+  if (typed > 0) return typed
+  const weight = Number(set.weight || suggestedSet(slot, sets, index).weight)
+  return weight > 0 ? dropLoad(weight, slot) : null
 }
 
 /**

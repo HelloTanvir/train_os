@@ -991,6 +991,30 @@ the lift to the top, or its buttons to just above the bar when a short phone can
 nothing about reps. The sheet now names the lifts that came in under their range, and does not suggest
 adding weight after them. Reps still do not change the number of sets.
 
+### 2027-01-02 — The open lift lists its sets, and rest is kept
+
+Only the next set was on screen, with done ones as small chips, so how many were left and how today
+compared with last time had to be worked out. The open lift now lists every set with last time beside
+it. The model was STNDRD, which shows a lift as one table with its rest timer in it.
+
+**Only the next set can be typed into, and reps left still logs it.** STNDRD has fields and a tick on
+every row. That was Ledger's first grid: twenty rows of small fields, and an effort nobody had given.
+
+**A weight the lifter changes stays for the sets after it.** Each set used to go back to the suggested
+weight, so the same change was made again on every set. This repeats what was done and is not
+progression: a set under the range still brings the weight down, and the next workout is worked out as
+before. Where last time changed weight from set to set, that is followed until the lifter changes one.
+
+**Rest survives leaving the page.** It lived in the screen's memory, so a look at Today or a reload lost
+it. Its start and length are now kept in `localStorage`, for the latest rest only. It stays pinned at the
+bottom and not between the sets, because the next set is often of another lift.
+
+Time moves by 15 seconds either way, where there was only +30. The bar names the next set with its
+weight, since the rest is when that gets loaded.
+
+Accepted for now: with three sets done on a short phone, the lift's name scrolls off to keep the log
+buttons in reach. The rest bar still names it.
+
 ### 2027-01-01 — A lift's history, during the workout
 
 The open lift showed last time's set and nothing before it. Checking how a lift had been going meant
@@ -1144,6 +1168,11 @@ that id. The reps are asked and the effort is not, because going until no good r
 set is.
 
 A lift that hurt last time gets none, and neither does a shortened workout.
+
+**There is no rest to read or fetch a weight in**, so the lighter weight is named during the last set, and
+at the drop the card shows only that weight and the reps. The reps buttons are outlined because a normal
+set asks for reps left, with filled ones, in the same place. A second drop is still chosen before the
+first is logged: asking afterwards would cost everybody a tap.
 
 ### 2027-01-01 — A guest demo is a second installation
 

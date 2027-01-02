@@ -49,8 +49,8 @@ export function LiftNote({
         type="button"
         onClick={() => setDraft(note)}
         aria-label={note ? `Change your note on ${name}: ${note}` : `Add a note on ${name}`}
-        className={`mb-2 min-h-11 w-full text-left text-[12.5px] leading-[1.5] ${
-          note ? 'bg-raise rounded-lg px-3 py-2.5 whitespace-pre-line' : 'text-dim underline'
+        className={`min-h-11 w-full text-left text-[12.5px] leading-[1.5] ${
+          note ? 'bg-raise my-2 rounded-lg px-3 py-2.5 whitespace-pre-line' : 'text-dim underline'
         }`}
       >
         {note || 'Add a note'}

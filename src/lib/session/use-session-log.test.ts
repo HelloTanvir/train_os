@@ -13,6 +13,7 @@ import { extraSlotId } from './extra-lifts'
 import { clearSession, readQueue } from './queue'
 import {
   slotToday,
+  dropAhead,
   suggestedSet,
   useSessionLog,
   type LoggedSet,
@@ -236,9 +237,54 @@ describe('the next set of a lift with a history', () => {
     return suggestedSet({ ...slot, ...overrides }, sets, sets.length)
   }
 
+  it('names the drop during the last set, and follows the weight on screen', () => {
+    const row = (done: boolean, weight = ''): LoggedSet => ({
+      clientId: crypto.randomUUID(),
+      exerciseId: 'press',
+      setNumber: 1,
+      weight,
+      reps: done ? '8' : '',
+      rir: done ? '2' : '',
+      done,
+      isPersonalRecord: false,
+    })
+    const last = [row(true, '40'), row(false)]
+
+    expect(dropAhead(slot, [row(false), row(false)], [row(false)])).toBeNull()
+    expect(dropAhead(slot, last, [row(false)])).toBe(30)
+    expect(dropAhead(slot, [row(true, '40'), row(false, '20')], [row(false)])).toBe(15)
+    expect(dropAhead(slot, last, [row(false, '25')])).toBe(25)
+    expect(dropAhead(slot, last, [])).toBeNull()
+    expect(dropAhead(slot, [row(true, '40')], [row(false)])).toBeNull()
+  })
+
   it('keeps to the plan while the sets reach the range', () => {
     expect(after([])).toEqual({ weight: 42.5, reps: 5, fit: null })
     expect(after([[42.5, 5, 0]])).toEqual({ weight: 42.5, reps: 5, fit: null })
+  })
+
+  it('stays at a weight the lifter chose over the one offered, for every set after it', () => {
+    expect(after([[45, 6, 2]])).toEqual({ weight: 45, reps: 5, fit: null })
+    expect(
+      after([
+        [45, 6, 2],
+        [45, 5, 1],
+      ]).weight,
+    ).toBe(45)
+    expect(after([[37.5, 8, 2]]).weight).toBe(37.5)
+    expect(after([[45, 3, 0]])).toMatchObject({ weight: 40, fit: 'TOO_HEAVY' })
+  })
+
+  it('follows a weight that changed from set to set last time, until the lifter changes it', () => {
+    const waves: Partial<SlotInput> = {
+      suggestedWeight: undefined,
+      previous: [
+        { setNumber: 1, weight: 40, reps: 8, rir: 2 },
+        { setNumber: 2, weight: 45, reps: 6, rir: 2 },
+      ],
+    }
+    expect(after([[40, 8, 2]], waves).weight).toBe(45)
+    expect(after([[42.5, 8, 2]], waves).weight).toBe(42.5)
   })
 
   it('comes down after a set under the range, further when nothing was left', () => {
@@ -378,6 +424,16 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
     await reload()
     expect(screen.drops()).toEqual([75, null])
     expect(await serverWeights()).toEqual([100, 75])
+  })
+
+  it('goes back to one drop when the second is not wanted after all', async () => {
+    await screen.tick(0, 100)
+    await screen.resizeDrops(2)
+    await screen.resizeDrops(1)
+    await screen.drop(0, 7)
+    await saved(screen)
+    await reload()
+    expect(screen.drops()).toEqual([75])
   })
 
   it('remembers that a drop was skipped', async () => {
