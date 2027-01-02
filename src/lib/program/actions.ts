@@ -71,6 +71,7 @@ export async function generateProgramAction(
     priorityMuscles: formData.getAll('priorityMuscles'),
     experience: formData.get('experience'),
     supersets: formData.get('supersets') !== 'off',
+    trisets: formData.get('trisets') === 'on',
     dropSets: formData.get('dropSets') === 'on',
     excludedExerciseIds: formData.getAll('excludedExerciseIds'),
   })

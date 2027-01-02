@@ -112,7 +112,7 @@ export async function swapPainfulLifts(
         slot.exercise = gentler
         slot.hasDropSet = false
       }
-      pairSupersets(slots, program.constraints.supersets)
+      pairSupersets(slots, program.constraints)
     }
     return { key: day.name, name: day.name, dayIndex: day.dayIndex, slots }
   })

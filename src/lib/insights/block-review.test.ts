@@ -346,6 +346,7 @@ describe('compareBlocks', () => {
           experience: 'ADVANCED',
           sessionMinutes: 45,
           supersets: false,
+          trisets: true,
           availableEquipment: ['DUMBBELL', 'BODYWEIGHT'],
           priorityMuscles: ['SIDE_DELT'],
         },
@@ -357,6 +358,7 @@ describe('compareBlocks', () => {
       expect.stringMatching(/^Training experience: “6 months to 2 years” is now “/),
       'Minutes a session: 60 to 45.',
       'Supersets: turned off.',
+      'Trisets: turned on.',
       'Equipment removed: barbell, machine, cable.',
       'Priority muscles: none to side delt.',
     ])

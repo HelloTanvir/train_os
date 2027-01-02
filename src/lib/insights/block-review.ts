@@ -421,6 +421,9 @@ function settingChanges(before: Constraints, after: Constraints): string[] {
   if (before.supersets !== after.supersets) {
     changes.push(`Supersets: turned ${after.supersets ? 'on' : 'off'}.`)
   }
+  if (before.trisets !== after.trisets) {
+    changes.push(`Trisets: turned ${after.trisets ? 'on' : 'off'}.`)
+  }
   if (before.dropSets !== after.dropSets) {
     changes.push(`Drop sets: turned ${after.dropSets ? 'on' : 'off'}.`)
   }

@@ -12,6 +12,7 @@ import { fullCatalogue } from '@test/fixtures/catalogue'
 import { createTestUser, deleteTestUsers, giveUserAProgram } from '@test/fixtures/db'
 import { withoutLift } from './avoid'
 import type { ComposedDay } from './compose'
+import { DEFAULT_CONSTRAINTS } from './defaults'
 import { allowLiftAction, avoidLiftAction, saveLiftNoteAction } from './lift-actions'
 
 const caller = vi.hoisted(() => ({ id: '' }))
@@ -102,12 +103,12 @@ describe.skipIf(!hasDatabase).sequential('a lift the user never wants', () => {
     const days: ComposedDay[] = program.days.map((day) => ({ ...day, key: day.name }))
     const day = days.find((entry) => entry.slots.some((slot) => slot.exercise.id === exercise.id))!
 
-    const without = withoutLift([day], exercise.id, [], new Set(), true)
+    const without = withoutLift([day], exercise.id, [], new Set(), DEFAULT_CONSTRAINTS)
     expect(without).toMatchObject({ replacement: null, removed: true })
     expect(without.days[0]!.slots).toHaveLength(day.slots.length - 1)
 
     const only = { ...day, slots: day.slots.filter((slot) => slot.exercise.id === exercise.id) }
-    expect(withoutLift([only], exercise.id, [], new Set(), true)).toMatchObject({
+    expect(withoutLift([only], exercise.id, [], new Set(), DEFAULT_CONSTRAINTS)).toMatchObject({
       removed: false,
       days: [{ slots: [{ exercise: { id: exercise.id } }] }],
     })
@@ -137,8 +138,10 @@ describe('a stand-in for a new lifter', () => {
     ],
   }
   const standIn = (candidates: typeof library) =>
-    withoutLift([day], unwanted.id, candidates, new Set(['BODYWEIGHT', 'CABLE']), true, 'BEGINNER')
-      .replacement?.slug
+    withoutLift([day], unwanted.id, candidates, new Set(['BODYWEIGHT', 'CABLE']), {
+      ...DEFAULT_CONSTRAINTS,
+      experience: 'BEGINNER',
+    }).replacement?.slug
 
   it('is an easier lift where there is one, and a hard one where there is not', () => {
     const hard = lift('weighted-pull-up')

@@ -12,7 +12,7 @@ import {
   type SelectionOptions,
   type SelectionState,
 } from './select'
-import { pairSupersets } from './supersets'
+import { pairSupersets, type GroupingChoice } from './supersets'
 import { estimateSessionSeconds } from './time'
 import { dayTemplate, type DayTemplateKey } from './templates'
 
@@ -374,14 +374,14 @@ export interface TrimmedSlot {
  */
 export function trimToTimeBudget(
   days: ComposedDay[],
-  { sessionMinutes, supersets }: Pick<Constraints, 'sessionMinutes' | 'supersets'>,
+  limits: Pick<Constraints, 'sessionMinutes'> & GroupingChoice,
 ): TrimmedSlot[] {
-  const budgetSeconds = sessionMinutes * 60
+  const budgetSeconds = limits.sessionMinutes * 60
   const trimmed: TrimmedSlot[] = []
 
   for (const day of days) {
     for (;;) {
-      pairSupersets(day.slots, supersets)
+      pairSupersets(day.slots, limits)
       if (estimateSessionSeconds(day.slots) <= budgetSeconds) break
 
       const reversed = [...day.slots].reverse()

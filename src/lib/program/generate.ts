@@ -25,6 +25,7 @@ import { EXPERIENCE_RULES } from './experience'
 import { addSetsWhereTimeAllows, tradeSetsForPriorities, weeklyTotals } from './fill'
 import { buildVolumeLedger, SHORTFALL_TOLERANCE_SETS, type VolumeLedger } from './ledger'
 import { selectSplit } from './split'
+import { canChooseTrisets, isTriset } from './supersets'
 import { estimateSessionMinutes } from './time'
 
 /** Five weeks of accumulating effort, then a deload. */
@@ -175,6 +176,7 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
         redistributed,
         uncovered,
         hasDropSets: days.some((day) => day.slots.some((slot) => slot.hasDropSet)),
+        hasTrisets: days.some((day) => day.slots.some(isTriset)),
       }),
       ...painNotes(inputs.previous?.painfulIds ?? [], days, catalogue),
     ],
@@ -191,6 +193,7 @@ function buildNotes(input: {
   redistributed: readonly RedistributedSet[]
   uncovered: readonly UncoveredPattern[]
   hasDropSets: boolean
+  hasTrisets: boolean
 }): EngineNote[] {
   const notes: EngineNote[] = []
   const { constraints, ledger, redistributed } = input
@@ -229,6 +232,15 @@ function buildNotes(input: {
     notes.push({
       kind: 'UNCOVERED',
       text: `No drop sets: none of your workouts has both time for one inside ${constraints.sessionMinutes} minutes and a small dumbbell, cable or machine lift to end with it.`,
+    })
+  }
+
+  const wantsTrisets =
+    constraints.supersets && constraints.trisets && canChooseTrisets(constraints.experience)
+  if (wantsTrisets && !input.hasTrisets) {
+    notes.push({
+      kind: 'UNCOVERED',
+      text: 'No trisets: none of your workouts has three small lifts in a row that train different muscles and need only one machine, cable or barbell.',
     })
   }
 

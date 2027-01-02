@@ -28,27 +28,20 @@ function workSeconds(slot: TimedSlot): number {
   return slot.exercise.isUnilateral ? UNILATERAL_WORK_SECONDS_PER_SET : WORK_SECONDS_PER_SET
 }
 
-function soloSeconds(slot: TimedSlot): number {
-  return slot.targetSets * (workSeconds(slot) + slot.restSeconds)
-}
-
 /**
- * A pair alternates: one set of each, a short transition between them, and the full rest
- * only once per round. That is where the time saving comes from — the rest after the first
- * exercise is spent doing the second.
+ * A superset or triset takes turns: one set of each, a short transition between them, and the full
+ * rest only once per round. That is where the time saving comes from — the rest after one exercise
+ * is spent doing the next.
  */
-function pairSeconds(first: TimedSlot, second: TimedSlot): number {
-  const rounds = Math.max(first.targetSets, second.targetSets)
-  const restAfterRound = Math.max(first.restSeconds, second.restSeconds)
+function groupSeconds(group: readonly TimedSlot[]): number {
+  const rounds = Math.max(...group.map((slot) => slot.targetSets))
+  const restAfterRound = Math.max(...group.map((slot) => slot.restSeconds))
   let total = 0
 
   for (let round = 1; round <= rounds; round += 1) {
-    const firstWorks = round <= first.targetSets
-    const secondWorks = round <= second.targetSets
-    if (firstWorks) total += workSeconds(first)
-    if (firstWorks && secondWorks) total += SUPERSET_TRANSITION_SECONDS
-    if (secondWorks) total += workSeconds(second)
-    total += restAfterRound
+    const working = group.filter((slot) => round <= slot.targetSets)
+    for (const slot of working) total += workSeconds(slot)
+    total += (working.length - 1) * SUPERSET_TRANSITION_SECONDS + restAfterRound
   }
 
   return total
@@ -59,30 +52,16 @@ export function estimateSessionSeconds(slots: readonly TimedSlot[]): number {
 
   let total =
     SESSION_WARMUP_SECONDS + slots.filter((slot) => slot.hasDropSet).length * DROP_SET_SECONDS
-  const consumed = new Set<number>()
+  const counted = new Set<string>()
 
-  slots.forEach((slot, index) => {
-    if (consumed.has(index)) return
-
-    const partnerIndex =
-      slot.supersetGroup === null
-        ? -1
-        : slots.findIndex((other, i) => i > index && other.supersetGroup === slot.supersetGroup)
-
-    if (partnerIndex === -1) {
-      total += soloSeconds(slot)
-      return
+  for (const slot of slots) {
+    if (slot.supersetGroup === null) {
+      total += groupSeconds([slot])
+    } else if (!counted.has(slot.supersetGroup)) {
+      counted.add(slot.supersetGroup)
+      total += groupSeconds(slots.filter((other) => other.supersetGroup === slot.supersetGroup))
     }
-
-    const partner = slots[partnerIndex]
-    if (!partner) {
-      total += soloSeconds(slot)
-      return
-    }
-
-    consumed.add(partnerIndex)
-    total += pairSeconds(slot, partner)
-  })
+  }
 
   return total
 }

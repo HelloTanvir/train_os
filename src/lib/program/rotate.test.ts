@@ -2,6 +2,7 @@ import { DEFAULT_CONSTRAINTS } from './defaults'
 import { describe, expect, it } from 'vitest'
 import { composeWeek } from './compose'
 import { estimateSessionMinutes } from './time'
+import { isTriset } from './supersets'
 import { countRotated, swapAccessories } from './rotate'
 import { SPLIT_BY_DAYS } from './templates'
 import { fullCatalogue, selectionOptions } from '@test/fixtures/catalogue'
@@ -92,6 +93,18 @@ describe('swapAccessories', () => {
       for (const [, size] of groups) expect(size).toBe(2)
     }
   })
+})
+
+it('keeps trisets for somebody who wants them, and never adds them for anybody else', () => {
+  const trisetsAfter = (trisets: boolean) => {
+    const limits = { ...DEFAULT_CONSTRAINTS, sessionMinutes: 90 as const, trisets }
+    // Lifts that need no station, so three of them can go together.
+    const options = selectionOptions({ equipment: ['DUMBBELL', 'BODYWEIGHT'] })
+    const { days } = swapAccessories(week(), fullCatalogue(), options, limits)
+    return days.flatMap((day) => day.slots).filter(isTriset).length
+  }
+  expect(trisetsAfter(false)).toBe(0)
+  expect(trisetsAfter(true)).toBeGreaterThan(0)
 })
 
 it('does not bring supersets back for somebody who turned them off', () => {

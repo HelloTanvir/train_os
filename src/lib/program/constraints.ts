@@ -18,6 +18,8 @@ export const constraintsSchema = z.object({
   experience: experienceSchema,
   /** Plans from before the choice existed always had them. */
   supersets: z.boolean().default(true),
+  /** Three smaller lifts in turn. Means nothing without supersets. */
+  trisets: z.boolean().default(false),
   dropSets: z.boolean().default(false),
   excludedExerciseIds: z.array(z.string().min(1)).refine(unique, 'Duplicate exclusion.'),
 })
