@@ -50,7 +50,13 @@ const DAY_SELECT = {
 async function findSession(userId: string, id: string, planned: Planned) {
   const session = await db().session.findFirst({
     where: { id, userId },
-    select: { id: true, status: true, weekIndex: true, programDay: { select: DAY_SELECT } },
+    select: {
+      id: true,
+      status: true,
+      weekIndex: true,
+      startedAt: true,
+      programDay: { select: DAY_SELECT },
+    },
   })
   if (session) return session
 
@@ -61,7 +67,13 @@ async function findSession(userId: string, id: string, planned: Planned) {
     select: DAY_SELECT,
   })
   if (!programDay || wanted.data.week > programDay.program.weeks) return null
-  return { id, status: 'IN_PROGRESS' as const, weekIndex: wanted.data.week, programDay }
+  return {
+    id,
+    status: 'IN_PROGRESS' as const,
+    weekIndex: wanted.data.week,
+    startedAt: undefined,
+    programDay,
+  }
 }
 
 type Planned = Record<string, string | string[] | undefined>
@@ -136,6 +148,7 @@ export default async function SessionPage({
       key={session.id}
       sessionId={session.id}
       userId={user.id}
+      startedAt={session.startedAt?.toISOString()}
       dayName={session.programDay.name}
       weekIndex={session.weekIndex}
       totalWeeks={session.programDay.program.weeks}

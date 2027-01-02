@@ -37,6 +37,7 @@ import {
 } from '@/lib/session/use-session-log'
 import { nextSlot, restAfter } from '@/lib/session/next-set'
 import { prepareRestSound } from '@/lib/session/rest-alert'
+import { useMinutesIn } from '@/lib/session/use-minutes-in'
 import type { SyncState } from '@/lib/session/use-set-sync'
 import { useRest } from '@/lib/session/use-rest'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
@@ -59,6 +60,7 @@ import type { Experience, JointAnswer, Unit } from '@/lib/validation/domain'
 export function SessionScreen({
   sessionId,
   userId,
+  startedAt,
   dayName,
   weekIndex,
   experience,
@@ -70,6 +72,8 @@ export function SessionScreen({
 }: {
   sessionId: string
   userId: string
+  /** Missing until the server has the workout. */
+  startedAt: string | undefined
   dayName: string
   weekIndex: number
   totalWeeks: number
@@ -165,6 +169,7 @@ export function SessionScreen({
   }, [router, syncState])
 
   const { rest, startRest, setRest } = useRest(sessionId)
+  const minutesIn = useMinutesIn(sessionId, startedAt)
   const [refusals, setRefusals] = useState<Record<string, string>>({})
   // Bumped after every set, whether or not a rest follows it, to bring the next one into view.
   const [restId, setRestId] = useState(0)
@@ -301,9 +306,12 @@ export function SessionScreen({
       <div className="border-line bg-ink sticky top-0 z-10 -mx-5 border-b px-5 pt-4 pb-2.5">
         <div className="flex items-start justify-between gap-2.5">
           <div>
-            <p className="text-dim text-[11px] font-semibold">
-              {stats.completed} of {stats.totalSets} sets done
-            </p>
+            <div className="text-dim flex gap-1 text-[11px] font-semibold">
+              <p>
+                {stats.completed} of {stats.totalSets} sets done
+              </p>
+              {minutesIn !== null && <p>· {minutesIn} min in</p>}
+            </div>
             <h1 className="mt-0.5 text-2xl font-extrabold tracking-[-0.02em]">{dayName}</h1>
           </div>
           <SyncBadge state={syncState} />

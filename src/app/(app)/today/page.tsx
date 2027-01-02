@@ -7,7 +7,7 @@ import { Card, CardLabel } from '@/components/ledger/card'
 import { SeriesFrame, SeriesMark } from '@/components/ledger/series'
 import { MissedBanner } from '@/components/session/missed-banner'
 import { StartSessionButton } from '@/components/session/start-session'
-import { joinNames } from '@/lib/format'
+import { humanise, joinNames } from '@/lib/format'
 import { requireUser } from '@/lib/auth/guards'
 import { getActiveProgram, getBlockBuiltAt } from '@/lib/db/programs'
 import {
@@ -87,6 +87,9 @@ export default async function TodayPage() {
   const adjustments = await getVolumeAdjustments(user.id, program.rootProgramId, next)
   const today = effectiveDay(day, next.weekIndex, adjustments)
   const totalSets = effectiveSetCount(today)
+  const equipment = [...new Set(today.slots.map((slot) => slot.exercise.equipment))].filter(
+    (item) => item !== 'BODYWEIGHT',
+  )
 
   return (
     <>
@@ -131,6 +134,11 @@ export default async function TodayPage() {
             {today.isDeload && 'Easy week: half the sets at the same weights, so you recover. '}
             {effortText(week)}.
           </p>
+          {equipment.length > 0 && (
+            <p className="text-dim mt-1 text-[12.5px] leading-[1.5]">
+              Equipment: {equipment.map((item) => humanise(item).toLowerCase()).join(', ')}.
+            </p>
+          )}
 
           <ul className="mt-2">
             {groupSeries(today.slots).map(({ name, lifts }) => (
