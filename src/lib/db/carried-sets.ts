@@ -22,8 +22,8 @@ export async function getBlockToReplace(
     getPreviousBlock(userId, program),
     getCarriedSets(userId, program, at),
   ])
-  const { priorityMuscles, experience } = program.constraints
-  return { ...block, carried: { sets, priorityMuscles, experience } }
+  const { plan, priorityMuscles, experience } = program.constraints
+  return { ...block, carried: { sets, plan, priorityMuscles, experience } }
 }
 
 /** Worked out from the log each time, so a workout that arrives late from a phone still counts. */

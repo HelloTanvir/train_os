@@ -40,8 +40,8 @@ export default async function ProgramPage() {
         />
         <div className="mt-4">
           <p className="text-dim mb-4 text-[12.5px] leading-[1.55]">
-            Five questions. The answers already picked suit most people, so change only what is
-            wrong.
+            Pick a plan, then check the answers under it. What is already picked suits most people,
+            so change only what is wrong.
           </p>
           <ConstraintsForm
             catalogue={catalogue}

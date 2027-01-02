@@ -8,6 +8,7 @@ import type { Constraints } from './constraints'
  * remove what they do not have, which is a smaller task than adding everything they do.
  */
 export const DEFAULT_CONSTRAINTS: Constraints = {
+  plan: 'BALANCED',
   daysPerWeek: 4,
   sessionMinutes: 60,
   availableEquipment: ['BARBELL', 'DUMBBELL', 'MACHINE', 'CABLE', 'BODYWEIGHT'],

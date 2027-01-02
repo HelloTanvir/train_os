@@ -3,7 +3,12 @@
 import { useActionState, useMemo, useState } from 'react'
 import { Button } from '@/components/ledger/button'
 import { Card, CardLabel } from '@/components/ledger/card'
-import { PillField, SegmentedField, WeekdayField } from '@/components/program/choice-controls'
+import {
+  PillField,
+  PlanField,
+  SegmentedField,
+  WeekdayField,
+} from '@/components/program/choice-controls'
 import { WeekView } from '@/components/program/week-view'
 import { WhyThisPlan } from '@/components/program/why-this-plan'
 import { canChooseDropSets } from '@/lib/program/drop-sets'
@@ -15,6 +20,7 @@ import type { PreviousBlock } from '@/lib/program/compose'
 import type { Constraints } from '@/lib/program/constraints'
 import { generateProgramAction, type ActionResult } from '@/lib/program/actions'
 import { generateProgram } from '@/lib/program/generate'
+import { canChoosePlan, daysOffered, PLANS } from '@/lib/program/plans'
 import { canChooseTrisets } from '@/lib/program/supersets'
 import { humanise } from '@/lib/format'
 import {
@@ -22,10 +28,10 @@ import {
   experienceSchema,
   PROGRAMMABLE_EQUIPMENT,
   type BudgetedMuscle,
+  type Plan,
   type ProgrammableEquipment,
 } from '@/lib/validation/domain'
 
-const DAYS = [2, 3, 4, 5, 6] as const
 const LENGTHS = [45, 60, 90] as const
 const MAX_PRIORITIES = 2
 
@@ -53,6 +59,7 @@ export function ConstraintsForm({
   /** The active block, when there is one. The preview keeps its anchors and rotates the rest. */
   replacing?: { programId: string; block: PreviousBlock }
 }) {
+  const [chosenPlan, setChosenPlan] = useState(initial.plan)
   const [daysPerWeek, setDaysPerWeek] = useState(initial.daysPerWeek)
   const [trainingDays, setTrainingDays] = useState(
     initialTrainingDays.length === initial.daysPerWeek ? initialTrainingDays : [],
@@ -68,11 +75,16 @@ export function ConstraintsForm({
   const [priorities, setPriorities] = useState<BudgetedMuscle[]>([...initial.priorityMuscles])
   const [state, formAction, pending] = useActionState(generateProgramAction, INITIAL)
 
+  const plan = canChoosePlan(chosenPlan, experience) ? chosenPlan : 'BALANCED'
+  const { name: planName, focus } = PLANS[plan]
+  const days = daysOffered(plan)
+
   const constraints: Constraints = {
+    plan,
     daysPerWeek,
     sessionMinutes,
     availableEquipment: equipment.length > 0 ? equipment : ['BODYWEIGHT'],
-    priorityMuscles: priorities,
+    priorityMuscles: focus.length > 0 ? [] : priorities,
     experience,
     supersets,
     trisets: trisets && supersets && canChooseTrisets(experience),
@@ -85,6 +97,7 @@ export function ConstraintsForm({
     // The constraints object is rebuilt every render, so the primitives are the real deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
+      plan,
       daysPerWeek,
       sessionMinutes,
       experience,
@@ -104,6 +117,12 @@ export function ConstraintsForm({
   const changeDaysPerWeek = (count: Constraints['daysPerWeek']) => {
     setDaysPerWeek(count)
     if (trainingDays.length > count) setTrainingDays([])
+  }
+
+  const changePlan = (next: Plan) => {
+    setChosenPlan(next)
+    const [fewest] = daysOffered(next)
+    if (fewest && !daysOffered(next).includes(daysPerWeek)) changeDaysPerWeek(fewest)
   }
 
   const toggleEquipment = (value: ProgrammableEquipment) =>
@@ -129,14 +148,23 @@ export function ConstraintsForm({
       ))}
 
       <Card>
+        <CardLabel>Choose a plan</CardLabel>
+        <PlanField value={plan} experience={experience} onChange={changePlan} />
+      </Card>
+
+      <Card>
         <CardLabel>Your training</CardLabel>
         <div className="mt-3">
           <SegmentedField
             legend="Days a week"
             name="daysPerWeek"
-            options={DAYS}
+            options={days}
             value={daysPerWeek}
             onChange={changeDaysPerWeek}
+            hint={
+              days.length === 1 &&
+              `${planName} is laid out for ${daysPerWeek} days. Balanced takes 2 to 6.`
+            }
           />
           <WeekdayField
             legend="Which days? (optional)"
@@ -159,6 +187,10 @@ export function ConstraintsForm({
             value={experience}
             onChange={setExperience}
             format={(level) => EXPERIENCE_LABEL[level]}
+            hint={
+              plan !== chosenPlan &&
+              `${PLANS[chosenPlan].name} is for after your first 6 months, so this builds Balanced.`
+            }
           />
           <SegmentedField
             legend="Supersets"
@@ -199,17 +231,19 @@ export function ConstraintsForm({
             onToggle={toggleEquipment}
             format={humanise}
           />
-          <PillField
-            legend={`Muscles to focus on, up to ${MAX_PRIORITIES} (optional)`}
-            name="priorityMuscles"
-            options={BUDGETED_MUSCLES}
-            selected={priorities}
-            onToggle={togglePriority}
-            format={humanise}
-            isDisabled={(muscle) =>
-              priorities.length >= MAX_PRIORITIES && !priorities.includes(muscle)
-            }
-          />
+          {focus.length === 0 && (
+            <PillField
+              legend={`Muscles to focus on, up to ${MAX_PRIORITIES} (optional)`}
+              name="priorityMuscles"
+              options={BUDGETED_MUSCLES}
+              selected={priorities}
+              onToggle={togglePriority}
+              format={humanise}
+              isDisabled={(muscle) =>
+                priorities.length >= MAX_PRIORITIES && !priorities.includes(muscle)
+              }
+            />
+          )}
         </div>
       </Card>
 

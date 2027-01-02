@@ -583,6 +583,34 @@ together they pass the same checks as every split: every muscle twice, every req
 Accepted for now: at 45 minutes only the compounds fit, so abs, calves and side delts get nothing,
 much as they already do at three days.
 
+### 2027-01-02 — Plans to choose from are layouts, not lists of exercises
+
+The number of days alone used to decide the week. There is now a choice of plans: Balanced, which is the
+old behaviour unchanged, Bigger arms, and Legs and glutes. Each new one has its own four day templates,
+and everything after the split is the same engine.
+
+- Presets that only fill in the form were tried first and rejected. At four days and an hour, naming
+  quads and glutes as priorities changes neither (16 and 6.5 sets), because the slots come from the
+  templates. With its own layout the week has 19 and 14.5.
+- Fixed plans written out by hand were rejected. They cannot follow the equipment, the clock, sore joints
+  or lifts the user never wants, which is most of what the engine is for.
+- A body-part week was rejected: it trains most muscles once, and every split here needs two exposures.
+  That rule is our choice. Studies with equal sets find little difference in growth.
+- A six-day week of chest with back and shoulders with arms was rejected for now. It gave no more chest,
+  back or biceps sets than Balanced does at six days.
+
+A plan's focus uses the priority mechanism for its targets, so the muscles it gives less to are not
+reported as short of a balanced week's target. Naming more priorities on top is not offered, because two
+is already the limit. What was learned about sets under one plan is dropped under another, since the
+standard it was measured against is different.
+
+More weekly sets growing more muscle is supported by evidence. The layouts and counts are product
+choices. The plan is kept in the block's constraints and defaults to Balanced, so old blocks need nothing;
+the migration only adds the two split names.
+
+Accepted for now: the focused plans come in four days only. At 45 minutes side delts and abs can get
+nothing, as in Balanced.
+
 ## Joint pain
 
 ### 2026-12-24 — Joint-pain swaps step down one level

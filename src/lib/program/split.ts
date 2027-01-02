@@ -1,6 +1,7 @@
-import type { BudgetedMuscle, MovementPattern } from '@/lib/validation/domain'
+import type { BudgetedMuscle, MovementPattern, Plan } from '@/lib/validation/domain'
+import { PLANS } from './plans'
 import { musclesTrainedBy, REQUIRED_WEEKLY_PATTERNS } from './patterns'
-import { dayTemplate, SPLIT_BY_DAYS, type DayTemplateKey, type SplitDefinition } from './templates'
+import { dayTemplate, type DayTemplateKey, type SplitDefinition } from './templates'
 
 export type DaysPerWeek = 2 | 3 | 4 | 5 | 6
 
@@ -43,7 +44,7 @@ export function missingRequiredPatterns(days: readonly DayTemplateKey[]): Moveme
 }
 
 /**
- * The split for a given number of training days.
+ * A plan's split for a given number of training days.
  *
  * The two-exposure invariant — every trained muscle gets at least two exposures a week — is a property
  * of the split's structure, so it is checked here on the full template. A later trim for
@@ -51,8 +52,10 @@ export function missingRequiredPatterns(days: readonly DayTemplateKey[]): Moveme
  * answer, and the volume ledger reports it as a shortfall caused by time rather than
  * silently choosing a worse split.
  */
-export function selectSplit(daysPerWeek: DaysPerWeek): SplitDefinition {
-  const candidate = SPLIT_BY_DAYS[daysPerWeek]
+export function selectSplit(daysPerWeek: DaysPerWeek, plan: Plan = 'BALANCED'): SplitDefinition {
+  const candidate = PLANS[plan].splits[daysPerWeek]
+  if (!candidate) throw new Error(`${PLANS[plan].name} has no ${daysPerWeek}-day week.`)
+
   const undertrained = undertrainedMuscles(candidate.days)
 
   if (undertrained.length > 0) {

@@ -1,10 +1,18 @@
 import { z } from 'zod'
-import { BUDGETED_MUSCLES, experienceSchema, PROGRAMMABLE_EQUIPMENT } from '@/lib/validation/domain'
+import {
+  BUDGETED_MUSCLES,
+  experienceSchema,
+  planSchema,
+  PROGRAMMABLE_EQUIPMENT,
+} from '@/lib/validation/domain'
+import { canChoosePlan, daysOffered, PLANS } from './plans'
 
 const unique = <T>(values: readonly T[]) => new Set(values).size === values.length
 
 /** Everything the user gets to decide, and nothing they should not have to. */
-export const constraintsSchema = z.object({
+const fieldsSchema = z.object({
+  /** Every block from before there was a choice is the balanced one. */
+  plan: planSchema.default('BALANCED'),
   daysPerWeek: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
   sessionMinutes: z.union([z.literal(45), z.literal(60), z.literal(90)]),
   availableEquipment: z
@@ -23,6 +31,22 @@ export const constraintsSchema = z.object({
   dropSets: z.boolean().default(false),
   excludedExerciseIds: z.array(z.string().min(1)).refine(unique, 'Duplicate exclusion.'),
 })
+
+export const constraintsSchema = fieldsSchema.superRefine(
+  ({ plan, daysPerWeek, experience }, context) => {
+    const { name } = PLANS[plan]
+    if (!daysOffered(plan).includes(daysPerWeek)) {
+      const days = daysOffered(plan).join(' or ')
+      context.addIssue({ code: 'custom', message: `${name} takes ${days} days a week.` })
+    }
+    if (!canChoosePlan(plan, experience)) {
+      context.addIssue({
+        code: 'custom',
+        message: `${name} is for after your first 6 months. Balanced suits you better now.`,
+      })
+    }
+  },
+)
 
 export type Constraints = z.infer<typeof constraintsSchema>
 

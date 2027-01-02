@@ -29,6 +29,7 @@ import { constraintsSchema } from './constraints'
 import { generateProgram, painNotes } from './generate'
 import { buildVolumeLedger } from './ledger'
 import { weeklyTargets } from './budget'
+import { focusMuscles } from './plans'
 import { estimateSessionMinutes } from './time'
 import { countRotated, swapAccessories } from './rotate'
 import { scheduleFor, trainingWeek } from './schedule'
@@ -65,6 +66,7 @@ export async function generateProgramAction(
   const user = await requireUser()
 
   const parsed = constraintsSchema.safeParse({
+    plan: formData.get('plan') ?? undefined,
     daysPerWeek: Number(formData.get('daysPerWeek')),
     sessionMinutes: Number(formData.get('sessionMinutes')),
     availableEquipment: formData.getAll('availableEquipment'),
@@ -169,7 +171,7 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
   }
 
   const targets = targetsAfterCuts(
-    weeklyTargets(budgets, program.constraints.priorityMuscles, program.constraints.experience),
+    weeklyTargets(budgets, focusMuscles(program.constraints), program.constraints.experience),
     program.report?.carried ?? {},
   )
   const ledger = buildVolumeLedger({
@@ -180,6 +182,7 @@ export async function swapAccessoriesAction(): Promise<ActionResult> {
     trimmed: [...(program.report?.trimmed ?? []), ...trimmed],
     catalogue,
     availableEquipment: new Set(program.constraints.availableEquipment),
+    plan: program.constraints.plan,
     daysPerWeek: program.constraints.daysPerWeek,
     sessionMinutes: program.constraints.sessionMinutes,
   })
