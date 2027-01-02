@@ -41,7 +41,7 @@ export const roller = (at: Point): Part =>
 const LINK = 10
 
 /** A straight run between two points, one or both of which move. */
-function link(from: Point, to: Point, thickness: number, colour: string): Part {
+export function link(from: Point, to: Point, thickness: number, colour: string): Part {
   const dx = to.x - from.x
   const dy = to.y - from.y
   return {
@@ -155,3 +155,11 @@ export const sled = (x: number, way: 1 | -1): Part =>
 
 /** What a band is fastened to, or stretched over: a short straight run that stays put. */
 export const post = (x: number, top: number): Part => frame(`M${x - 9} -1H${x + 9}M${x} -1V${top}`)
+
+/** A heavy bag on a chain from this point, hanging to the right of straight down when `turn` is below 0. */
+export const punchbag = (at: Point, turn: number): Part =>
+  piece(
+    `<path d="M0 0V38" stroke="${STEEL.mid}" stroke-width="1.6"/><rect x="-9" y="38" width="18" height="58" rx="5" fill="#5c5146" stroke="${STEEL.mid}" stroke-width=".9"/>`,
+    at,
+    turn,
+  )

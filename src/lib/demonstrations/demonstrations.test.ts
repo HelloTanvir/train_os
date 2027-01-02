@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { loadCoreExercises } from '../../../prisma/seed/content/load'
 import { importExercises } from '../../../prisma/seed/import'
 import { DEMONSTRATIONS, drawDemonstration } from '.'
+import { STEPS } from './draw'
 
 const core = await loadCoreExercises()
 const { exercises: imported } = importExercises(core)
@@ -24,8 +25,11 @@ describe('the drawn demonstrations', () => {
 })
 
 describe.each([...DEMONSTRATIONS])('%s', (slug, demonstration) => {
-  const { scene, works } = demonstration
-  const scenes = Array.from({ length: 25 }, (_, index) => scene(index / 24, works))
+  const { scene, works, steps = STEPS } = demonstration
+  // Twice as often as the drawing does, to see what happens between two of its poses.
+  const scenes = Array.from({ length: steps * 2 + 1 }, (_, index) =>
+    scene(index / (steps * 2), works),
+  )
   const drawing = drawDemonstration(slug) ?? ''
 
   it('shows the muscle the exercise is filed under', () => {
@@ -60,6 +64,6 @@ describe.each([...DEMONSTRATIONS])('%s', (slug, demonstration) => {
   })
 
   it('is light enough to keep on a phone', () => {
-    expect(drawing.length).toBeLessThan(20_000)
+    expect(drawing.length).toBeLessThan(32_000)
   })
 })

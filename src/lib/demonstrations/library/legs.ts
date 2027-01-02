@@ -83,7 +83,7 @@ export const squat = (
     thigh?: number
     works?: readonly Muscle[]
     over?: number
-    gear?: Gear[]
+    gear?: readonly Gear[]
   } & Extras = {},
 ) => {
   const held = CARRIED[carried]
