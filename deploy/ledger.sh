@@ -15,7 +15,8 @@
 #   deploy/ledger.sh demo compose ...
 #
 # Data, secrets and backups live in $LEDGER_HOME (default ~/ledger), outside the repository, so
-# cleaning or deleting the checkout cannot take the database with it.
+# cleaning or deleting the checkout cannot take the database with it. A path written in
+# $LEDGER_HOME/backup-dir sends the backups somewhere else.
 set -euo pipefail
 umask 077
 
@@ -38,6 +39,13 @@ export LEDGER_REPO
 
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+
+# A file rather than a variable, so the scheduled backup and one started by hand always agree. Not in
+# Supabase's .env either, which restore replaces.
+if [ -e "$LEDGER_HOME/backup-dir" ]; then
+  BACKUP_DIR="$(cat "$LEDGER_HOME/backup-dir")"
+  [[ "$BACKUP_DIR" == /?* ]] || die "$LEDGER_HOME/backup-dir must hold a full path, starting with /"
+fi
 
 compose() {
   if [ -n "$DEMO" ]; then

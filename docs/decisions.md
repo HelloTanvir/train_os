@@ -45,6 +45,13 @@ Pinned to typescript 5.9.3 and eslint 9.39.5; both tested, not assumed.
 dependency whose only input is our own `prisma.config.ts`, so there is no attacker-controlled
 path into it. Accepted; re-check when Prisma bumps the dependency.
 
+### 2027-01-02 — The backup folder is set in a file
+
+`~/ledger/backup-dir` holds the path when backups should go somewhere other than `~/ledger/backups`.
+An environment variable, like `LEDGER_HOME`, was rejected: the scheduled backup and a terminal each
+have their own, so forgetting one would quietly split the backups between two folders. Supabase's
+`.env` was rejected because `restore` replaces it with the one in the backup.
+
 ## Data model
 
 ### 2026-09-01 — Invariants live in the database, not only in server actions
