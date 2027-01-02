@@ -1124,3 +1124,17 @@ is invented (`src/lib/demo/lifter.ts`) and is not evidence about training.
 
 Accepted for now: nothing limits how many guests can be made, so the demo is for one machine until
 that exists. Guests cannot see the admin panel.
+
+### 2027-01-02 — A stall is judged against the effort the plan asked for
+
+The Progress page called a lift stalled when its estimated max was flat and the reps left had fallen by
+one or more. Every block asks for fewer reps left each week, so a lift that kept its weight and did as
+it was told was flagged. Effort now counts only as far as it goes past what that week asked for.
+
+The threshold stays at one rep and the window at four sessions. Both are product choices, not evidence.
+Raising the threshold instead was rejected: a block falls by more than two reps, so it would have to be
+high enough to miss real cases.
+
+The warning also said to swap the lift when the next block starts, but a rebuild keeps the main lifts.
+It now says so, and names the control that does replace one. Having Ledger offer the swap itself was
+left out for now.

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { analyseTrend, MINIMUM_POINTS } from './trends'
 
-const point = (topSetE1rm: number, averageRir: number, day: number) => ({
+const point = (topSetE1rm: number, averageRir: number, day: number, plannedRir = 2) => ({
   sessionId: `s${day}`,
   date: new Date(2026, 0, day),
   topSetE1rm,
   averageRir,
+  plannedRir,
 })
 
 describe('analyseTrend', () => {
@@ -34,13 +35,13 @@ describe('analyseTrend', () => {
   it('separates a drift from a plain stall', () => {
     // Same numbers, but bought at a steadily higher price.
     const drift = analyseTrend([
-      point(100, 3, 1),
+      point(100, 2, 1),
       point(100.5, 2, 2),
       point(100, 1, 3),
       point(100.2, 1, 4),
     ])
     expect(drift.verdict).toBe('RIR_DRIFT')
-    expect(drift.effortIncrease).toBeCloseTo(2)
+    expect(drift.effortIncrease).toBeCloseTo(1)
 
     // The same flat numbers at unchanged effort are a stall, not a drift — there is no
     // extra price being paid, so there is nothing new to report.
@@ -52,6 +53,34 @@ describe('analyseTrend', () => {
     ])
     expect(stall.verdict).toBe('STALLED')
     expect(stall.effortIncrease).toBe(0)
+  })
+
+  it('does not call a lift that follows the plan a drift', () => {
+    // 60 kg for 5, 6, 6 and 7, as the block goes from 3 reps left to 1: the same estimated max.
+    const followed = analyseTrend([
+      point(76, 3, 1, 3),
+      point(76, 2, 2, 2),
+      point(76, 2, 3, 2),
+      point(76, 1, 4, 1),
+    ])
+    expect(followed.verdict).toBe('STALLED')
+    expect(followed.effortIncrease).toBe(0)
+  })
+
+  it('calls it a drift when effort climbs faster than the plan asks', () => {
+    const trend = analyseTrend([point(76, 3, 1, 3), point(76, 1, 2, 2), point(76, 0, 3, 2)])
+    expect(trend.verdict).toBe('RIR_DRIFT')
+    expect(trend.effortIncrease).toBe(2)
+  })
+
+  it('does not call it a drift when sets that started too easy catch up with the plan', () => {
+    const trend = analyseTrend([point(76, 5, 1, 3), point(76, 3, 2, 2), point(76, 1, 3, 1)])
+    expect(trend.verdict).toBe('STALLED')
+  })
+
+  it('catches the same effort carried into an easy week', () => {
+    const trend = analyseTrend([point(76, 1, 1, 1), point(76, 1, 2, 0.5), point(76, 1, 3, 3.5)])
+    expect(trend.verdict).toBe('RIR_DRIFT')
   })
 
   it('calls a fall a fall rather than a stall', () => {
