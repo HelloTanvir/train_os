@@ -42,7 +42,6 @@ export async function countWorkouts(userId: string): Promise<number> {
 const WORKOUT_SELECT = {
   id: true,
   startedAt: true,
-  endedAt: true,
   weekIndex: true,
   programDayId: true,
   programDay: {
@@ -80,7 +79,6 @@ export interface PastWorkout {
   dayName: string
   weekIndex: number
   startedAt: Date
-  endedAt: Date | null
   /** In the order they were done. A lift done twice in the day is listed once. */
   lifts: {
     exerciseId: string
@@ -128,7 +126,6 @@ export async function getWorkout(userId: string, id: string): Promise<PastWorkou
     dayName: name,
     weekIndex: session.weekIndex,
     startedAt: session.startedAt,
-    endedAt: session.endedAt,
     lifts: [...lifts.values()],
     comesBack:
       program.status === 'ACTIVE' &&

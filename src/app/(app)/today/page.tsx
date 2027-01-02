@@ -5,17 +5,19 @@ import { AppHeader } from '@/components/app/app-header'
 import { TodayOffline } from '@/components/app/offline-copy'
 import { Card, CardLabel } from '@/components/ledger/card'
 import { SeriesFrame, SeriesMark } from '@/components/ledger/series'
+import { WorkoutResult } from '@/components/insights/workout-result'
 import { MissedBanner } from '@/components/session/missed-banner'
-import { StartSessionButton } from '@/components/session/start-session'
+import { DoneToday, StartSessionButton } from '@/components/session/start-session'
 import { humanise, joinNames } from '@/lib/format'
 import { requireUser } from '@/lib/auth/guards'
 import { getActiveProgram, getBlockBuiltAt } from '@/lib/db/programs'
 import {
   findInProgressSession,
-  getLastSessionDate,
+  getLastSession,
   getProgramProgress,
   getVolumeAdjustments,
 } from '@/lib/db/sessions'
+import { getWorkoutResult } from '@/lib/db/workout-result'
 import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
 import { groupSeries } from '@/lib/program/series'
 import { hasDropSetsIn } from '@/lib/program/drop-sets'
@@ -43,12 +45,23 @@ export default async function TodayPage() {
       />
     )
 
-  const [progress, lastSessionAt, openSession, blockBuiltAt] = await Promise.all([
+  const [progress, lastSession, openSession, blockBuiltAt] = await Promise.all([
     getProgramProgress(user.id, program.rootProgramId),
-    getLastSessionDate(user.id),
+    getLastSession(user.id),
     findInProgressSession(user.id),
     getBlockBuiltAt(program),
   ])
+
+  const lastSessionAt = lastSession?.startedAt
+  // The phone decides whether that was today, so anything it could call today is worked out.
+  const daysSince = lastSessionAt ? daysBetween(lastSessionAt, new Date()) : 0
+  const lastResult =
+    lastSession && daysSince === 0 && (await getWorkoutResult(user.id, lastSession.id))
+  const result = lastResult && (
+    <div className="mt-3 empty:hidden">
+      <WorkoutResult result={lastResult} unit={user.unitPreference} />
+    </div>
+  )
 
   const schedule = scheduleFor(program, progress)
   const next = nextScheduledSession(schedule)
@@ -58,6 +71,8 @@ export default async function TodayPage() {
       userId={user.id}
       rootProgramId={program.rootProgramId}
       account={<AccountSheet {...user} />}
+      lastSessionAt={lastSessionAt?.toISOString()}
+      result={result}
     />
   )
   if (!next) return finished
@@ -66,7 +81,6 @@ export default async function TodayPage() {
   if (!day) return finished
 
   const week = weekPrescription(next.weekIndex, program.constraints.experience)
-  const daysSince = lastSessionAt ? daysBetween(lastSessionAt, new Date()) : 0
   const gap = {
     consecutiveMissed: lastSessionAt
       ? missedSessionCount({
@@ -76,7 +90,7 @@ export default async function TodayPage() {
       : 0,
     daysSinceLastSession: daysSince,
     isWeekStarted: isWeekStarted(schedule, next.weekIndex),
-    isBlockNew: lastSessionAt !== null && blockBuiltAt > lastSessionAt,
+    isBlockNew: lastSessionAt !== undefined && blockBuiltAt > lastSessionAt,
   }
   // Days chosen with a new plan were not missed before it was built.
   const trainingSince = lastSessionAt && (gap.isBlockNew ? blockBuiltAt : lastSessionAt)
@@ -123,6 +137,7 @@ export default async function TodayPage() {
           trainingDays={user.trainingDays}
           openSessionId={openSession?.id}
           userId={user.id}
+          result={result}
         />
 
         <Card className="mt-3">
@@ -213,16 +228,23 @@ function BlockFinished({
   userId,
   rootProgramId,
   account,
+  lastSessionAt,
+  result,
 }: {
   userId: string
   rootProgramId: string
   account: React.ReactNode
+  lastSessionAt: string | undefined
+  result: React.ReactNode
 }) {
   return (
     <>
       <AppHeader eyebrow="Block complete" title="Nicely done" action={account} />
       <TodayOffline userId={userId} />
-      <Card className="mt-4">
+      <div className="mt-4">
+        <DoneToday lastSessionAt={lastSessionAt}>{result}</DoneToday>
+      </div>
+      <Card>
         <CardLabel>Six weeks in the bank</CardLabel>
         <p className="text-dim mt-1.5 mb-3.5 text-[12.5px] leading-[1.55]">
           Every workout in this block is done. The next one keeps your main lifts and brings in some

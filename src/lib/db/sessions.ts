@@ -252,7 +252,7 @@ async function getPrescribedSets(
   return new Map(entries)
 }
 
-const bestSetRowSchema = z.object({
+export const bestSetRowSchema = z.object({
   exerciseId: z.string(),
   weight: z.number(),
   reps: z.number().int(),
@@ -278,10 +278,13 @@ export interface BestSet {
  * same rule, in the same order, on the database side.
  *
  * Imported sets count, or the first weeks would call weights the user passed long ago records.
+ *
+ * With `before`, only workouts that started earlier count.
  */
 export async function getPersonalBests(
   userId: string,
   exerciseIds: readonly string[],
+  before: Date | null = null,
 ): Promise<Map<string, BestSet>> {
   if (exerciseIds.length === 0) return new Map()
 
@@ -297,6 +300,7 @@ export async function getPersonalBests(
         AND logged."exerciseId" = ANY($2::text[])
         AND logged."isWarmup" = false
         AND logged."isDropSet" = false
+        AND ($3::timestamp IS NULL OR s."startedAt" < $3)
       UNION ALL
       SELECT i."exerciseId", i."weight", i."reps", COALESCE(i."rir", 0)
       FROM "ImportedSet" i
@@ -305,11 +309,13 @@ export async function getPersonalBests(
         AND i."exerciseId" = ANY($2::text[])
         AND i."isWarmup" = false
         AND i."isDropSet" = false
+        AND ($3::timestamp IS NULL OR w."startedAt" < $3)
     ) l
     ORDER BY l."exerciseId", ${E1RM_SQL} DESC, (l."reps" + l."rir") DESC
   `,
     userId,
     [...exerciseIds],
+    before,
   )
 
   const parsed = z.array(bestSetRowSchema).parse(rows)
@@ -325,13 +331,14 @@ export async function findInProgressSession(userId: string): Promise<{ id: strin
   })
 }
 
-export async function getLastSessionDate(userId: string): Promise<Date | null> {
-  const row = await db().session.findFirst({
+export async function getLastSession(
+  userId: string,
+): Promise<{ id: string; startedAt: Date } | null> {
+  return db().session.findFirst({
     where: { userId, status: 'COMPLETED' },
     orderBy: { startedAt: 'desc' },
-    select: { startedAt: true },
+    select: { id: true, startedAt: true },
   })
-  return row?.startedAt ?? null
 }
 
 /** Every program in one block's lineage, scoped to its owner. */

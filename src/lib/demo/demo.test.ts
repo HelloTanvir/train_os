@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/lib/db/client'
 import { getActiveProgram } from '@/lib/db/programs'
-import { getLastSessionDate, getPreviousPerformance, getProgramProgress } from '@/lib/db/sessions'
+import { getLastSession, getPreviousPerformance, getProgramProgress } from '@/lib/db/sessions'
 import * as sessionsWrite from '@/lib/db/sessions-write'
 import { missedSessionCount, nextScheduledSession, scheduleFor } from '@/lib/program/schedule'
 import { createTestUser, deleteTestUsers } from '@test/fixtures/db'
@@ -47,7 +47,7 @@ describe.skipIf(!hasDatabase).sequential('the sample history', () => {
   })
 
   it('does not open on a missed workout', async () => {
-    const last = (await getLastSessionDate(userId))!
+    const last = (await getLastSession(userId))!.startedAt
     const daysSinceLastSession = Math.floor((now.getTime() - last.getTime()) / DAY_MS)
     expect(daysSinceLastSession).toBe(2)
     expect(missedSessionCount({ daysSinceLastSession, daysPerWeek: 4 })).toBe(0)

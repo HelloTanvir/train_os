@@ -28,6 +28,7 @@ export function StartSessionButton({
   trainingDays,
   openSessionId,
   userId,
+  result,
 }: {
   programDayId: string
   dayName: string
@@ -38,6 +39,8 @@ export function StartSessionButton({
   trainingDays: readonly number[]
   openSessionId?: string | undefined
   userId: string
+  /** What the last workout came to. */
+  result: React.ReactNode
 }) {
   const router = useRouter()
   const { start, pending, error } = useStart(userId)
@@ -71,15 +74,13 @@ export function StartSessionButton({
 
   return (
     <>
-      {trainedToday && (
-        <Card role="status">
-          <h2 className="text-ok text-[15px] font-bold">✓ Done for today</h2>
-          <p className="text-dim mt-1 text-[12.5px] leading-[1.5]">
-            Your workout is saved. {dayName} is next, and it can wait for{' '}
-            {nextDayName ?? 'another day'}.
-          </p>
-        </Card>
-      )}
+      <DoneToday lastSessionAt={lastSessionAt}>
+        <p className="text-dim mt-1 text-[12.5px] leading-[1.5]">
+          Your workout is saved. {dayName} is next, and it can wait for{' '}
+          {nextDayName ?? 'another day'}.
+        </p>
+        {result}
+      </DoneToday>
       {!trainedToday && nextTrainingDay?.isDayOff && (
         <Card role="status">
           <h2 className="text-[15px] font-bold">Rest day</h2>
@@ -99,5 +100,22 @@ export function StartSessionButton({
         {error}
       </p>
     </>
+  )
+}
+
+/** Shown for the rest of the day a workout was finished on. */
+export function DoneToday({
+  lastSessionAt,
+  children,
+}: {
+  lastSessionAt: string | undefined
+  children: React.ReactNode
+}) {
+  if (!useIsToday(lastSessionAt)) return null
+  return (
+    <Card role="status">
+      <h2 className="text-ok text-[15px] font-bold">✓ Done for today</h2>
+      {children}
+    </Card>
   )
 }
