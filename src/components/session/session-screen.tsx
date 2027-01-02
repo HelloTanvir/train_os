@@ -8,7 +8,7 @@ import { Card } from '@/components/ledger/card'
 import { SeriesFrame, SeriesMark } from '@/components/ledger/series'
 import { AddLiftSheet } from '@/components/session/add-lift-sheet'
 import { CancelWorkout } from '@/components/session/cancel-workout'
-import { DropSet } from '@/components/session/drop-set'
+import { DropAhead, DropSet } from '@/components/session/drop-set'
 import { ExerciseSheet } from '@/components/session/exercise-sheet'
 import { FinishSheet } from '@/components/session/finish-sheet'
 import { LiftHistory } from '@/components/session/lift-history'
@@ -25,6 +25,7 @@ import { isExtraSlot, type LiftOption } from '@/lib/session/extra-lifts'
 import { useExtraLifts } from '@/lib/session/use-extra-lifts'
 import type { SessionSlotView } from '@/lib/session/session-slots'
 import {
+  dropAhead,
   isFindingLoad,
   isOtherLift,
   slotToday,
@@ -348,6 +349,7 @@ export function SessionScreen({
           const dropId = dropSlotId(slot.slotId)
           const dropAt = drops.findIndex((set) => !set.done)
           const dropDue = isDropDue({ ...slot, sets, drops })
+          const nextDrop = slot.canDrop ? dropAhead(slot, sets, drops) : null
 
           return (
             <Card
@@ -362,14 +364,15 @@ export function SessionScreen({
                 <SeriesMark mark={mark} />
                 <h2 className="text-[19px] leading-tight font-extrabold">{slot.name}</h2>
               </div>
-              <p className="text-dim mt-1 text-[12.5px] leading-[1.45]">
+              {/* A drop has no rest to read or choose in, and its own instruction. */}
+              <p hidden={dropDue} className="text-dim mt-1 text-[12.5px] leading-[1.45]">
                 {Math.min(slot.targetSets, sets.length)} sets of {slot.repRangeLow}-
                 {slot.repRangeHigh} reps. Stop with {slot.targetRir}{' '}
                 {slot.targetRir === 1 ? 'rep' : 'reps'} left.
                 {slot.supersetGroup === null && ` Rest ${formatDuration(slot.restSeconds)}.`}
                 {slot.canDrop && index >= 0 && dropAt >= 0 && ' Then a drop set.'}
               </p>
-              {partners.length > 0 && !isSplit && (
+              {partners.length > 0 && !isSplit && !dropDue && (
                 <p className="text-ok mt-1 text-[11.5px] leading-[1.45]">
                   In turn with {joinNames(partners.map((lift) => lift.name))}.
                 </p>
@@ -384,7 +387,10 @@ export function SessionScreen({
               )}
 
               {/* One line that scrolls sideways when a fourth button or a small phone needs it. */}
-              <div className="mt-2 flex [scrollbar-width:none] gap-2 overflow-x-auto py-1 *:w-auto *:flex-none *:grow *:whitespace-nowrap">
+              <div
+                hidden={dropDue}
+                className="mt-2 flex [scrollbar-width:none] gap-2 overflow-x-auto py-1 *:w-auto *:flex-none *:grow *:whitespace-nowrap"
+              >
                 <ExerciseSheet guide={slot.guide} />
                 <LiftHistory lift={slot} unit={unit} />
                 {partners.length > 0 && (
@@ -419,13 +425,14 @@ export function SessionScreen({
                 )}
               </div>
 
-              <LiftNote
-                key={slot.exerciseId}
-                exerciseId={slot.exerciseId}
-                name={slot.name}
-                userId={userId}
-                saved={slot.note}
-              />
+              <div hidden={dropDue} key={slot.exerciseId}>
+                <LiftNote
+                  exerciseId={slot.exerciseId}
+                  name={slot.name}
+                  userId={userId}
+                  saved={slot.note}
+                />
+              </div>
 
               {slot.progression && !(index >= 0 && suggestedSet(slot, sets, index).fit) ? (
                 <p
@@ -440,6 +447,9 @@ export function SessionScreen({
               )}
 
               <LoadGuide slot={slot} sets={sets} exerciseName={slot.name} ramp={slot.warmup} />
+
+              {dropDue && <div className="h-3" />}
+              {nextDrop !== null && <DropAhead weight={nextDrop} unit={unit} />}
 
               <SetEntry
                 logRef={logRow}
@@ -492,15 +502,16 @@ export function SessionScreen({
                 }}
                 onUndo={(at) => {
                   setOpenedId(slot.slotId)
+                  setRest(null)
                   undoSet(dropId, at)
                 }}
                 onSkip={() => {
                   resize(new Map([[dropId, 0]]))
                   leave(progress, slot.slotId)
                 }}
-                onAddSecond={() => {
+                onSecond={(wanted) => {
                   setOpenedId(slot.slotId)
-                  resize(new Map([[dropId, MAX_DROPS]]))
+                  resize(new Map([[dropId, wanted ? MAX_DROPS : 1]]))
                 }}
               />
               {isExtraSlot(slot.slotId) && !sets.some((set) => set.done) && (

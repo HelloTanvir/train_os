@@ -1147,6 +1147,11 @@ set is.
 
 A lift that hurt last time gets none, and neither does a shortened workout.
 
+**There is no rest to read or fetch a weight in**, so the lighter weight is named during the last set, and
+at the drop the card shows only that weight and the reps. The reps buttons are outlined because a normal
+set asks for reps left, with filled ones, in the same place. A second drop is still chosen before the
+first is logged: asking afterwards would cost everybody a tap.
+
 ### 2027-01-01 — A guest demo is a second installation
 
 A demo needs a way in without an account. It runs as its own copy, with its own database, and
