@@ -1,4 +1,9 @@
-import { BUDGETED_MUSCLES, type BudgetedMuscle, type Experience } from '@/lib/validation/domain'
+import {
+  BUDGETED_MUSCLES,
+  type BudgetedMuscle,
+  type Experience,
+  type Plan,
+} from '@/lib/validation/domain'
 import { joinNames } from '@/lib/format'
 import type { SessionFeedbackScores } from './autoregulation'
 import type { WeeklyTarget } from './budget'
@@ -20,6 +25,7 @@ export type CarriedSets = Partial<Record<BudgetedMuscle, number>>
 /** What earlier blocks taught, and the settings it was learned under. */
 export interface Carried {
   sets: CarriedSets
+  plan: Plan
   priorityMuscles: readonly BudgetedMuscle[]
   experience: Experience
 }
@@ -110,11 +116,11 @@ function isAccessoryFor(
 }
 
 /**
- * What still applies under the new block's settings. Experience changes every muscle's standard,
- * and a priority changes that muscle's, so what was learned against the old one says nothing.
+ * What still applies under the new block's settings. Experience and the plan change every
+ * muscle's standard, and a priority changes that muscle's, so what was learned against the old one says nothing.
  */
 function stillValid(carried: Carried, constraints: Constraints): [BudgetedMuscle, number][] {
-  if (carried.experience !== constraints.experience) return []
+  if (carried.experience !== constraints.experience || carried.plan !== constraints.plan) return []
   return BUDGETED_MUSCLES.flatMap((muscle) => {
     const sets = carried.sets[muscle] ?? 0
     const wasPriority = carried.priorityMuscles.includes(muscle)

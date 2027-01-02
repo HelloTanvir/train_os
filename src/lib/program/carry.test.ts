@@ -140,7 +140,12 @@ describe('building a block on what was carried', () => {
     settings: Partial<Carried> = {},
   ) => {
     const constraints: Constraints = { ...DEFAULT_CONSTRAINTS, sessionMinutes: 90, ...overrides }
-    const carried = { sets: sets ?? {}, priorityMuscles: [], experience: 'INTERMEDIATE' as const }
+    const carried: Carried = {
+      sets: sets ?? {},
+      plan: 'BALANCED',
+      priorityMuscles: [],
+      experience: 'INTERMEDIATE',
+    }
     return generateProgram({
       constraints,
       catalogue,
@@ -154,6 +159,12 @@ describe('building a block on what was carried', () => {
       .filter((s) => s.exercise.primaryMuscle === muscle && (s.role === 'ANCHOR') === isAnchor)
       .reduce((sum, slot) => sum + slot.targetSets, 0)
   const note = (program: Built) => program.notes.find(({ kind }) => kind === 'CARRIED')?.text
+
+  it('starts over under another plan, whose standard sets are different', () => {
+    const arms = { plan: 'BIGGER_ARMS' } as const
+    expect(build({ CHEST: -2 }, arms)).toEqual(build({}, arms))
+    expect(build({ CHEST: -2 }, arms, arms).carried).toEqual({ CHEST: -2 })
+  })
 
   it('changes nothing, and says nothing, when nothing was carried', () => {
     expect(build({})).toEqual(build(null))

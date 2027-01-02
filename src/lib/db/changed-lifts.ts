@@ -1,5 +1,6 @@
 import 'server-only'
 import { weeklyTargets } from '@/lib/program/budget'
+import { focusMuscles } from '@/lib/program/plans'
 import { targetsAfterCuts } from '@/lib/program/carry'
 import type { CatalogueExercise } from '@/lib/program/catalogue'
 import type { ComposedDay } from '@/lib/program/compose'
@@ -41,13 +42,14 @@ export async function saveChangedLifts(
   const ledger = buildVolumeLedger({
     days,
     targets: targetsAfterCuts(
-      weeklyTargets(await getMuscleBudgets(), constraints.priorityMuscles, constraints.experience),
+      weeklyTargets(await getMuscleBudgets(), focusMuscles(constraints), constraints.experience),
       carried,
     ),
     uncovered,
     trimmed,
     catalogue,
     availableEquipment: new Set(constraints.availableEquipment),
+    plan: constraints.plan,
     daysPerWeek: constraints.daysPerWeek,
     sessionMinutes: constraints.sessionMinutes,
   })

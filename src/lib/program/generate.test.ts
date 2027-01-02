@@ -10,6 +10,7 @@ import { estimateSessionMinutes, estimateSessionSeconds } from './time'
 import { catalogueWithout, fullCatalogue } from '@test/fixtures/catalogue'
 
 const BASE: Constraints = {
+  plan: 'BALANCED',
   daysPerWeek: 4,
   sessionMinutes: 60,
   availableEquipment: ['BARBELL', 'DUMBBELL', 'MACHINE', 'CABLE', 'BODYWEIGHT'],

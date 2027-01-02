@@ -1,6 +1,7 @@
 import type { Constraints } from '@/lib/program/constraints'
 import { effectiveDay, effectiveSetCount } from '@/lib/program/effective'
 import { EXPERIENCE_LABEL } from '@/lib/program/experience'
+import { PLANS } from '@/lib/program/plans'
 import { isDeloadWeek, setsForWeek, type PerformedSet } from '@/lib/program/progression'
 import type { DayOccurrence } from '@/lib/program/schedule'
 import { compareSetStrength } from '@/lib/training/e1rm'
@@ -408,6 +409,9 @@ function settingChanges(before: Constraints, after: Constraints): string[] {
   const list = (values: readonly string[]) =>
     values.map((value) => value.toLowerCase().replaceAll('_', ' ')).join(', ')
 
+  if (before.plan !== after.plan) {
+    changes.push(`Plan: ${PLANS[before.plan].name} to ${PLANS[after.plan].name}.`)
+  }
   if (before.daysPerWeek !== after.daysPerWeek) {
     changes.push(`Days a week: ${before.daysPerWeek} to ${after.daysPerWeek}.`)
   }

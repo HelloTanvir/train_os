@@ -1,7 +1,9 @@
 'use client'
 
 import type * as React from 'react'
+import { canChoosePlan, daysOffered, PLANS } from '@/lib/program/plans'
 import { hasBackToBackDays, shortWeekday, WEEKDAYS } from '@/lib/program/training-days'
+import { planSchema, type Experience, type Plan } from '@/lib/validation/domain'
 
 const OPTION =
   'bg-raise border-line text-dim cursor-pointer rounded-lg border px-2 py-2.5 text-center font-mono text-[12.5px] peer-checked:border-signal peer-checked:text-signal peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-signal peer-disabled:opacity-30'
@@ -54,6 +56,56 @@ export function SegmentedField<T extends string | number>({
         ))}
       </div>
       {hint && <p className="text-dim mt-1.5 text-[11.5px] leading-[1.5]">{hint}</p>}
+    </fieldset>
+  )
+}
+
+/** The ready-made plans, one under the other. Each says what it is for and how many days it takes. */
+export function PlanField({
+  value,
+  experience,
+  onChange,
+}: {
+  value: Plan
+  experience: Experience
+  onChange: (plan: Plan) => void
+}) {
+  return (
+    <fieldset className="mt-3">
+      <legend className="sr-only">Plan</legend>
+      <div className="space-y-1.5">
+        {planSchema.options.map((plan) => {
+          const { name, summary } = PLANS[plan]
+          const days = daysOffered(plan)
+          const isOpen = canChoosePlan(plan, experience)
+          return (
+            <label key={plan} className="relative block">
+              <input
+                type="radio"
+                name="plan"
+                value={plan}
+                checked={value === plan}
+                disabled={!isOpen}
+                onChange={() => onChange(plan)}
+                className="peer sr-only"
+              />
+              <span className="bg-raise border-line peer-checked:border-signal peer-focus-visible:outline-signal peer-checked:[&_b]:text-signal block cursor-pointer rounded-lg border p-3 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-disabled:cursor-default">
+                <span className="flex items-baseline justify-between gap-2">
+                  <b className={`text-[13.5px] font-bold ${isOpen ? '' : 'text-dim'}`}>{name}</b>
+                  <span className="text-dim flex-none font-mono text-[11px]">
+                    {days.length > 1 ? `${days[0]} to ${days.at(-1)}` : days[0]} days
+                  </span>
+                </span>
+                <span className="text-dim mt-1 block text-[11.5px] leading-[1.5]">
+                  {isOpen
+                    ? summary
+                    : 'For after your first 6 months. Balanced suits you better now.'}
+                </span>
+              </span>
+            </label>
+          )
+        })}
+      </div>
     </fieldset>
   )
 }

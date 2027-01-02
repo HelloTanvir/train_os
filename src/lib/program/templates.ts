@@ -216,6 +216,109 @@ const DAY_TEMPLATES = {
       isolation('LATERAL_RAISE'),
     ],
   },
+  // Bigger arms: a curl in every workout and a triceps lift in three, on top of what pressing and
+  // pulling give them. Triceps lifts in all four cost the side delts their weekly minimum.
+  armsUpperA: {
+    key: 'armsUpperA',
+    name: 'Upper and arms A',
+    slots: [
+      anchor('HORIZONTAL_PRESS'),
+      anchor('HORIZONTAL_PULL'),
+      secondary('INCLINE_PRESS'),
+      isolation('CURL'),
+      isolation('TRICEPS_STRETCH'),
+      isolation('LATERAL_RAISE'),
+    ],
+  },
+  armsLowerA: {
+    key: 'armsLowerA',
+    name: 'Lower and arms A',
+    slots: [
+      anchor('SQUAT'),
+      secondary('KNEE_FLEXION'),
+      secondary('LUNGE'),
+      isolation('CURL'),
+      isolation('TRICEPS_PRESS'),
+      isolation('CALF'),
+      isolation('ABS'),
+      isolation('LATERAL_RAISE'),
+    ],
+  },
+  armsUpperB: {
+    key: 'armsUpperB',
+    name: 'Upper and arms B',
+    slots: [
+      anchor('VERTICAL_PRESS'),
+      anchor('VERTICAL_PULL'),
+      secondary('INCLINE_PRESS'),
+      isolation('LATERAL_RAISE'),
+      isolation('CURL_STRETCH'),
+      isolation('REAR_DELT'),
+    ],
+  },
+  armsLowerB: {
+    key: 'armsLowerB',
+    name: 'Lower and arms B',
+    slots: [
+      anchor('HINGE'),
+      secondary('SQUAT'),
+      isolation('TRICEPS_PRESS'),
+      isolation('CURL'),
+      isolation('CALF'),
+      isolation('ABS'),
+      isolation('LATERAL_RAISE'),
+    ],
+  },
+  // Legs and glutes: three days with a squat or a hinge, and the upper body on two.
+  glutesLowerA: {
+    key: 'glutesLowerA',
+    name: 'Legs and glutes A',
+    slots: [
+      anchor('SQUAT'),
+      secondary('KNEE_FLEXION'),
+      secondary('LUNGE'),
+      isolation('LATERAL_RAISE'),
+      isolation('CALF'),
+      isolation('ABS'),
+    ],
+  },
+  glutesUpper: {
+    key: 'glutesUpper',
+    name: 'Upper body',
+    slots: [
+      anchor('HORIZONTAL_PRESS'),
+      anchor('HORIZONTAL_PULL'),
+      secondary('VERTICAL_PRESS'),
+      secondary('VERTICAL_PULL'),
+      isolation('CURL'),
+      isolation('TRICEPS_STRETCH'),
+      isolation('LATERAL_RAISE'),
+    ],
+  },
+  glutesLowerB: {
+    key: 'glutesLowerB',
+    name: 'Legs and glutes B',
+    slots: [
+      anchor('HINGE'),
+      secondary('SQUAT'),
+      secondary('LUNGE'),
+      isolation('CALF'),
+      isolation('ABS'),
+      isolation('LATERAL_RAISE'),
+    ],
+  },
+  glutesFull: {
+    key: 'glutesFull',
+    name: 'Full body',
+    slots: [
+      anchor('INCLINE_PRESS'),
+      secondary('SQUAT'),
+      secondary('VERTICAL_PULL'),
+      secondary('HINGE'),
+      isolation('REAR_DELT'),
+      isolation('LATERAL_RAISE'),
+    ],
+  },
 } as const satisfies Record<string, DayTemplate>
 
 export type DayTemplateKey = keyof typeof DAY_TEMPLATES

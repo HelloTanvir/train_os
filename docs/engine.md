@@ -4,7 +4,14 @@
 the days, the days decide the slots, the cap moves volume between days, the clock removes what
 still does not fit, and only then can the ledger say what the user actually ended up with.
 
-**Split.** Two and three days are full body, four is upper/lower, five adds a third upper exposure, six
+**Plan.** The user picks a named plan. A plan is a layout of the week, never a list of exercises, so the
+lifts still follow the equipment, the time, sore joints and lifts to avoid. Balanced comes in two to six
+days. Bigger arms and Legs and glutes are four-day weeks with a focus: their muscles get a priority's
+target, the rest a lower one, and no other priority can be named. Somebody in their first six months
+gets Balanced. At an hour in a full gym every muscle in every plan reaches its weekly minimum; in less
+time, without supersets or with less equipment some do not, and the plan says which. See `src/lib/program/plans.ts`.
+
+**Split.** In the Balanced plan, two and three days are full body, four is upper/lower, five adds a third upper exposure, six
 is push/pull/legs twice. Every split must give every trained muscle at least two exposures a
 week or it is not a candidate; that is checked against the untrimmed templates, because it is a
 property of the split rather than of the final plan.

@@ -67,7 +67,7 @@ export function blockTransitionOptions(input: {
       kind: 'EMERGENCY_REBUILD',
       title: 'Build a new plan',
       consequence:
-        'For an injury, different equipment or different days. Main lifts you can still do stay.',
+        'For another plan, an injury, different equipment or different days. Main lifts you can still do stay.',
       isRecommended: recommended === 'EMERGENCY_REBUILD',
     },
   ]

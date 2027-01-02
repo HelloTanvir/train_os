@@ -24,6 +24,7 @@ import { canChooseDropSets, placeDropSets } from './drop-sets'
 import { EXPERIENCE_RULES } from './experience'
 import { addSetsWhereTimeAllows, tradeSetsForPriorities, weeklyTotals } from './fill'
 import { buildVolumeLedger, SHORTFALL_TOLERANCE_SETS, type VolumeLedger } from './ledger'
+import { focusMuscles, PLANS } from './plans'
 import { selectSplit } from './split'
 import { canChooseTrisets, isTriset } from './supersets'
 import { estimateSessionMinutes } from './time'
@@ -92,8 +93,8 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
   const { constraints, catalogue } = inputs
   const budgets = inputs.budgets ?? DEFAULT_MUSCLE_BUDGETS
 
-  const split = selectSplit(constraints.daysPerWeek)
-  const standard = weeklyTargets(budgets, constraints.priorityMuscles, constraints.experience)
+  const split = selectSplit(constraints.daysPerWeek, constraints.plan)
+  const standard = weeklyTargets(budgets, focusMuscles(constraints), constraints.experience)
 
   const { days, uncovered } = composeWeek(
     split.days,
@@ -147,6 +148,7 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
     trimmed,
     catalogue,
     availableEquipment: new Set(constraints.availableEquipment),
+    plan: constraints.plan,
     daysPerWeek: constraints.daysPerWeek,
     sessionMinutes: constraints.sessionMinutes,
   })
@@ -163,7 +165,8 @@ export function generateProgram(inputs: GenerateInputs): GeneratedProgram {
     notes: [
       ...experienceNotes(constraints, sum(afterTrade.sets) - sum(beforeTrade.sets)),
       ...priorityNotes(
-        constraints.priorityMuscles,
+        // A plan's own focus is in its layout, which the split's reasoning already explains.
+        PLANS[constraints.plan].focus.length > 0 ? [] : constraints.priorityMuscles,
         targets,
         beforeTrade.totals,
         afterTrade.totals,

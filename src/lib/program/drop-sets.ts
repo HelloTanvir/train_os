@@ -2,6 +2,7 @@ import { nearestLoad, stepLoad, type LoadSource } from '@/lib/training/load'
 import type { Equipment, Experience, SlotRole } from '@/lib/validation/domain'
 import type { ComposedDay, ComposedSlot } from './compose'
 import type { Constraints } from './constraints'
+import { focusMuscles } from './plans'
 import { DROP_SET_SECONDS, estimateSessionSeconds } from './time'
 
 /** More than this in one workout is a lot of training to failure. A product choice. */
@@ -43,15 +44,17 @@ export function placeDropSets(
   {
     dropSets,
     experience,
+    plan,
     priorityMuscles,
     sessionMinutes,
-  }: Pick<Constraints, 'dropSets' | 'experience' | 'priorityMuscles' | 'sessionMinutes'>,
+  }: Pick<Constraints, 'dropSets' | 'experience' | 'plan' | 'priorityMuscles' | 'sessionMinutes'>,
 ): void {
   for (const slot of days.flatMap((day) => day.slots)) slot.hasDropSet = false
   if (!dropSets || !canChooseDropSets(experience)) return
 
+  const focus = focusMuscles({ plan, priorityMuscles })
   const isPriority = (slot: ComposedSlot) =>
-    priorityMuscles.some((muscle) => muscle === slot.exercise.primaryMuscle)
+    focus.some((muscle) => muscle === slot.exercise.primaryMuscle)
 
   for (const day of days) {
     const spare = sessionMinutes * 60 - estimateSessionSeconds(day.slots)

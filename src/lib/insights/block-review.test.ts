@@ -342,6 +342,7 @@ describe('compareBlocks', () => {
         ...before,
         constraints: {
           ...DEFAULT_CONSTRAINTS,
+          plan: 'LEGS_GLUTES',
           daysPerWeek: 3,
           experience: 'ADVANCED',
           sessionMinutes: 45,
@@ -354,6 +355,7 @@ describe('compareBlocks', () => {
       [],
     )
     expect(settings).toEqual([
+      'Plan: Balanced to Legs and glutes.',
       'Days a week: 4 to 3.',
       expect.stringMatching(/^Training experience: “6 months to 2 years” is now “/),
       'Minutes a session: 60 to 45.',

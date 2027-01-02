@@ -4,11 +4,13 @@ import {
   type BudgetedMuscle,
   type Equipment,
   type MovementPattern,
+  type Plan,
 } from '@/lib/validation/domain'
 import type { WeeklyTarget } from './budget'
 import type { CatalogueExercise } from './catalogue'
 import type { ComposedDay, TrimmedSlot, UncoveredPattern } from './compose'
 import { PATTERN_MUSCLES } from './patterns'
+import { daysOffered, PLANS } from './plans'
 
 /** A muscle this far under target counts as short. Fractional counting lands on halves. */
 export const SHORTFALL_TOLERANCE_SETS = 1
@@ -87,6 +89,7 @@ interface LedgerInputs {
   /** Every programmable exercise, not just the ones this user's equipment allows. */
   catalogue: readonly CatalogueExercise[]
   availableEquipment: ReadonlySet<Equipment>
+  plan: Plan
   daysPerWeek: number
   sessionMinutes: number
 }
@@ -172,6 +175,16 @@ function explainShortfall(
     }
   }
 
+  const canAddADay = daysOffered(inputs.plan).some((days) => days === inputs.daysPerWeek + 1)
+  const { name, focus } = PLANS[inputs.plan]
+  // A plan with its own focus gives the other muscles less on purpose, and takes no other priority.
+  const giveItMore =
+    focus.length > 0
+      ? 'The Balanced plan gives it more.'
+      : canAddADay
+        ? 'Or make it a priority muscle and accept the trade elsewhere.'
+        : 'Make it a priority muscle and accept the trade elsewhere.'
+
   const cutSlots = inputs.trimmed.filter((slot) => trains(slot.pattern))
 
   if (cutSlots.length > 0) {
@@ -183,7 +196,9 @@ function explainShortfall(
       explanation: `${names.join(' and ')} did not fit inside ${inputs.sessionMinutes} minutes.`,
       options: [
         `Give yourself ${inputs.sessionMinutes === 45 ? 60 : 90} minutes and they come back.`,
-        `Or train ${inputs.daysPerWeek + 1} days a week and the same work spreads further.`,
+        ...(canAddADay
+          ? [`Or train ${inputs.daysPerWeek + 1} days a week and the same work spreads further.`]
+          : []),
       ],
     }
   }
@@ -192,17 +207,14 @@ function explainShortfall(
     muscle,
     missingSets,
     reason: 'DAYS',
-    explanation: `At ${inputs.daysPerWeek} days there is no slot left to give it.`,
-    options:
-      inputs.daysPerWeek < 6
-        ? [
-            `Train ${inputs.daysPerWeek + 1} days a week.`,
-            'Or make it a priority muscle and accept the trade elsewhere.',
-            'Or accept maintenance for this block — it will not go backwards.',
-          ]
-        : [
-            'Make it a priority muscle and accept the trade elsewhere.',
-            'Or accept maintenance for this block — it will not go backwards.',
-          ],
+    explanation:
+      focus.length > 0
+        ? `${name} leaves it fewer sets to make room for its own focus.`
+        : `At ${inputs.daysPerWeek} days there is no slot left to give it.`,
+    options: [
+      ...(canAddADay ? [`Train ${inputs.daysPerWeek + 1} days a week.`] : []),
+      giveItMore,
+      'Or accept maintenance for this block — it will not go backwards.',
+    ],
   }
 }

@@ -16,6 +16,7 @@ const DAYS = ([2, 3, 4, 5, 6] as const).flatMap((daysPerWeek) =>
   ([45, 60, 90] as const).flatMap((sessionMinutes) =>
     generateProgram({
       constraints: {
+        plan: 'BALANCED',
         daysPerWeek,
         sessionMinutes,
         availableEquipment: [...PROGRAMMABLE_EQUIPMENT],
