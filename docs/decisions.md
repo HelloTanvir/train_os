@@ -322,6 +322,20 @@ the page asks for `#still`, which stops the same file at the hard end of the rep
 Accepted for now: the figures are simplified and were drawn from the written steps, not checked by a
 coach. Imported photos and uploads are not saved for offline use; with no signal they are left out.
 
+### 2027-01-02 — Imported exercises get drawings too, and keep their photos
+
+Any exercise can be added to a plan, so the drawings now reach past the hand-written 51. Every
+imported exercise the generator may choose has one, and a test fails if one is missing. They are
+described as numbers in `src/lib/demonstrations/library`, through the builders in `pose.ts`, because
+most imports are a known movement with another grip, bench or cable.
+
+Each was compared with the exercise's two photos. The drawing comes first, because it moves and shows
+with no signal. The photos stay after it: they show grip and hand position, which a flat figure
+cannot. Replacing the photos was rejected for that reason. Turning the photo pairs into two-frame
+loops was rejected too, since it skips the path between the ends, which is what an animation is for.
+
+An exercise a flat figure would teach wrongly keeps its photos and no drawing.
+
 ## Program engine
 
 ### 2026-09-01 — The engine's tests run against the real library

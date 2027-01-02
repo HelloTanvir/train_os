@@ -6,11 +6,20 @@ import { PRESSES } from './lifts/presses'
 import { PULLS } from './lifts/pulls'
 import { RAISES } from './lifts/raises'
 import { SQUATS } from './lifts/squats'
+import { LIBRARY } from './library'
 import { DRAWINGS_PATH } from './path'
 
 /** The exercises Ledger draws itself, by slug. */
 export const DEMONSTRATIONS: ReadonlyMap<string, Demonstration> = new Map<string, Demonstration>(
-  Object.entries({ ...SQUATS, ...HINGES, ...PRESSES, ...PULLS, ...ARMS_AND_ABS, ...RAISES }),
+  Object.entries({
+    ...SQUATS,
+    ...HINGES,
+    ...PRESSES,
+    ...PULLS,
+    ...ARMS_AND_ABS,
+    ...RAISES,
+    ...LIBRARY,
+  }),
 )
 
 export function drawDemonstration(slug: string): string | null {

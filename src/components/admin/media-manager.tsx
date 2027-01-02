@@ -31,9 +31,9 @@ export function MediaManager({
   const [removing, startRemoving] = useTransition()
 
   // The first upload takes the place of Ledger's own drawing, which only stands in for one.
-  const nextSlot = media.every((item) => isDrawing(item.url))
-    ? 0
-    : Math.max(...media.map((item) => item.order)) + 1
+  const [cover] = media
+  const nextSlot =
+    !cover || isDrawing(cover.url) ? 0 : Math.max(...media.map((item) => item.order)) + 1
 
   return (
     <Card>

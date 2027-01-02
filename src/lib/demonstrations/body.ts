@@ -124,9 +124,21 @@ const BONES = {
   },
 } as const
 
-export type Bone = keyof typeof BONES
+/** Limbs seen from the front or the back keep their outline, but show their muscles differently. */
+const WIDE_LIMBS = { wideThigh: 'thigh', wideShin: 'shin', wideUpperArm: 'upperArm' } as const
+
+export type Bone = keyof typeof BONES | keyof typeof WIDE_LIMBS
+
+const outlineOf = (name: Bone) =>
+  BONES[
+    name in WIDE_LIMBS ? WIDE_LIMBS[name as keyof typeof WIDE_LIMBS] : (name as keyof typeof BONES)
+  ]
 
 const GLUTES = 'M-2.6 -5.6C2 -6.6 5 -5.2 8 -4.4C7 -1 2 1.6 -3.4 .4C-5 -1.6 -4.4 -4.4 -2.6 -5.6Z'
+
+const LOWER_BACK = 'M.6 -5.7C5 -5.3 9 -4.2 13 -4.4C14 -2.4 9 -.8 4 -1.2C1.4 -1.6 .2 -3.6 .6 -5.7Z'
+const SIDE_DELT = 'M-2 -4C-5 -2 -5 2 -2 4C2 4.2 6 2.4 8.4 0C6 -3 2 -4.4 -2 -4Z'
+const REAR_DELT = 'M-1 4.2C-4.4 3.4 -4.6 .4 -3.4 -.6C1 -1 6 .6 9 3.7C5 4.4 2 4.6 -1 4.2Z'
 
 /** Each muscle, on the bone it is drawn on. */
 const MUSCLES: Partial<Record<Bone, Partial<Record<Muscle, string>>>> = {
@@ -134,28 +146,63 @@ const MUSCLES: Partial<Record<Bone, Partial<Record<Muscle, string>>>> = {
     GLUTES: 'M-3 5C-5.6 3 -5.4 -1.6 -3 -4.2C0 -2.6 3 .6 4.4 5.6C2 6 -1 6 -3 5Z',
     QUADS: 'M1 -5.3C8 -6 17 -5 23 -3.4C20 -.6 8 .2 2 -1.4Z',
     HAMSTRINGS: 'M2 1.6C9 .6 17 1 22.6 2.8C18 4.6 9 6 2 5Z',
+    ADDUCTORS: 'M0 -1.8C7 -2.8 15 -2 21 -.6C15 2 7 2.8 0 2Z',
+    ABDUCTORS: 'M-4.4 -2C-1 -5 6 -4.4 11 -1.8C7 1.4 0 2.4 -4.6 1.4Z',
   },
+  wideThigh: {
+    QUADS: 'M2 -3.6C9 -4.6 17 -3.6 23 -2C23 1.4 9 3.6 2 2.4Z',
+    HAMSTRINGS: 'M3 -3.2C9 -4 17 -3 23 -2C23 1.8 9 3.6 3 3Z',
+    ADDUCTORS: 'M0 5C8 6 16 4.6 21 3.4C15 .8 7 -.4 .6 1Z',
+    ABDUCTORS: 'M-3 -4.6C2 -6 9 -5.6 15 -4.8C10 -1.8 2 -.6 -4 -1.4Z',
+  },
+  wideShin: { CALVES: 'M1.6 -2.4C6 -3.4 11 -2.4 15.4 -.6C11 3.6 5 4.8 1.6 2.6Z' },
+  forearm: { FOREARMS: 'M1 -2.6C5 -3.1 9 -2.6 13 -1.7V1.7C9 2.6 5 3.1 1 2.6Z' },
   shin: { CALVES: 'M1.6 1.6C6 1 11 1.6 15.4 3.4C11 5.4 5 5.8 1.6 3.8Z' },
   upperArm: {
-    SIDE_DELT: 'M-2 -4C-5 -2 -5 2 -2 4C2 4.2 6 2.4 8.4 0C6 -3 2 -4.4 -2 -4Z',
+    SIDE_DELT,
     FRONT_DELT: 'M-1 -4.2C-4.4 -3.4 -4.6 -.4 -3.4 .6C1 1 6 -.6 9 -3.8C5 -4.4 2 -4.6 -1 -4.2Z',
-    REAR_DELT: 'M-1 4.2C-4.4 3.4 -4.6 .4 -3.4 -.6C1 -1 6 .6 9 3.7C5 4.4 2 4.6 -1 4.2Z',
+    REAR_DELT,
     BICEPS: 'M4.6 -4C9 -4.6 14 -3.8 17.4 -2.7C15.6 -.4 8 .2 5 -1.2Z',
     TRICEPS: 'M3.4 4.1C8 4.4 13 3.8 17.4 2.7C15.4 .4 7 -.2 3.8 1.2Z',
   },
+  wideUpperArm: {
+    SIDE_DELT,
+    FRONT_DELT: SIDE_DELT,
+    REAR_DELT,
+    BICEPS: 'M5 -2.6C9 -3.8 14 -2.8 17.4 -1.6V1.6C14 2.8 9 3.8 5 2.6C4 1 4 -1 5 -2.6Z',
+    TRICEPS: 'M4 -2.8C9 -4 14 -2.8 17.4 -1.6V1.6C14 2.8 9 4 4 2.8C3 1 3 -1 4 -2.8Z',
+  },
   torso: {
     GLUTES,
+    ABS: 'M3 5.2C8 5.5 12 5 15 5.4C16 3.6 14 1.6 10 1.4C6 1.2 3 2.6 3 5.2Z',
+    LOWER_BACK,
+    TRAPS: 'M19 -5.9C24 -6.8 29 -5.6 31.6 -2.6C31 -.4 27 -1.6 23 -2.6C20.4 -3.2 19 -4.4 19 -5.9Z',
     CHEST: 'M13.5 5.3C19 7.4 26.6 7.2 29.6 4.2C28 .6 20 0 14.5 2.4Z',
     BACK: 'M7 -4.3C13 -5.2 20 -6.6 26 -6C25.6 -1.8 17 .8 8 -.6Z',
   },
-  pelvis: { GLUTES, ABS: 'M2 5C6 5.3 10 4.9 14.6 5C15.4 3 13 1.6 9 1.4C5 1.4 2.4 2.8 2 5Z' },
-  ribs: { ABS: 'M-.4 5C2 5.8 4 6.4 6 6.6C7 4.6 5 2 2 1.5C-.6 1.4 -1.6 3.2 -.4 5Z' },
+  pelvis: {
+    GLUTES,
+    LOWER_BACK,
+    ABS: 'M2 5C6 5.3 10 4.9 14.6 5C15.4 3 13 1.6 9 1.4C5 1.4 2.4 2.8 2 5Z',
+  },
+  ribs: {
+    ABS: 'M-.4 5C2 5.8 4 6.4 6 6.6C7 4.6 5 2 2 1.5C-.6 1.4 -1.6 3.2 -.4 5Z',
+    CHEST: 'M0 5.2C5 7.4 12.6 7.2 15.6 4.2C14 .6 6 0 .5 2.4Z',
+    BACK: 'M0 -4.7C4 -5.4 8 -6.4 12 -6C11.6 -1.8 5 .6 0 -.6Z',
+    TRAPS: 'M5 -5.9C10 -6.8 15 -5.6 17.6 -2.6C17 -.4 13 -1.6 9 -2.6C6.4 -3.2 5 -4.4 5 -5.9Z',
+  },
   wideTorso: {
     CHEST:
       'M18.6 -.6V-7C21 -8.4 24 -9.8 26.4 -9.6C28.4 -6.4 27.4 -2.6 26.2 -.6ZM18.6 .6V7C21 8.4 24 9.8 26.4 9.6C28.4 6.4 27.4 2.6 26.2 .6Z',
     BACK: 'M9 -.7C12 -5.4 16 -6.8 23.4 -8.8C23.6 -5 21 -1.6 19 -.7ZM9 .7C12 5.4 16 6.8 23.4 8.8C23.6 5 21 1.6 19 .7Z',
     REAR_DELT:
       'M23 -8.8C25.4 -10.6 28.4 -11 29.4 -8.4C28.6 -6.6 25.6 -6.4 23 -8.8ZM23 8.8C25.4 10.6 28.4 11 29.4 8.4C28.6 6.6 25.6 6.4 23 8.8Z',
+    ABS: 'M1.6 -4.4C7 -4.2 12 -3.6 17 -3.8V3.8C12 3.6 7 4.2 1.6 4.4C.6 2 .6 -2 1.6 -4.4Z',
+    LOWER_BACK: 'M1 -4.6C5 -4.4 9 -3 13 -1.4V1.4C9 3 5 4.4 1 4.6C0 2 0 -2 1 -4.6Z',
+    TRAPS:
+      'M15 0C20 -2.6 24 -5 27.4 -9.4C30 -8.4 31.4 -4 31.6 0C31.4 4 30 8.4 27.4 9.4C24 5 20 2.6 15 0Z',
+    GLUTES:
+      'M-2.4 -.5V-6C1 -7 4 -6.6 5.6 -5.4C6 -3 4 -.8 1 -.5ZM-2.4 .5V6C1 7 4 6.6 5.6 5.4C6 3 4 .8 1 .5Z',
   },
 }
 
@@ -172,7 +219,7 @@ export interface Look {
 }
 
 export function bone(name: Bone, from: Point, to: Point, look: Look = {}): Part {
-  const { length, path } = BONES[name]
+  const { length, path } = outlineOf(name)
   const working = (look.far ? [] : (look.works ?? [])).flatMap((muscle) => {
     const drawn = MUSCLES[name]?.[muscle]
     return drawn ? [`<path d="${drawn}" fill="${WORKING}"/>`] : []
@@ -192,8 +239,22 @@ export function piece(svg: string, at: Point, turn = 0): Part {
   return { svg, at, turn, stretch: 1 }
 }
 
+/** The neck is part of the head's outline. */
+const NECK = {
+  side: 'M-4.5 3.5C-3 4.6 -1 5 .9 5L.4 8H-4.2Z',
+  wide: 'M-2.6 5.4C-1 5.8 1 5.8 2.6 5.4V9H-2.6Z',
+}
+const neckShape = (view: keyof typeof NECK, works: readonly Muscle[]) =>
+  works.includes('NECK') ? `<path d="${NECK[view]}" fill="${WORKING}"/>` : ''
+
 const outline = (path: string, far = false) =>
   `<path d="${path}" fill="${far ? SKIN.far : SKIN.near}" ${OUTLINE}/>`
+
+/** A part of the body with a shape of its own, and what to paint yellow on it. */
+export const skin = (path: string, at: Point, working?: string, turn = 0): Part =>
+  piece(outline(path) + (working ? `<path d="${working}" fill="${WORKING}"/>` : ''), at, turn)
+
+export const wideFoot = (at: Point): Part => piece(outline(WIDE_FOOT), at)
 
 interface Leg {
   knee: Point
@@ -245,7 +306,7 @@ export function sideView(pose: SidePose, works: readonly Muscle[]) {
     near: [
       piece(outline(FOOT), pose.ankle, pose.foot),
       bone('shin', pose.knee, pose.ankle, { works }),
-      piece(outline(HEAD), head, pose.gaze),
+      piece(outline(HEAD) + neckShape('side', works), head, pose.gaze),
       ...(waist
         ? [bone('pelvis', hip, waist, { works }), bone('ribs', waist, shoulder, { works })]
         : [bone('torso', hip, shoulder, { works })]),
@@ -253,7 +314,7 @@ export function sideView(pose: SidePose, works: readonly Muscle[]) {
     ],
     arm: [
       bone('upperArm', shoulder, pose.elbow, { works }),
-      bone('forearm', pose.elbow, pose.hand),
+      bone('forearm', pose.elbow, pose.hand, { works }),
     ],
   }
 }
@@ -262,8 +323,10 @@ export function sideView(pose: SidePose, works: readonly Muscle[]) {
 export interface HalfPose extends Leg, Arm {
   hip: Point
   shoulder: Point
-  /** Not the side being trained. */
+  /** Not the arm being trained. */
   resting?: boolean
+  /** Not the leg being trained. */
+  restingLeg?: boolean
 }
 
 export const mirror = (at: Point): Point => point(-at.x, at.y)
@@ -271,6 +334,10 @@ export const mirror = (at: Point): Point => point(-at.x, at.y)
 export interface WidePose {
   hip: Point
   neck: Point
+  /** Left out, it sits straight above the neck. */
+  head?: Point
+  /** How far the head tips to the side. */
+  tilt?: number
   right: HalfPose
   /** Left out, it mirrors the right. */
   left?: HalfPose
@@ -281,7 +348,10 @@ const WIDE_HEAD =
   'M-2.6 3H2.6V9H-2.6ZM-4.9 -2C-4.9 -9 4.9 -9 4.9 -2C4.9 2.6 2.6 5.6 0 5.6S-4.9 2.6 -4.9 -2Z'
 
 /** The lifter from the front or the back. */
-export function wideView({ hip, neck, right, left }: WidePose, works: readonly Muscle[]) {
+export function wideView(
+  { hip, neck, head, tilt, right, left }: WidePose,
+  works: readonly Muscle[],
+) {
   const other = left ?? {
     hip: mirror(right.hip),
     knee: mirror(right.knee),
@@ -292,20 +362,20 @@ export function wideView({ hip, neck, right, left }: WidePose, works: readonly M
   }
   const leg = (side: HalfPose, mirrored: boolean) => [
     piece(outline(WIDE_FOOT), side.ankle),
-    bone('shin', side.knee, side.ankle, { mirrored }),
-    bone('thigh', side.hip, side.knee, { mirrored }),
+    bone('wideShin', side.knee, side.ankle, { works: side.restingLeg ? [] : works, mirrored }),
+    bone('wideThigh', side.hip, side.knee, { works: side.restingLeg ? [] : works, mirrored }),
   ]
   const arm = (side: HalfPose, mirrored: boolean) => [
-    bone('upperArm', side.shoulder, side.elbow, {
+    bone('wideUpperArm', side.shoulder, side.elbow, {
       works: side.resting ? [] : works,
       mirrored,
     }),
-    bone('forearm', side.elbow, side.hand, { mirrored }),
+    bone('forearm', side.elbow, side.hand, { works: side.resting ? [] : works, mirrored }),
   ]
   return {
     legs: [...leg(other, true), ...leg(right, false)],
     trunk: [
-      piece(outline(WIDE_HEAD), shift(neck, 0, -10.5)),
+      piece(outline(WIDE_HEAD) + neckShape('wide', works), head ?? shift(neck, 0, -10.5), tilt),
       bone('wideTorso', hip, neck, { works }),
     ],
     arms: [...arm(other, true), ...arm(right, false)],

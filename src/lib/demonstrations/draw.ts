@@ -17,6 +17,8 @@ export interface Demonstration {
   /** Drawn in yellow. */
   works: readonly Muscle[]
   tempo: Tempo
+  /** A movement that goes round, such as pedalling, never turns back: the seconds for one turn. */
+  cycle?: number
   /** How much is in the picture: its width, and the x its middle is on. */
   view?: { width: number; centre?: number }
   /** Every part, back to front, at a point in the rep: 0 where it starts, 1 where it turns. */
@@ -48,11 +50,12 @@ function unwound(turns: readonly number[]): number[] {
  * It is shown with an <img>, where an SVG is not told that the viewer asked for less motion, so
  * the page asks for `#still` instead: the same file, stopped at the hard end of the rep.
  */
-export function draw({ scene, works, tempo, view }: Demonstration): string {
-  const length = PAUSE + tempo.out + PAUSE + tempo.back
+export function draw({ scene, works, tempo, cycle, view }: Demonstration): string {
+  const length = cycle ?? PAUSE + tempo.out + PAUSE + tempo.back
   const percent = (seconds: number) => `${round((seconds / length) * 100)}%`
   /** When the rep passes this point, going out and coming back, slowing down at both ends. */
   const moments = (progress: number) => {
+    if (cycle) return `${round(progress * 100)}%`
     const eased = Math.acos(1 - 2 * progress) / Math.PI
     const out = percent(PAUSE + eased * tempo.out)
     const back = percent(PAUSE + tempo.out + PAUSE + (1 - eased) * tempo.back)

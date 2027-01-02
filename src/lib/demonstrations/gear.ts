@@ -77,3 +77,74 @@ export const block = (left: number, right: number, height: number): Part =>
   fixed(
     `<rect x="${left}" y="${-height}" width="${right - left}" height="${height}" rx="1" fill="${STEEL.dark}"/>`,
   )
+
+/** A barbell seen along its length, from the front or the back. */
+export const longBar = (at: Point, half = 44, turn = 0, radius = 11): Part =>
+  piece(
+    `<path d="M${-half - 5} 0H${half + 5}" stroke="${STEEL.bright}" stroke-width="1.8"/>${[
+      -half,
+      half,
+    ]
+      .map(
+        (x) =>
+          `<rect x="${x - 2}" y="${-radius}" width="4" height="${radius * 2}" rx="1.4" fill="${STEEL.mid}" stroke="#1d1916" stroke-width=".6"/>`,
+      )
+      .join('')}`,
+    at,
+    turn,
+  )
+
+/** A short bar or handle seen along its length. */
+export const grip = (at: Point, half = 5, turn = 0): Part =>
+  piece(
+    `<path d="M${-half} 0H${half}" stroke="${STEEL.bright}" stroke-width="2.2" stroke-linecap="round"/>`,
+    at,
+    turn,
+  )
+
+/** A weight plate held flat to the viewer. */
+export const plate = (at: Point, radius = 9): Part =>
+  piece(
+    `<circle r="${radius}" fill="${STEEL.mid}" stroke="#1d1916" stroke-width=".7"/><circle r="${radius * 0.66}" fill="none" stroke="${STEEL.dark}" stroke-width=".9"/><circle r="1.6" fill="#1d1916"/>`,
+    at,
+  )
+
+/** A plate seen on its edge. */
+export const plateEdge = (at: Point, turn = 0, radius = 9): Part =>
+  piece(
+    `<rect x="${-radius}" y="-1.6" width="${radius * 2}" height="3.2" rx="1.2" fill="${STEEL.mid}" stroke="#1d1916" stroke-width=".6"/>`,
+    at,
+    turn,
+  )
+
+/** Held by its handle, which is at the hand. Turned 0 it hangs straight down. */
+export const kettlebell = (at: Point, turn = 0): Part =>
+  piece(
+    `<path d="M-3.4 5.5C-5 -1.6 5 -1.6 3.4 5.5" fill="none" stroke="${STEEL.mid}" stroke-width="1.8"/><circle cy="9.4" r="5.8" fill="${STEEL.mid}" stroke="#1d1916" stroke-width=".7"/>`,
+    at,
+    turn,
+  )
+
+/** An exercise ball, a medicine ball or a stone. */
+export const ball = (at: Point, radius: number): Part =>
+  piece(
+    `<circle r="${radius}" fill="#5c5146" stroke="${STEEL.mid}" stroke-width=".9"/><path d="M${-radius * 0.55} ${-radius * 0.5}A${radius * 0.75} ${radius * 0.75} 0 0 1 ${radius * 0.1} ${-radius * 0.74}" fill="none" stroke="${STEEL.mid}" stroke-width="1"/>`,
+    at,
+  )
+
+/** An elastic band: wider than a cable and a different colour. */
+export const band = (from: Point, to: Point) => link(from, to, 1.5, '#a5583f')
+export const chain = (from: Point, to: Point) => link(from, to, 1.9, STEEL.mid)
+export const rope = (from: Point, to: Point, thickness = 1.5) =>
+  link(from, to, thickness, '#8f7d62')
+
+/** A moving straight bar with rounded weight, such as a log or a pad on a lever. */
+export const beam = (from: Point, to: Point, thickness = 4.6) => link(from, to, thickness, PADDING)
+
+/** A solid shape that stays where it is, or moves as a whole. */
+export const solid = (path: string, at = ORIGIN, turn = 0): Part =>
+  piece(
+    `<path d="${path}" fill="${STEEL.dark}" stroke="${STEEL.mid}" stroke-width=".8"/>`,
+    at,
+    turn,
+  )

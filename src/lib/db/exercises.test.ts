@@ -83,10 +83,13 @@ describe.skipIf(!hasDatabase)('findExerciseDetail', () => {
     expect(exercise?.guide?.content.cues).toEqual([])
   })
 
-  it('carries the media it has', async () => {
+  it('shows the drawing of an imported lift before its photos', async () => {
     const exercise = await findExerciseDetail('barbell-full-squat')
-    expect(exercise?.media.length).toBeGreaterThan(0)
-    expect(exercise?.media[0]?.url).toMatch(/^https:\/\//)
+    expect(exercise?.media).toMatchObject([
+      { kind: 'LOOP', url: demonstrationUrl('barbell-full-squat') },
+      { kind: 'IMAGE', url: expect.stringMatching(/^https:\/\//) as string },
+      { kind: 'IMAGE', url: expect.stringMatching(/^https:\/\//) as string },
+    ])
   })
 
   it('shows Ledger’s own drawing of a hand-written lift', async () => {

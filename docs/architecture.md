@@ -14,7 +14,7 @@ src/
     training/     e1RM, load increments, volume maths
     insights/     trend detection
     history/      reading and writing Hevy's file, matching its lifts to ours
-    demonstrations/  the moving drawings of the hand-written exercises
+    demonstrations/  the moving drawings of the exercises
     demo/         guest accounts and their sample training
     db/           Prisma client and queries
     auth/         Supabase clients, session helpers, role guards
