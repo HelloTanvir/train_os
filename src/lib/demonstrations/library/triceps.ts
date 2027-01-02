@@ -30,7 +30,7 @@ const WORKS = ['TRICEPS'] as const
 const RESTING = { upper: 181, fore: 177 } as const
 
 /** Only the elbows move: the upper arm stays at one angle. */
-const extension = (
+export const extension = (
   legs: SideLift['legs'],
   lean: number,
   upper: Track,
@@ -46,7 +46,7 @@ const pushdown = (gear: Gear[] = [], extra: Extras = {}) =>
   })
 
 /** Lying on a bench, lowering toward or past the forehead. */
-const lying = (bench: 'flat' | 'incline' | 'decline', gear: Gear[], extra: Extras = {}) => {
+export const lying = (bench: 'flat' | 'incline' | 'decline', gear: Gear[], extra: Extras = {}) => {
   const [legs, lean, support] = {
     flat: [ON_BENCH, FLAT, flatBench] as const,
     incline: [ON_INCLINE, INCLINE, inclineBench] as const,
@@ -72,13 +72,13 @@ const acrossTheChest: Demonstration = endOn({
   gear: [benchEnd, oneDumbbell],
 })
 
-const overhead = (legs: SideLift['legs'], gear: Gear[], extra: Extras = {}) =>
+export const overhead = (legs: SideLift['legs'], gear: Gear[], extra: Extras = {}) =>
   extension(legs, -2, 6, [-142, 4], gear, { view: { width: 220 }, ...extra })
 
 /** A dumbbell hung from both palms, so it always points at the floor. */
 const hung = inHand((hand, { p }) => dumbbell(shift(hand, 0, 4 - 5 * p), 90))
 
-const upright = inHand((hand) => dumbbell(shift(hand, 0, -3), 90))
+export const upright = inHand((hand) => dumbbell(shift(hand, 0, -3), 90))
 const kicked = inHand((hand) => dumbbell(hand))
 
 /** Bent over, the upper arm along the trunk, straightening the elbow behind. */

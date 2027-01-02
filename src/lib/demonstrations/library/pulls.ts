@@ -81,7 +81,7 @@ const anchored =
   }
 
 /** Seated or kneeling pull from a high pulley to the chest. */
-const pulldown = (gear: Gear[] = [], extra: Extras = {}) =>
+export const pulldown = (gear: Gear[] = [], extra: Extras = {}) =>
   side({
     works: BACK,
     legs: SEATED,
@@ -104,7 +104,7 @@ const kneePad: Gear = () => ({
 })
 
 /** From behind, where the width of the grip and the back both show. */
-const widePulldown = (
+export const widePulldown = (
   from: readonly [number, number],
   to: readonly [number, number],
   bars: number,
@@ -160,7 +160,7 @@ export const pullUp = (
   })
 }
 
-const row = (from: readonly [number, number], gear: Gear[], extra: Extras = {}) =>
+export const row = (from: readonly [number, number], gear: Gear[], extra: Extras = {}) =>
   side({
     works: BACK,
     legs: { hip: [-16, -23], ankle: [29, -13] },

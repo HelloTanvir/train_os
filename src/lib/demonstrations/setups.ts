@@ -156,7 +156,7 @@ export function leanOver(hip: Point, x: number, along: number = LENGTH.torso, fr
 }
 
 /** The bar on the upper back, and the hands on it. */
-const backBar = ({ shoulder, lean }: Frame) => step(shoulder, lean - 78, 5.4)
+export const backBar = ({ shoulder, lean }: Frame) => step(shoulder, lean - 78, 5.4)
 export const barOnBack: Gear = (body) => ({ front: [barbell(backBar(body))] })
 export const handsOnBackBar = {
   hand: [30, -3.8],
