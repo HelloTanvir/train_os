@@ -2,15 +2,13 @@ import 'server-only'
 import { z } from 'zod'
 import { beatenLifts, type BeatenLift } from '@/lib/insights/workout-result'
 import { DELOAD_WEEKS } from '@/lib/program/progression'
+import { LONGEST_WORKOUT_MINUTES } from '@/lib/session/late'
 import { volumeLoad } from '@/lib/training/volume'
 import { db } from './client'
 import { E1RM_SQL } from './e1rm-sql'
 import { bestSetRowSchema, getPersonalBests, type BestSet } from './sessions'
 
 const MINUTE_MS = 60_000
-
-/** Past this the workout was left open, and its length says nothing. */
-const LONGEST_WORKOUT_MINUTES = 300
 
 export interface WorkoutResult {
   /** Null when it was not finished around the time it was done. */

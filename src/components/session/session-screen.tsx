@@ -36,6 +36,7 @@ import {
   type SlotInput,
 } from '@/lib/session/use-session-log'
 import { nextSlot, restAfter } from '@/lib/session/next-set'
+import { isLoggedLate, LONGEST_WORKOUT_MINUTES } from '@/lib/session/late'
 import { prepareRestSound } from '@/lib/session/rest-alert'
 import { useMinutesIn } from '@/lib/session/use-minutes-in'
 import type { SyncState } from '@/lib/session/use-set-sync'
@@ -170,6 +171,7 @@ export function SessionScreen({
 
   const { rest, startRest, setRest } = useRest(sessionId)
   const minutesIn = useMinutesIn(sessionId, startedAt)
+  const isLate = isLoggedLate(minutesIn)
   const [refusals, setRefusals] = useState<Record<string, string>>({})
   // Bumped after every set, whether or not a rest follows it, to bring the next one into view.
   const [restId, setRestId] = useState(0)
@@ -247,8 +249,9 @@ export function SessionScreen({
       return
     }
 
-    prepareRestSound()
     setRestId((current) => current + 1)
+    if (isLate) return
+    prepareRestSound()
     startRest(restAfter(after, done, next, SUPERSET_TRANSITION_SECONDS))
   }
 
@@ -310,7 +313,9 @@ export function SessionScreen({
               <p>
                 {stats.completed} of {stats.totalSets} sets done
               </p>
-              {minutesIn !== null && <p>· {minutesIn} min in</p>}
+              {minutesIn !== null && minutesIn <= LONGEST_WORKOUT_MINUTES && (
+                <p>· {minutesIn} min in</p>
+              )}
             </div>
             <h1 className="mt-0.5 text-2xl font-extrabold tracking-[-0.02em]">{dayName}</h1>
           </div>
@@ -328,6 +333,11 @@ export function SessionScreen({
           <p className="text-warn mb-3 text-[11.5px] leading-[1.5]" role="status">
             Another workout is open on a different device. This one stays on this phone until you
             finish it. Both are kept.
+          </p>
+        )}
+        {isLate && (
+          <p className="text-dim mb-3 text-[12.5px] leading-[1.5]" role="status">
+            You are logging this later, so the rest timer is off. Enter what you did.
           </p>
         )}
         <ShortDaySheet lifts={wholeWorkout} onPick={(setsBySlot) => shorten(setsBySlot)} />
@@ -627,6 +637,7 @@ export function SessionScreen({
         weekIndex={weekIndex}
         totalWeeks={totalWeeks}
         experience={experience}
+        isLate={isLate}
       />
     </>
   )

@@ -134,6 +134,7 @@ export default async function TodayPage() {
           dayName={day.name}
           weekIndex={next.weekIndex}
           lastSessionAt={lastSessionAt?.toISOString()}
+          planBuiltAt={blockBuiltAt.toISOString()}
           trainingDays={user.trainingDays}
           openSessionId={openSession?.id}
           userId={user.id}

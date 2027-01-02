@@ -1069,6 +1069,19 @@ five hours nothing is shown: the workout was left open, and the number would say
 
 Today also names the equipment the workout needs, once per kind and without body weight.
 
+### 2027-01-02 — A forgotten workout can be logged for the day it was done
+
+A workout done without the phone could only be logged as if it were today, which put the wrong date on
+it and counted the real day as missed. Today now has "Did this on another day? Log it". It opens the
+same workout with an earlier start, so progression, records and the schedule need no second path.
+
+**Only the next workout in the plan, and only days after the last one.** Every weight is worked out from
+the workouts in order, and the sets' own times are when they were entered. Letting one in behind a later
+one would change what that one was based on. Up to a week back, not before the plan was built.
+
+**It is saved at noon with no length,** because asking for times nobody remembers gives made-up numbers.
+Opening it is not catching up: it records a workout that happened and adds none. The rest timer is off.
+
 ### 2027-01-02 — A finished workout says what it came to
 
 Saving a workout led straight back to Today with nothing to show for it. "Done for today" now has the

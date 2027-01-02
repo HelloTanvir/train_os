@@ -90,6 +90,7 @@ export function FinishSheet({
   weekIndex,
   totalWeeks,
   experience,
+  isLate,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -108,6 +109,8 @@ export function FinishSheet({
   weekIndex: number
   totalWeeks: number
   experience: Experience
+  /** Written down long after it was done, so now is not when it ended. */
+  isLate: boolean
 }) {
   const router = useRouter()
   const [answers, setAnswers] = useState<Answers>({})
@@ -178,8 +181,10 @@ export function FinishSheet({
 
     startTransition(async () => {
       setError(null)
+      // An end before the start is saved as the start, which says the length is not known.
+      const endedAt = isLate ? new Date(0) : new Date()
       // Kept first, so a phone that dies while sending still has it.
-      const finish = { feedback, endedAt: new Date() }
+      const finish = { feedback, endedAt }
       const kept =
         (await keepWaiting({ sessionId, userId, finish })) && !hasUnstoredEntries(sessionId)
       const outcome = await Promise.race([sendFinish(sessionId, finish), outOfPatience()])
@@ -190,7 +195,8 @@ export function FinishSheet({
       }
       if (outcome.status === 'sent') {
         onOpenChange(false)
-        router.push('/today')
+        // Today says nothing about a workout from another day, so that one opens itself.
+        router.push(isLate ? `/insights/workouts/${sessionId}` : '/today')
         router.refresh()
         return
       }
