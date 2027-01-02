@@ -13,6 +13,7 @@ import { extraSlotId } from './extra-lifts'
 import { clearSession, readQueue } from './queue'
 import {
   slotToday,
+  dropAhead,
   suggestedSet,
   useSessionLog,
   type LoggedSet,
@@ -236,6 +237,27 @@ describe('the next set of a lift with a history', () => {
     return suggestedSet({ ...slot, ...overrides }, sets, sets.length)
   }
 
+  it('names the drop during the last set, and follows the weight on screen', () => {
+    const row = (done: boolean, weight = ''): LoggedSet => ({
+      clientId: crypto.randomUUID(),
+      exerciseId: 'press',
+      setNumber: 1,
+      weight,
+      reps: done ? '8' : '',
+      rir: done ? '2' : '',
+      done,
+      isPersonalRecord: false,
+    })
+    const last = [row(true, '40'), row(false)]
+
+    expect(dropAhead(slot, [row(false), row(false)], [row(false)])).toBeNull()
+    expect(dropAhead(slot, last, [row(false)])).toBe(32.5)
+    expect(dropAhead(slot, [row(true, '40'), row(false, '20')], [row(false)])).toBe(15)
+    expect(dropAhead(slot, last, [row(false, '25')])).toBe(25)
+    expect(dropAhead(slot, last, [])).toBeNull()
+    expect(dropAhead(slot, [row(true, '40')], [row(false)])).toBeNull()
+  })
+
   it('keeps to the plan while the sets reach the range', () => {
     expect(after([])).toEqual({ weight: 42.5, reps: 5, fit: null })
     expect(after([[42.5, 5, 0]])).toEqual({ weight: 42.5, reps: 5, fit: null })
@@ -378,6 +400,16 @@ describe.skipIf(!hasDatabase).sequential('logging a set', () => {
     await reload()
     expect(screen.drops()).toEqual([75, null])
     expect(await serverWeights()).toEqual([100, 75])
+  })
+
+  it('goes back to one drop when the second is not wanted after all', async () => {
+    await screen.tick(0, 100)
+    await screen.resizeDrops(2)
+    await screen.resizeDrops(1)
+    await screen.drop(0, 7)
+    await saved(screen)
+    await reload()
+    expect(screen.drops()).toEqual([75])
   })
 
   it('remembers that a drop was skipped', async () => {
