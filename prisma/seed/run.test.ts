@@ -161,6 +161,42 @@ describe.skipIf(!hasDatabase).sequential('the seed', () => {
     )
   }, 180_000)
 
+  it('puts its drawing of an imported lift before the photos', async () => {
+    const { media } = await scriptDb.exercise.findUniqueOrThrow({
+      where: { slug: 'butterfly' },
+      select: { media: { orderBy: { order: 'asc' } } },
+    })
+    expect(media.map((item) => item.kind)).toEqual(['LOOP', 'IMAGE', 'IMAGE'])
+    expect(media[0]?.storagePath).toMatch(/^\/demonstrations\/butterfly\.svg\?v=/)
+  })
+
+  it('moves the photos along when a drawing arrives or goes', async () => {
+    const { id, media } = await scriptDb.exercise.findUniqueOrThrow({
+      where: { slug: 'butterfly' },
+      select: { id: true, media: { orderBy: { order: 'asc' } } },
+    })
+    const seeded = media.map(({ kind, order, storagePath }) => ({
+      exerciseId: id,
+      kind,
+      order,
+      storagePath,
+    }))
+    const photos = seeded.slice(1).map((photo, order) => ({ ...photo, order }))
+    const extra = { ...photos[0]!, order: 3, storagePath: 'https://photos.test/gone.jpg' }
+
+    for (const before of [photos, [...photos, { ...seeded[0]!, order: 2 }, extra]]) {
+      await scriptDb.exerciseMedia.deleteMany({ where: { exerciseId: id } })
+      await scriptDb.exerciseMedia.createMany({ data: before })
+      await runSeed()
+
+      const after = await scriptDb.exerciseMedia.findMany({
+        where: { exerciseId: id },
+        orderBy: { order: 'asc' },
+      })
+      expect(after.map((item) => item.storagePath)).toEqual(seeded.map((item) => item.storagePath))
+    }
+  }, 180_000)
+
   it('refuses a joint load outside 1 to 3', async () => {
     for (const kneeLoad of [0, 4]) {
       await expect(

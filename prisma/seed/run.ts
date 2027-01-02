@@ -128,7 +128,9 @@ export async function seedCore(
     }
 
     const drawing = demonstrationUrl(exercise.slug)
-    if (drawing && mayWriteRelation(previous, 'media')) await seedMedia(row.id, [drawing], 'LOOP')
+    if (drawing && mayWriteRelation(previous, 'media')) {
+      await seedMedia(row.id, [{ url: drawing, kind: 'LOOP' }])
+    }
 
     written += 1
   }
@@ -186,7 +188,12 @@ export async function seedImported(
     }
 
     if (mayWriteRelation(previous, 'media')) {
-      await seedMedia(row.id, exercise.imageUrls, 'IMAGE')
+      // Ledger's drawing goes first, because it moves and shows with no signal. The photos follow.
+      const drawing = demonstrationUrl(exercise.slug)
+      await seedMedia(row.id, [
+        ...(drawing ? [{ url: drawing, kind: 'LOOP' as const }] : []),
+        ...exercise.imageUrls.map((url) => ({ url, kind: 'IMAGE' as const })),
+      ])
     }
 
     written += 1
@@ -195,16 +202,30 @@ export async function seedImported(
   return written
 }
 
+/**
+ * Replaces an exercise's pictures as a set. An address may appear only once in the table, so moving
+ * a photo along one row at a time can collide with the row it has not reached yet.
+ */
 async function seedMedia(
   exerciseId: string,
-  urls: readonly string[],
-  kind: MediaKind,
+  media: readonly { url: string; kind: MediaKind }[],
 ): Promise<void> {
-  for (const [order, url] of urls.entries()) {
-    await scriptDb.exerciseMedia.upsert({
-      where: { exerciseId_order: { exerciseId, order } },
-      create: { exerciseId, order, storagePath: url, kind, angle: null },
-      update: { storagePath: url, kind },
+  const current = await scriptDb.exerciseMedia.findMany({
+    where: { exerciseId },
+    orderBy: { order: 'asc' },
+  })
+  const unchanged =
+    current.length === media.length &&
+    media.every(({ url, kind }, order) => {
+      const row = current[order]
+      return row?.order === order && row.storagePath === url && row.kind === kind
     })
-  }
+  if (unchanged) return
+
+  await scriptDb.$transaction([
+    scriptDb.exerciseMedia.deleteMany({ where: { exerciseId } }),
+    scriptDb.exerciseMedia.createMany({
+      data: media.map(({ url, kind }, order) => ({ exerciseId, order, storagePath: url, kind })),
+    }),
+  ])
 }

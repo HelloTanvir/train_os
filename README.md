@@ -144,4 +144,5 @@ npm run test:e2e
 ## Credits
 
 860 exercises come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), which is in
-the public domain. The other 51, with their guides and drawings, were made for Ledger.
+the public domain. The other 51, with their guides, were made for Ledger, and so were the moving
+drawings.
