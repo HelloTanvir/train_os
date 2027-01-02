@@ -142,7 +142,7 @@ export function DropSet({
               <Button
                 variant="quiet"
                 size="chip"
-                className="min-h-11 text-[12.5px]"
+                className="min-h-11 gap-1 px-1 text-[12.5px] whitespace-nowrap"
                 aria-pressed={wantsSecond}
                 onClick={() => onSecond(!wantsSecond)}
               >
