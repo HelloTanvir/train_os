@@ -17,9 +17,10 @@ import type { Unit } from '@/lib/validation/domain'
 export const REPS_LEFT = [0, 1, 2, 3, 4, 5] as const
 
 /**
- * Logging one lift: the sets done so far, and the one to do now.
+ * Logging one lift, set by set.
  *
- * Only the next set can be typed into, because this is used standing up with one hand and a wet
+ * Every set is listed, with last time beside it, so what is done and what is left reads at a glance.
+ * Only the next one can be typed into, because this is used standing up with one hand and a wet
  * thumb, and twenty rows of small fields left the right one to be found every time. The numbers to
  * attempt are already on screen, so the common case, doing what it says, is one tap: how many reps
  * were left. That tap is what logs the set, so an effort nobody gave is never stored.
@@ -50,70 +51,93 @@ export function SetEntry({
   onComplete: (index: number, repsLeft: number) => void
   onUndo: (index: number) => void
 }) {
-  const index = sets.findIndex((set) => !set.done)
-  const current = sets[index]
+  const next = sets.findIndex((set) => !set.done)
+  const hasLast = slot.previous.length > 0
+  const columns = hasLast
+    ? 'grid-cols-[1.5rem_1fr_1.25fr_3.25rem]'
+    : 'grid-cols-[1.5rem_1fr_3.25rem]'
+  const unitName = unit.toLowerCase()
 
   return (
     <div>
-      <DoneSets {...{ slot, sets, liftNames, unit, onUndo }} />
-      {current && (
-        <NextSet
-          {...{ slot, sets, index, exerciseName, unit, refusal, logRef }}
-          set={current}
-          onChange={(patch) => onChange(index, patch)}
-          onComplete={(repsLeft) => onComplete(index, repsLeft)}
-        />
-      )}
-    </div>
-  )
-}
-
-function DoneSets({
-  slot,
-  sets,
-  liftNames,
-  unit,
-  onUndo,
-}: {
-  slot: SlotInput
-  sets: readonly LoggedSet[]
-  liftNames: ReadonlyMap<string, string>
-  unit: Unit
-  onUndo: (index: number) => void
-}) {
-  if (!sets.some((set) => set.done)) return null
-
-  return (
-    <div className="mb-3">
-      <ul className="flex flex-wrap gap-1.5">
+      <div aria-hidden className={`text-dim grid gap-x-2.5 pb-1.5 text-[11px] ${columns}`}>
+        <span>Set</span>
+        {hasLast && <span>Last time</span>}
+        <span>Today, {unitName} × reps</span>
+        <span className="text-right">Reps left</span>
+      </div>
+      <ol>
         {sets.map((set, index) => {
-          if (!set.done) return null
+          if (index === next) {
+            return (
+              <li key={set.clientId} className="border-signal border-y py-3">
+                <NextSet
+                  {...{ slot, sets, set, index, exerciseName, unit, refusal, logRef }}
+                  onChange={(patch) => onChange(index, patch)}
+                  onComplete={(repsLeft) => onComplete(index, repsLeft)}
+                />
+              </li>
+            )
+          }
+
           // A set done before the slot was swapped keeps the name of the lift it was.
           const otherLift = isOtherLift(slot, set) && liftNames.get(set.exerciseId ?? '')
+          const last = otherLift ? undefined : previousSet(slot, sets, index)
+          const suggested = suggestedSet(slot, sets, index)
+          const weight = set.weight || (suggested.weight ?? '–')
+          const reps = set.reps || (suggested.reps ?? `${slot.repRangeLow}-${slot.repRangeHigh}`)
+          const row = `border-line grid w-full items-center gap-x-2.5 border-t text-left font-mono text-[14px] tabular-nums ${columns}`
+          const numbers = (
+            <>
+              <span className="text-dim">{index + 1}</span>
+              {hasLast && (
+                <span className="text-dim">{last ? `${last.weight} × ${last.reps}` : '–'}</span>
+              )}
+            </>
+          )
+
+          if (!set.done) {
+            return (
+              <li key={set.clientId} className={`text-dim min-h-10 ${row}`}>
+                {numbers}
+                <span>
+                  {weight} × {reps}
+                </span>
+              </li>
+            )
+          }
           return (
             <li key={set.clientId}>
               <TickFeedback done>
                 <button
                   type="button"
-                  aria-label={`Change set ${index + 1}, ${set.weight} ${unit.toLowerCase()} × ${set.reps}${otherLift ? `, ${otherLift}` : ''}`}
+                  aria-label={`Change set ${index + 1}, ${weight} ${unitName} × ${reps}, ${set.rir} left${otherLift ? `, ${otherLift}` : ''}`}
                   onClick={() => onUndo(index)}
-                  className="border-line bg-raise min-h-11 rounded-lg border px-3 text-left font-mono text-[13px] tabular-nums"
+                  className={`min-h-11 ${row}`}
                 >
-                  <span className="text-signal mr-1.5">✓</span>
-                  {set.weight} × {set.reps}
-                  {set.isPersonalRecord && (
-                    <span className="text-signal ml-1.5 text-[10px] font-extrabold">PR</span>
-                  )}
-                  {otherLift && (
-                    <span className="text-dim block pb-1 font-sans text-[10.5px]">{otherLift}</span>
-                  )}
+                  {numbers}
+                  <span className="font-bold">
+                    <span className="text-signal mr-1.5">✓</span>
+                    {weight} × {reps}
+                    {set.isPersonalRecord && (
+                      <span className="text-signal ml-1.5 text-[10px] font-extrabold">PR</span>
+                    )}
+                    {otherLift && (
+                      <span className="text-dim block pb-1 font-sans text-[10.5px] font-normal">
+                        {otherLift}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-right">{set.rir}</span>
                 </button>
               </TickFeedback>
             </li>
           )
         })}
-      </ul>
-      <p className="text-faint mt-1.5 text-[11px]">Tap a set to change it.</p>
+      </ol>
+      {sets.some((set) => set.done) && (
+        <p className="text-faint mt-1.5 text-[11px]">Tap a done set to change it.</p>
+      )}
     </div>
   )
 }
@@ -161,6 +185,19 @@ function NextSet({
 
   return (
     <div>
+      <p className="mb-2.5 flex items-baseline justify-between gap-3">
+        <span className="text-[14.5px] font-bold">
+          Set {index + 1} of {sets.length}
+        </span>
+        {last && (
+          <span className="text-dim text-[12.5px]">
+            Last time{' '}
+            <span className="font-mono tabular-nums">
+              {last.weight} × {last.reps}
+            </span>
+          </span>
+        )}
+      </p>
       <div className="grid grid-cols-2 gap-3">
         <Stepper
           caption={slot.equipment === 'BODYWEIGHT' ? `Added ${unitName}` : `Weight, ${unitName}`}
@@ -182,15 +219,6 @@ function NextSet({
         />
       </div>
 
-      {last && (
-        <p className="text-dim mt-2 text-[11.5px]">
-          Last time{' '}
-          <span className="font-mono tabular-nums">
-            {last.weight} × {last.reps}
-          </span>
-        </p>
-      )}
-
       {refusal ? (
         <p className="text-warn mt-3 text-[12px] leading-[1.4]" role="status">
           {refusal}
@@ -200,7 +228,6 @@ function NextSet({
       <LogSet
         ref={logRef}
         setNumber={index + 1}
-        setCount={sets.length}
         answered={set.rir === '' ? undefined : Number(set.rir)}
         onLog={onComplete}
       />
@@ -212,13 +239,11 @@ function NextSet({
 function LogSet({
   ref,
   setNumber,
-  setCount,
   answered,
   onLog,
 }: {
   ref: Ref<HTMLDivElement>
   setNumber: number
-  setCount: number
   /** What was answered before, on a set being changed. Never a guess. */
   answered: number | undefined
   onLog: (repsLeft: number) => void
@@ -231,10 +256,10 @@ function LogSet({
       role="group"
       aria-labelledby={questionId}
       // The rest bar's height, which covers this much of the bottom of the screen.
-      className="mt-4 scroll-mb-18"
+      className="mt-4 scroll-mb-25"
     >
       <p id={questionId} className="mb-2 text-[13.5px] leading-[1.4] font-semibold">
-        Set {setNumber} of {setCount} done? Tap how many more reps you could have done.
+        How many reps were left? Tap to log.
       </p>
       <div className="grid grid-cols-6 gap-1.5">
         {REPS_LEFT.map((repsLeft) => {

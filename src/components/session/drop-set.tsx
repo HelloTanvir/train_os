@@ -115,7 +115,7 @@ export function DropSet({
               {refusal}
             </p>
           ) : null}
-          <div ref={logRef} role="group" aria-labelledby={questionId} className="mt-4 scroll-mb-18">
+          <div ref={logRef} role="group" aria-labelledby={questionId} className="mt-4 scroll-mb-25">
             <p id={questionId} className="mb-2 text-[13.5px] leading-[1.4] font-semibold">
               How many reps did you get?
             </p>
