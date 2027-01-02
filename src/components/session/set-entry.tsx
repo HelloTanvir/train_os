@@ -259,7 +259,7 @@ function LogSet({
       className="mt-4 scroll-mb-25"
     >
       <p id={questionId} className="mb-2 text-[13.5px] leading-[1.4] font-semibold">
-        How many more could you have done? Tap to log.
+        How many reps were left? Tap to log.
       </p>
       <div className="grid grid-cols-6 gap-1.5">
         {REPS_LEFT.map((repsLeft) => {

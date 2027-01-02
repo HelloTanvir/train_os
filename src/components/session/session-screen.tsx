@@ -383,7 +383,8 @@ export function SessionScreen({
                 </p>
               )}
 
-              <div className="my-3 flex flex-wrap gap-2 *:w-auto *:flex-auto">
+              {/* One line that scrolls sideways when a fourth button or a small phone needs it. */}
+              <div className="mt-2 flex [scrollbar-width:none] gap-2 overflow-x-auto py-1 *:w-auto *:flex-none *:grow *:whitespace-nowrap">
                 <ExerciseSheet guide={slot.guide} />
                 <LiftHistory lift={slot} unit={unit} />
                 {partners.length > 0 && (
