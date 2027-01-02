@@ -1,5 +1,7 @@
 import { CardLabel } from '@/components/ledger/card'
+import { SeriesFrame, SeriesMark } from '@/components/ledger/series'
 import { humanise, joinNames } from '@/lib/format'
+import { groupSeries } from '@/lib/program/series'
 import { inWeekOrder, weekdayName } from '@/lib/program/training-days'
 import type { SlotRole } from '@/lib/validation/domain'
 
@@ -66,26 +68,25 @@ export function WeekView({
             </summary>
 
             <div className="pt-0.5 pb-3">
-              {day.slots.map((slot) => (
-                <div
-                  key={`${slot.exercise.slug}-${slot.role}-${slot.targetSets}`}
-                  className={`grid grid-cols-[1fr_auto] items-baseline gap-2.5 py-1.5 ${
-                    slot.supersetGroup ? 'border-ok border-l-2 pl-2.5' : ''
-                  }`}
-                >
-                  <div>
-                    <div className="text-[13.5px]">{slot.exercise.name}</div>
-                    <div className="text-dim mt-0.5 text-[11px]">
-                      {slot.role === 'ANCHOR' ? 'Main lift · ' : ''}
-                      {humanise(slot.exercise.primaryMuscle)}
-                      {slot.supersetGroup ? ' · superset' : ''}
-                      {slot.hasDropSet ? ' · drop set' : ''}
+              {groupSeries(day.slots).map(({ name, lifts }) => (
+                <SeriesFrame key={lifts[0]?.mark} name={name}>
+                  {lifts.map(({ slot, mark }) => (
+                    <div key={mark} className="flex items-baseline gap-1 py-1.5">
+                      <SeriesMark mark={mark} />
+                      <div className="flex-1">
+                        <div className="text-[13.5px]">{slot.exercise.name}</div>
+                        <div className="text-dim mt-0.5 text-[11px]">
+                          {slot.role === 'ANCHOR' ? 'Main lift · ' : ''}
+                          {humanise(slot.exercise.primaryMuscle)}
+                          {slot.hasDropSet ? ' · drop set' : ''}
+                        </div>
+                      </div>
+                      <div className="text-dim font-mono text-[10.5px]">
+                        {slot.targetSets} × {slot.repRangeLow}-{slot.repRangeHigh}
+                      </div>
                     </div>
-                  </div>
-                  <div className="text-dim font-mono text-[10.5px]">
-                    {slot.targetSets} × {slot.repRangeLow}-{slot.repRangeHigh}
-                  </div>
-                </div>
+                  ))}
+                </SeriesFrame>
               ))}
             </div>
           </details>
