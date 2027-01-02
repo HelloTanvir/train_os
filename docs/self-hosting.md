@@ -75,6 +75,15 @@ The newest 14 are kept in `~/ledger/backups`. **They are on the same disk as the
 that folder somewhere else as well**, with whatever you already use. Each one holds your secrets,
 so treat the copies as private.
 
+To keep them in another folder, write its full path in `~/ledger/backup-dir`:
+
+```bash
+echo /home/you/self-host-backups/ledger > ~/ledger/backup-dir
+```
+
+Every command uses it from then on, the scheduled backup included. Move the existing backups there
+too, or nothing cleans them up. Give Ledger a folder of its own, because it deletes old backups in it.
+
 To move to a new machine, give it the old one's Tailscale name, run `setup` there, then `restore`
 with a copied backup. Both machines need the same Supabase version and the same kind of processor
 (Intel or AMD, or ARM), because a backup is an exact copy of the database files.
