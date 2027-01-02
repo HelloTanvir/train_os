@@ -61,11 +61,6 @@ describe('useMinutesIn', () => {
     expect(shown).toBeNull()
   })
 
-  it('says nothing about a workout left open for hours', async () => {
-    await open(minutesAgo(301))
-    expect(shown).toBeNull()
-  })
-
   it('does not go below zero when the phone clock is behind', async () => {
     await open(minutesAgo(-3))
     expect(shown).toBe(0)

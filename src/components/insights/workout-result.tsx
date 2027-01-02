@@ -9,7 +9,7 @@ export function WorkoutResult({ result, unit }: { result: Result; unit: Unit }) 
   const weightUnit = unit.toLowerCase()
   const totals = [
     minutes !== null && { label: 'minutes', value: minutes.toLocaleString('en-GB') },
-    { label: 'sets', value: sets.toLocaleString('en-GB') },
+    { label: sets === 1 ? 'set' : 'sets', value: sets.toLocaleString('en-GB') },
     { label: 'reps', value: reps.toLocaleString('en-GB') },
     lifted > 0 && {
       label: `${weightUnit} lifted`,

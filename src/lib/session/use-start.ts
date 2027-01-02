@@ -26,11 +26,12 @@ export function useStart(userId: string) {
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
-  const start = (programDayId: string, weekIndex: number) =>
+  /** `startedAt` is for a workout done on an earlier day. */
+  const start = (programDayId: string, weekIndex: number, startedAt = new Date()) =>
     startTransition(async () => {
       setError(null)
       const sessionId = await nextSessionId(userId, programDayId, weekIndex)
-      const planned = { programDayId, weekIndex, startedAt: new Date() }
+      const planned = { programDayId, weekIndex, startedAt }
       const workout = { sessionId, userId, start: planned }
       // Kept first, so a start whose reply is lost is sent again under the same id.
       const kept = await keepWaiting(workout)

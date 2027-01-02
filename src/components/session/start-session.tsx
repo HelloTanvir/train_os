@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button, button } from '@/components/ledger/button'
 import { Card } from '@/components/ledger/card'
+import { LogLateSheet } from '@/components/session/log-late-sheet'
 import { weekdayName } from '@/lib/program/training-days'
 import { useNextTrainingDay } from '@/lib/program/use-training-days'
 import { useRealtimeRows } from '@/lib/session/use-realtime'
@@ -25,6 +26,7 @@ export function StartSessionButton({
   dayName,
   weekIndex,
   lastSessionAt,
+  planBuiltAt,
   trainingDays,
   openSessionId,
   userId,
@@ -35,6 +37,7 @@ export function StartSessionButton({
   weekIndex: number
   /** When the last finished workout started. */
   lastSessionAt?: string | undefined
+  planBuiltAt: string
   /** Weekdays, Sunday as 0. Empty when any day is a training day. */
   trainingDays: readonly number[]
   openSessionId?: string | undefined
@@ -99,6 +102,13 @@ export function StartSessionButton({
       <p className="text-warn mt-2 text-[11.5px] empty:hidden" role="status">
         {error}
       </p>
+      <LogLateSheet
+        dayName={dayName}
+        lastSessionAt={lastSessionAt}
+        planBuiltAt={planBuiltAt}
+        disabled={pending || !waiting}
+        onPick={(startedAt) => start(programDayId, weekIndex, startedAt)}
+      />
     </>
   )
 }

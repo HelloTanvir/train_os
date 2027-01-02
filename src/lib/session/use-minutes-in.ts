@@ -3,13 +3,10 @@
 import { useEffect, useState } from 'react'
 import { readWaitingSession } from './waiting'
 
-/** Past this, the workout was left open or is being logged late, and the time says nothing. */
-const LONGEST_WORKOUT_MINUTES = 300
-
 const CHECK_MS = 10_000
 
 /**
- * Whole minutes since the workout started, or null when that is not known or not worth saying.
+ * Whole minutes since the workout started, or null while that is not known.
  *
  * A workout started with no signal is not on the server, so its start comes from the phone. It is
  * remembered after that, because the phone forgets it as soon as the server has it.
@@ -42,6 +39,5 @@ export function useMinutesIn(sessionId: string, savedStart: string | undefined):
   }, [])
 
   if (start === undefined || now === undefined) return null
-  const minutes = Math.max(0, Math.floor((now - start) / 60_000))
-  return minutes <= LONGEST_WORKOUT_MINUTES ? minutes : null
+  return Math.max(0, Math.floor((now - start) / 60_000))
 }
