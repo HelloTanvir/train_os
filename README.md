@@ -1,6 +1,6 @@
 # Ledger
 
-[![CI](https://github.com/HelloTanvir/train_os/actions/workflows/ci.yml/badge.svg)](https://github.com/HelloTanvir/train_os/actions/workflows/ci.yml)
+[![CI](https://github.com/HelloTanvir/ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/HelloTanvir/ledger/actions/workflows/ci.yml)
 
 A strength-training app that builds a program from your constraints, records every set, and adapts
 the next block from what actually happened. It keeps working when the gym has no signal.
@@ -108,7 +108,7 @@ Most of the code was written with AI, from the first version on. I decide what g
 You need Node 22 and Docker.
 
 ```bash
-git clone https://github.com/HelloTanvir/train_os.git && cd train_os
+git clone https://github.com/HelloTanvir/ledger.git && cd ledger
 cp .env.example .env        # then fill it in
 npm install
 docker compose up -d        # local Postgres on port 54329
